@@ -100,8 +100,8 @@ function Front({ p }: { p: Inputs }) {
   const X = (m: number) => padL + m * s;
   const Y = (m: number) => padT + gh - m * s;
   const skyN = p.skylight ? Math.min(n, Math.max(1, p.skylightSpans)) : 0;
-  // tangent to the arch: half the arch stroke + half the marker stroke, in meters
-  const skyOff = (2.5 / 2 + 4.5 / 2) / s;
+  // tangent to the arch: marker's inner edge sits on the arch line
+  const skyOff = (4.5 / 2) / s;
   const arcs: [number, number][][] = [];
   for (let i = 0; i < skyN; i++) {
     const x0 = i * W;
