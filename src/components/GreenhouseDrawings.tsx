@@ -11,6 +11,7 @@ function positions(len: number, step: number) {
 
 export function GreenhouseDrawings({ p }: { p: Inputs }) {
   const [view, setView] = useState<"plan" | "front">("plan");
+  const [gutterSlope, setGutterSlope] = useState(0.3); // شیب طولی ناودان ٪
   return (
     <div className="overflow-hidden rounded-2xl border border-border bg-card shadow-soft">
       <div className="flex gap-1 border-b border-border bg-secondary p-1.5">
@@ -18,12 +19,18 @@ export function GreenhouseDrawings({ p }: { p: Inputs }) {
           <button key={v} onClick={() => setView(v)} className={`flex-1 rounded-lg px-3 py-2 text-sm font-semibold transition ${view === v ? "bg-card text-primary shadow" : "text-muted-foreground"}`}>{l}</button>
         ))}
       </div>
-      <div className="p-3" dir="ltr">{view === "plan" ? <Plan p={p} /> : <Front p={p} />}</div>
+      <div className="border-b border-border bg-muted/40 px-3 py-2" dir="rtl">
+        <label className="flex items-center gap-2 text-sm">شیب طولی ناودان (٪)
+          <input type="number" step="0.1" min={0} className="w-20 rounded-lg border border-input bg-background px-2 py-1 text-sm tabular-nums" value={gutterSlope} onChange={(e) => setGutterSlope(Number(e.target.value))} />
+          <span className="text-xs text-muted-foreground">اختلاف تراز دو سر ناودان: {fa((gutterSlope * p.length) / 100, 2)} متر</span>
+        </label>
+      </div>
+      <div className="p-3" dir="ltr">{view === "plan" ? <Plan p={p} gutterSlope={gutterSlope} /> : <Front p={p} />}</div>
     </div>
   );
 }
 
-function Plan({ p }: { p: Inputs }) {
+function Plan({ p, gutterSlope }: { p: Inputs; gutterSlope: number }) {
   const sp = p.structure === "spanish";
   const W = p.width * p.spans;
   const L = p.length;
@@ -53,9 +60,21 @@ function Plan({ p }: { p: Inputs }) {
         ))}
         <text direction="rtl" unicodeBidi="plaintext" x={pad + w / 2} y={pad + h + 70} textAnchor="middle" className="fill-primary" fontSize={15 * k} fontWeight={700}>{fa(W)} m</text>
         <text direction="rtl" unicodeBidi="plaintext" x={pad - 55} y={pad + h / 2} textAnchor="middle" className="fill-primary" fontSize={15 * k} fontWeight={700} transform={`rotate(-90 ${pad - 55} ${pad + h / 2})`}>{fa(L)} m</text>
+        {/* gutter slope arrow along length */}
+        {gutterSlope > 0 && (
+          <g>
+            <line x1={pad + w + 30} y1={pad} x2={pad + w + 30} y2={pad + h} className="stroke-accent-foreground" strokeWidth={2.5} markerEnd="url(#garr)" />
+            <text direction="rtl" unicodeBidi="plaintext" x={pad + w + 48} y={pad + h / 2} textAnchor="middle" className="fill-accent-foreground" fontSize={12 * k} fontWeight={700} transform={`rotate(-90 ${pad + w + 48} ${pad + h / 2})`}>شیب ناودان {fa(gutterSlope)}٪</text>
+            <defs>
+              <marker id="garr" markerWidth="8" markerHeight="8" refX="4" refY="4" orient="auto">
+                <path d="M0 0 L8 4 L0 8Z" className="fill-accent-foreground" />
+              </marker>
+            </defs>
+          </g>
+        )}
       </svg>
       <p className="mt-2 text-center text-sm text-muted-foreground" dir="rtl">
-        {fa(count, 0)} پایه · کناری هر {fa(sp ? 2.5 : 3)} متر · میانی هر {fa(sp ? 5 : 3)} متر · فونداسیون ۶۰×۶۰×۸۰ سانت
+        {fa(count, 0)} پایه · کناری هر {fa(sp ? 2.5 : 3)} متر · میانی هر {fa(sp ? 5 : 3)} متر · فونداسیون ۶۰×۶۰×۸۰ سانت{gutterSlope > 0 ? ` · شیب طولی ناودان ${fa(gutterSlope)}٪ (اختلاف تراز ${fa((gutterSlope * L) / 100, 2)} متر)` : ""}
       </p>
     </>
   );
@@ -134,6 +153,8 @@ function Front({ p }: { p: Inputs }) {
         <line x1={X(total - W / 2)} y1={Y(top)} x2={X(total) + 44} y2={Y(top)} className="stroke-muted-foreground" strokeDasharray="3 3" />
         <text direction="rtl" unicodeBidi="plaintext" x={X(total) + 95} y={Y(top / 2)} textAnchor="middle" className="fill-primary" fontSize={13 * k} fontWeight={700} transform={`rotate(-90 ${X(total) + 95} ${Y(top / 2)})`}>تا نوک تاج {fa(top)} m</text>
         <text direction="rtl" unicodeBidi="plaintext" x={X(total / 2)} y={padT - 40} textAnchor="middle" className="fill-muted-foreground" fontSize={13 * k}>{fa(n, 0)} دهانه</text>
+        {/* roof slope label on first arch */}
+        <text direction="rtl" unicodeBidi="plaintext" x={X(W * 0.3)} y={Y(H + CROWN_RISE * 0.55)} textAnchor="middle" className="fill-accent-foreground" fontSize={12 * k} fontWeight={700} transform={`rotate(${(-Math.atan2(CROWN_RISE, W / 2) * 180) / Math.PI} ${X(W * 0.3)} ${Y(H + CROWN_RISE * 0.55)})`}>شیب سقف ≈ {fa((CROWN_RISE / (W / 2)) * 100, 0)}٪</text>
       </svg>
       {skyN > 0 && (
         <p className="mt-2 text-center text-sm text-muted-foreground" dir="rtl">
