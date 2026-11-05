@@ -72,7 +72,7 @@ function skyMark(x0: number, x1: number, W: number, H: number, top: number, side
   const py: [number, number, number] = [H, top - 0.3, top];
   const [ax, bx, cx] = px;
   const [ay, by, cy] = py;
-  const at = (t: number) => [bez(ax, bx, cx, t), bez(ay, by, cy, t)];
+  const at = (t: number): [number, number] => [bez(ax, bx, cx, t), bez(ay, by, cy, t)];
   const t1 = 0.42, t2 = 0.84, tm = (t1 + t2) / 2;
   const a = at(t1), b = at(t2);
   const dx = 2 * (1 - tm) * (bx - ax) + 2 * tm * (cx - bx);
