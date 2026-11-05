@@ -63,7 +63,7 @@ function Plan({ p }: { p: Inputs }) {
 
 const bez = (a: number, b: number, c: number, t: number) => (1 - t) ** 2 * a + 2 * (1 - t) * t * b + t ** 2 * c;
 
-// A short dark arc hugging one slope of the arch, starting at the crown: marks the roof-window row.
+// A short dark arc drawn on one slope of the arch, starting at the crown: marks the roof-window row.
 // Points come back in meter space; the caller turns them into drawing coordinates.
 function skyArc(x0: number, x1: number, W: number, H: number, top: number, side: "l" | "r"): [number, number][] {
   const xm = (x0 + x1) / 2;
@@ -71,22 +71,12 @@ function skyArc(x0: number, x1: number, W: number, H: number, top: number, side:
   const py: [number, number, number] = [H, top - 0.3, top];
   const [ax, bx, cx] = px;
   const [ay, by, cy] = py;
-  const at = (t: number): [number, number] => [bez(ax, bx, cx, t), bez(ay, by, cy, t)];
   const tEnd = 0.4;    // how far down the slope the row runs
-  const off = 0.36;    // gap above the arch pipe at the lower end
   const steps = 18;
   const pts: [number, number][] = [];
   for (let i = 0; i <= steps; i++) {
     const t = 1 - (1 - tEnd) * (i / steps);              // 1 = crown, then down the slope
-    const [x, y] = at(t);
-    const tx = 2 * (1 - t) * (bx - ax) + 2 * t * (cx - bx);
-    const ty = 2 * (1 - t) * (by - ay) + 2 * t * (cy - by);
-    const len = Math.hypot(tx, ty) || 1;
-    let nx = -ty / len, ny = tx / len;
-    if (ny > 0) { nx = -nx; ny = -ny; }   // inward, so the row never rises above the ridge
-    // starts exactly on the crown, then runs at a constant gap parallel to the arch
-    const f = Math.min(1, ((1 - t) / (1 - tEnd)) / 0.18);
-    pts.push([x + nx * off * f, y + ny * off * f]);
+    pts.push([bez(ax, bx, cx, t), bez(ay, by, cy, t)]);
   }
   return pts;
 }
