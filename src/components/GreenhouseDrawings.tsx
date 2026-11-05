@@ -78,7 +78,7 @@ function skyMark(x0: number, x1: number, W: number, H: number, top: number, side
   const len = Math.hypot(dx, dy) || 1;
   let nx = -dy / len, ny = dx / len;
   if (ny < 0) { nx = -nx; ny = -ny; }
-  const off = 0.22;
+  const off = 0.32;
   return { x1: a[0] + nx * off, y1: a[1] + ny * off, x2: b[0] + nx * off, y2: b[1] + ny * off };
 }
 
