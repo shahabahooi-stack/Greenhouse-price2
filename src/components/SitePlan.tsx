@@ -31,6 +31,8 @@ export function SitePlan({ p }: { p: Inputs }) {
   const [dx, setDx] = useState(0);
   const [dy, setDy] = useState(0);
   const [zone, setZone] = useState("39");
+  const [slopeEW, setSlopeEW] = useState(0); // % شیب زمین شرق→غرب
+  const [slopeNS, setSlopeNS] = useState(0); // % شیب زمین شمال→جنوب
 
   const valid = pts.length >= 3 && pts.every((q) => Number.isFinite(q.e) && Number.isFinite(q.n));
   const W = p.spans * p.width, L = p.length;
@@ -48,7 +50,8 @@ export function SitePlan({ p }: { p: Inputs }) {
     const minE = Math.min(...all.map((q) => q.e)), maxE = Math.max(...all.map((q) => q.e));
     const minN = Math.min(...all.map((q) => q.n)), maxN = Math.max(...all.map((q) => q.n));
     const fits = corners.every((c) => inside(c.e, c.n, pts));
-    return { corners, minE, maxE, minN, maxN, fits, cx, cy, r };
+    const landW = maxE - minE, landL = maxN - minN;
+    return { corners, minE, maxE, minN, maxN, fits, cx, cy, r, landW, landL };
   }, [pts, rot, dx, dy, W, L, valid]);
 
   const upd = (i: number, k: keyof Pt, v: string) => setPts(pts.map((q, j) => (j === i ? { ...q, [k]: Number(v) } : q)));
