@@ -99,11 +99,12 @@ export function SitePlan({ p }: { p: Inputs }) {
           const off = W / 2 + span * 0.05;
           const a = { e: g.cx + vx * off - ux * (L / 2), n: g.cy + vy * off - uy * (L / 2) };
           const b = { e: g.cx + vx * off + ux * (L / 2), n: g.cy + vy * off + uy * (L / 2) };
-          const m = { e: (a.e + b.e) / 2, n: (a.n + b.n) / 2 };
+          const m = { e: (a.e + b.e) / 2 + vx * fs * 1.6, n: (a.n + b.n) / 2 + vy * fs * 1.6 };
+          const deg = (Math.atan2(Y(b.n) - Y(a.n), X(b.e) - X(a.e)) * 180) / Math.PI;
           return (
             <g>
               <line x1={X(a.e)} y1={Y(a.n)} x2={X(b.e)} y2={Y(b.n)} className="stroke-accent-foreground" strokeWidth={span * 0.006} markerEnd="url(#arr)" />
-              <text x={X(m.e)} y={Y(m.n) - fs * 0.7} fontSize={fs * 0.85} textAnchor="middle" className="fill-accent-foreground font-bold" direction="rtl" unicodeBidi="plaintext">شیب گلخانه {fa(Math.abs(gSlope))}٪</text>
+              <text x={X(m.e)} y={Y(m.n)} fontSize={fs * 0.85} textAnchor="middle" className="fill-accent-foreground font-bold" direction="rtl" unicodeBidi="plaintext" transform={`rotate(${deg} ${X(m.e)} ${Y(m.n)})`}>شیب گلخانه {fa(Math.abs(gSlope))}٪</text>
             </g>
           );
         })()}
