@@ -68,13 +68,15 @@ type Mark = { x1: number; y1: number; x2: number; y2: number };
 // A short line hugging one slope of the arch, just above the pipe: marks the roof-window row.
 function skyMark(x0: number, x1: number, W: number, H: number, top: number, side: "l" | "r"): Mark {
   const xm = (x0 + x1) / 2;
-  const px = side === "l" ? [x0, x0 + W * 0.08, xm] : [x1, x1 - W * 0.08, xm];
-  const py = [H, top - 0.3, top];
-  const at = (t: number) => [bez(px[0], px[1], px[2], t), bez(py[0], py[1], py[2], t)];
+  const px: [number, number, number] = side === "l" ? [x0, x0 + W * 0.08, xm] : [x1, x1 - W * 0.08, xm];
+  const py: [number, number, number] = [H, top - 0.3, top];
+  const [ax, bx, cx] = px;
+  const [ay, by, cy] = py;
+  const at = (t: number) => [bez(ax, bx, cx, t), bez(ay, by, cy, t)];
   const t1 = 0.42, t2 = 0.84, tm = (t1 + t2) / 2;
   const a = at(t1), b = at(t2);
-  const dx = 2 * (1 - tm) * (px[1] - px[0]) + 2 * tm * (px[2] - px[1]);
-  const dy = 2 * (1 - tm) * (py[1] - py[0]) + 2 * tm * (py[2] - py[1]);
+  const dx = 2 * (1 - tm) * (bx - ax) + 2 * tm * (cx - bx);
+  const dy = 2 * (1 - tm) * (by - ay) + 2 * tm * (cy - by);
   const len = Math.hypot(dx, dy) || 1;
   let nx = -dy / len, ny = dx / len;
   if (ny < 0) { nx = -nx; ny = -ny; }
