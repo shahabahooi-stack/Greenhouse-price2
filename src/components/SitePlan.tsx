@@ -31,8 +31,7 @@ export function SitePlan({ p }: { p: Inputs }) {
   const [dx, setDx] = useState(0);
   const [dy, setDy] = useState(0);
   const [zone, setZone] = useState("39");
-  const [slopeEW, setSlopeEW] = useState(0); // % شیب زمین شرق→غرب
-  const [slopeNS, setSlopeNS] = useState(0); // % شیب زمین شمال→جنوب
+  const [gSlope, setGSlope] = useState(0.3); // % شیب طولی گلخانه
 
   const valid = pts.length >= 3 && pts.every((q) => Number.isFinite(q.e) && Number.isFinite(q.n));
   const W = p.spans * p.width, L = p.length;
