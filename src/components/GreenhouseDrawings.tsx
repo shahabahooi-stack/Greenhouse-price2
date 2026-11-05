@@ -61,6 +61,27 @@ function Plan({ p }: { p: Inputs }) {
   );
 }
 
+const bez = (a: number, b: number, c: number, t: number) => (1 - t) ** 2 * a + 2 * (1 - t) * t * b + t ** 2 * c;
+
+type Mark = { x1: number; y1: number; x2: number; y2: number };
+
+// A short line hugging one slope of the arch, just above the pipe: marks the roof-window row.
+function skyMark(x0: number, x1: number, W: number, H: number, top: number, side: "l" | "r"): Mark {
+  const xm = (x0 + x1) / 2;
+  const px = side === "l" ? [x0, x0 + W * 0.08, xm] : [x1, x1 - W * 0.08, xm];
+  const py = [H, top - 0.3, top];
+  const at = (t: number) => [bez(px[0], px[1], px[2], t), bez(py[0], py[1], py[2], t)];
+  const t1 = 0.42, t2 = 0.84, tm = (t1 + t2) / 2;
+  const a = at(t1), b = at(t2);
+  const dx = 2 * (1 - tm) * (px[1] - px[0]) + 2 * tm * (px[2] - px[1]);
+  const dy = 2 * (1 - tm) * (py[1] - py[0]) + 2 * tm * (py[2] - py[1]);
+  const len = Math.hypot(dx, dy) || 1;
+  let nx = -dy / len, ny = dx / len;
+  if (ny < 0) { nx = -nx; ny = -ny; }
+  const off = 0.22;
+  return { x1: a[0] + nx * off, y1: a[1] + ny * off, x2: b[0] + nx * off, y2: b[1] + ny * off };
+}
+
 function Front({ p }: { p: Inputs }) {
   const W = p.width, n = p.spans, H = p.columnHeight, top = H + CROWN_RISE;
   const total = W * n;
@@ -70,36 +91,54 @@ function Front({ p }: { p: Inputs }) {
   const k = (gw + padL + padR) / 420;
   const X = (m: number) => padL + m * s;
   const Y = (m: number) => padT + gh - m * s;
+  const skyN = p.skylight ? Math.min(n, Math.max(1, p.skylightSpans)) : 0;
+  const marks: Mark[] = [];
+  for (let i = 0; i < skyN; i++) {
+    const x0 = i * W;
+    for (const sd of (p.skylightButterfly ? ["l", "r"] : ["l"]) as ("l" | "r")[])
+      marks.push(skyMark(x0, x0 + W, W, H, top, sd));
+  }
   return (
-    <svg viewBox={`0 0 ${gw + padL + padR} ${gh + padT + padB}`} className="w-full">
-      <line x1={X(-0.5)} y1={Y(0)} x2={X(total + 0.5)} y2={Y(0)} className="stroke-foreground" strokeWidth={2} />
-      {Array.from({ length: n }, (_, i) => {
-        const x0 = i * W, x1 = x0 + W, xm = x0 + W / 2;
-        const d = `M ${X(x0)} ${Y(H)} Q ${X(x0 + W * 0.08)} ${Y(top - 0.3)} ${X(xm)} ${Y(top)} Q ${X(x1 - W * 0.08)} ${Y(top - 0.3)} ${X(x1)} ${Y(H)}`;
-        return (
+    <>
+      <svg viewBox={`0 0 ${gw + padL + padR} ${gh + padT + padB}`} className="w-full">
+        <line x1={X(-0.5)} y1={Y(0)} x2={X(total + 0.5)} y2={Y(0)} className="stroke-foreground" strokeWidth={2} />
+        {Array.from({ length: n }, (_, i) => {
+          const x0 = i * W, x1 = x0 + W, xm = x0 + W / 2;
+          const d = `M ${X(x0)} ${Y(H)} Q ${X(x0 + W * 0.08)} ${Y(top - 0.3)} ${X(xm)} ${Y(top)} Q ${X(x1 - W * 0.08)} ${Y(top - 0.3)} ${X(x1)} ${Y(H)}`;
+          return (
+            <g key={i}>
+              <path d={d} className="fill-secondary stroke-primary" strokeWidth={2.5} />
+              <line x1={X(x0)} y1={Y(H)} x2={X(x1)} y2={Y(H)} className="stroke-muted-foreground" strokeDasharray="4 4" />
+              <text direction="rtl" unicodeBidi="plaintext" x={X(xm)} y={Y(0) + 40} textAnchor="middle" className="fill-foreground" fontSize={13 * k}>{fa(W)} m</text>
+            </g>
+          );
+        })}
+        {Array.from({ length: n + 1 }, (_, i) => (
           <g key={i}>
-            <path d={d} className="fill-secondary stroke-primary" strokeWidth={2.5} />
-            <line x1={X(x0)} y1={Y(H)} x2={X(x1)} y2={Y(H)} className="stroke-muted-foreground" strokeDasharray="4 4" />
-            <text direction="rtl" unicodeBidi="plaintext" x={X(xm)} y={Y(0) + 40} textAnchor="middle" className="fill-foreground" fontSize={13 * k}>{fa(W)} m</text>
+            <rect x={X(i * W) - 4} y={Y(H)} width={8} height={H * s} className="fill-primary" />
+            <rect x={X(i * W) - 10} y={Y(H) - 5} width={20} height={6} className="fill-accent" />
           </g>
-        );
-      })}
-      {Array.from({ length: n + 1 }, (_, i) => (
-        <g key={i}>
-          <rect x={X(i * W) - 4} y={Y(H)} width={8} height={H * s} className="fill-primary" />
-          <rect x={X(i * W) - 10} y={Y(H) - 5} width={20} height={6} className="fill-accent" />
-        </g>
-      ))}
-      {/* total width */}
-      <line x1={X(0)} y1={Y(0) + 70} x2={X(total)} y2={Y(0) + 70} className="stroke-primary" strokeWidth={1.5} />
-      <text direction="rtl" unicodeBidi="plaintext" x={X(total / 2)} y={Y(0) + 130} textAnchor="middle" className="fill-primary" fontSize={15 * k} fontWeight={700}>عرض کل {fa(total)} m</text>
-      {/* heights */}
-      <line x1={X(0) - 40} y1={Y(0)} x2={X(0) - 40} y2={Y(H)} className="stroke-primary" strokeWidth={1.5} />
-      <text direction="rtl" unicodeBidi="plaintext" x={X(0) - 75} y={Y(H / 2)} textAnchor="middle" className="fill-primary" fontSize={13 * k} fontWeight={700} transform={`rotate(-90 ${X(0) - 75} ${Y(H / 2)})`}>زیر گاتر {fa(H)} m</text>
-      <line x1={X(total) + 40} y1={Y(0)} x2={X(total) + 40} y2={Y(top)} className="stroke-primary" strokeWidth={1.5} />
-      <line x1={X(total - W / 2)} y1={Y(top)} x2={X(total) + 44} y2={Y(top)} className="stroke-muted-foreground" strokeDasharray="3 3" />
-      <text direction="rtl" unicodeBidi="plaintext" x={X(total) + 95} y={Y(top / 2)} textAnchor="middle" className="fill-primary" fontSize={13 * k} fontWeight={700} transform={`rotate(-90 ${X(total) + 95} ${Y(top / 2)})`}>تا نوک تاج {fa(top)} m</text>
-      <text direction="rtl" unicodeBidi="plaintext" x={X(total / 2)} y={padT - 40} textAnchor="middle" className="fill-muted-foreground" fontSize={13 * k}>{fa(n, 0)} دهانه</text>
-    </svg>
+        ))}
+        {/* roof-window rows */}
+        {marks.map((m, i) => (
+          <line key={`sky${i}`} x1={X(m.x1)} y1={Y(m.y1)} x2={X(m.x2)} y2={Y(m.y2)} className="stroke-accent" strokeWidth={4.5} strokeLinecap="round" />
+        ))}
+        {/* total width */}
+        <line x1={X(0)} y1={Y(0) + 70} x2={X(total)} y2={Y(0) + 70} className="stroke-primary" strokeWidth={1.5} />
+        <text direction="rtl" unicodeBidi="plaintext" x={X(total / 2)} y={Y(0) + 130} textAnchor="middle" className="fill-primary" fontSize={15 * k} fontWeight={700}>عرض کل {fa(total)} m</text>
+        {/* heights */}
+        <line x1={X(0) - 40} y1={Y(0)} x2={X(0) - 40} y2={Y(H)} className="stroke-primary" strokeWidth={1.5} />
+        <text direction="rtl" unicodeBidi="plaintext" x={X(0) - 75} y={Y(H / 2)} textAnchor="middle" className="fill-primary" fontSize={13 * k} fontWeight={700} transform={`rotate(-90 ${X(0) - 75} ${Y(H / 2)})`}>زیر گاتر {fa(H)} m</text>
+        <line x1={X(total) + 40} y1={Y(0)} x2={X(total) + 40} y2={Y(top)} className="stroke-primary" strokeWidth={1.5} />
+        <line x1={X(total - W / 2)} y1={Y(top)} x2={X(total) + 44} y2={Y(top)} className="stroke-muted-foreground" strokeDasharray="3 3" />
+        <text direction="rtl" unicodeBidi="plaintext" x={X(total) + 95} y={Y(top / 2)} textAnchor="middle" className="fill-primary" fontSize={13 * k} fontWeight={700} transform={`rotate(-90 ${X(total) + 95} ${Y(top / 2)})`}>تا نوک تاج {fa(top)} m</text>
+        <text direction="rtl" unicodeBidi="plaintext" x={X(total / 2)} y={padT - 40} textAnchor="middle" className="fill-muted-foreground" fontSize={13 * k}>{fa(n, 0)} دهانه</text>
+      </svg>
+      {skyN > 0 && (
+        <p className="mt-2 text-center text-sm text-muted-foreground" dir="rtl">
+          خط کوتاه مورب = محل پنجره سقفی · {fa(skyN, 0)} دهانه · {p.skylightButterfly ? "دوطرفه، روی هر دو شیب" : "یک‌طرفه، روی شیب چپ"}
+        </p>
+      )}
+    </>
   );
 }
