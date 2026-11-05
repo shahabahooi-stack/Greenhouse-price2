@@ -1,6 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useEffect, useMemo, useState } from "react";
 import { GreenhouseDrawings } from "@/components/GreenhouseDrawings";
+import { SitePlan } from "@/components/SitePlan";
 import { area, computeBOM, type Inputs, type SpanWidth } from "@/lib/metrage";
 
 export const Route = createFileRoute("/")({
@@ -22,7 +23,7 @@ const KEY = "metrage-prices-v1";
 function Index() {
   const [p, setP] = useState<Inputs>({ spans: 3, width: 9, length: 30, columnHeight: 4, structure: "spanish", covering: true, plasticTube: true, skylight: false, skylightSpans: 1, skylightButterfly: true });
   const [prices, setPrices] = useState<Prices>({ __profit: 15, __labor: 0 } as Prices);
-  const [tab, setTab] = useState<"calc" | "design" | "prices">("calc");
+  const [tab, setTab] = useState<"calc" | "design" | "site" | "prices">("calc");
   useEffect(() => {
     try { const s = localStorage.getItem(KEY); if (s) setPrices(JSON.parse(s)); } catch { /* ignore */ }
   }, []);
@@ -47,9 +48,9 @@ function Index() {
             <p className="text-sm text-muted-foreground">ریزمتره و پیش‌فاکتور گلخانه گوتیک چنددهانه</p>
           </div>
           <nav className="flex gap-1 rounded-full bg-secondary p-1 text-sm">
-            {(["calc", "design", "prices"] as const).map((t) => (
+            {(["calc", "design", "site", "prices"] as const).map((t) => (
               <button key={t} onClick={() => setTab(t)} className={`rounded-full px-4 py-1.5 font-semibold transition ${tab === t ? "bg-primary text-primary-foreground shadow" : "text-secondary-foreground"}`}>
-                {t === "calc" ? "محاسبه" : t === "design" ? "طراحی" : "قیمت"}
+                {t === "calc" ? "محاسبه" : t === "design" ? "طراحی" : t === "site" ? "زمین" : "قیمت"}
               </button>
             ))}
           </nav>
@@ -86,7 +87,7 @@ function Index() {
             )}
           </aside>
 
-          {tab === "design" ? <section><GreenhouseDrawings p={p} /></section> : <section className="space-y-5">
+          {tab === "site" ? <section><SitePlan p={p} /></section> : tab === "design" ? <section><GreenhouseDrawings p={p} /></section> : <section className="space-y-5">
             <div className="grid gap-3 sm:grid-cols-3">
               <Stat label="مساحت" value={`${fa(m2)} م²`} />
               <Stat label="ابعاد کل" value={`${fa(p.spans * p.width, 1)} × ${fa(p.length)} متر`} />
