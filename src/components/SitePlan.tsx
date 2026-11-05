@@ -92,19 +92,21 @@ export function SitePlan({ p }: { p: Inputs }) {
         <text x={X((g.minE + g.maxE) / 2)} y={vh - pad * 0.35 + fs * 1.3} fontSize={fs} textAnchor="middle" className="fill-primary font-bold" direction="rtl" unicodeBidi="plaintext">عرض زمین {fa(g.landW)} م</text>
         <line x1={pad * 0.35} y1={Y(g.minN)} x2={pad * 0.35} y2={Y(g.maxN)} className="stroke-primary" strokeWidth={span * 0.003} />
         <text x={pad * 0.35 - fs * 0.5} y={Y((g.minN + g.maxN) / 2)} fontSize={fs} textAnchor="middle" className="fill-primary font-bold" direction="rtl" unicodeBidi="plaintext" transform={`rotate(-90 ${pad * 0.35 - fs * 0.5} ${Y((g.minN + g.maxN) / 2)})`}>طول زمین {fa(g.landL)} م</text>
-        {/* land slope arrows */}
-        {slopeEW !== 0 && (
-          <g transform={`translate(${X(g.cx)} ${Y(g.cy) - L / 2 - span * 0.06})`}>
-            <line x1={-span * 0.09} y1={0} x2={span * 0.09} y2={0} className="stroke-accent-foreground" strokeWidth={span * 0.006} markerEnd="url(#arr)" transform={`scale(${slopeEW > 0 ? 1 : -1} 1)`} />
-            <text y={-fs * 0.7} fontSize={fs * 0.85} textAnchor="middle" className="fill-accent-foreground font-bold" direction="rtl" unicodeBidi="plaintext">شیب شرق‌غرب {fa(Math.abs(slopeEW))}٪</text>
-          </g>
-        )}
-        {slopeNS !== 0 && (
-          <g transform={`translate(${X(g.cx) + W / 2 + span * 0.07} ${Y(g.cy)})`}>
-            <line x1={0} y1={-span * 0.09} x2={0} y2={span * 0.09} className="stroke-accent-foreground" strokeWidth={span * 0.006} markerEnd="url(#arr)" transform={`scale(1 ${slopeNS > 0 ? 1 : -1})`} />
-            <text x={fs * 0.7} fontSize={fs * 0.85} textAnchor="start" className="fill-accent-foreground font-bold" direction="rtl" unicodeBidi="plaintext">شیب شمال‌جنوب {fa(Math.abs(slopeNS))}٪</text>
-          </g>
-        )}
+        {/* greenhouse slope arrow along its length axis */}
+        {gSlope !== 0 && (() => {
+          const ux = -Math.sin(g.r), uy = Math.cos(g.r);      // length direction (meter space)
+          const vx = Math.cos(g.r), vy = Math.sin(g.r);       // perpendicular
+          const off = W / 2 + span * 0.05;
+          const a = { e: g.cx + vx * off - ux * (L / 2), n: g.cy + vy * off - uy * (L / 2) };
+          const b = { e: g.cx + vx * off + ux * (L / 2), n: g.cy + vy * off + uy * (L / 2) };
+          const m = { e: (a.e + b.e) / 2, n: (a.n + b.n) / 2 };
+          return (
+            <g>
+              <line x1={X(a.e)} y1={Y(a.n)} x2={X(b.e)} y2={Y(b.n)} className="stroke-accent-foreground" strokeWidth={span * 0.006} markerEnd="url(#arr)" />
+              <text x={X(m.e)} y={Y(m.n) - fs * 0.7} fontSize={fs * 0.85} textAnchor="middle" className="fill-accent-foreground font-bold" direction="rtl" unicodeBidi="plaintext">شیب گلخانه {fa(Math.abs(gSlope))}٪</text>
+            </g>
+          );
+        })()}
         <defs>
           <marker id="arr" markerWidth="8" markerHeight="8" refX="6" refY="3" orient="auto">
             <path d="M0 0 L6 3 L0 6Z" className="fill-accent-foreground" />
@@ -153,12 +155,10 @@ export function SitePlan({ p }: { p: Inputs }) {
           </label>
         </div>
         <div className="mt-3 grid gap-3 sm:grid-cols-2">
-          <label className="text-sm">شیب زمین شرق→غرب (٪)
-            <input type="number" step="0.1" className={inp} value={slopeEW} onChange={(e) => setSlopeEW(Number(e.target.value))} />
+          <label className="text-sm">شیب گلخانه (٪)
+            <input type="number" step="0.1" className={inp} value={gSlope} onChange={(e) => setGSlope(Number(e.target.value))} />
           </label>
-          <label className="text-sm">شیب زمین شمال→جنوب (٪)
-            <input type="number" step="0.1" className={inp} value={slopeNS} onChange={(e) => setSlopeNS(Number(e.target.value))} />
-          </label>
+          <p className="self-end text-xs text-muted-foreground">در جهت طول گلخانه · اختلاف تراز دو سر: {fa((Math.abs(gSlope) * L) / 100, 2)} متر</p>
         </div>
       </div>
       <div className="rounded-2xl border bg-card p-4 shadow-sm">
@@ -168,8 +168,8 @@ export function SitePlan({ p }: { p: Inputs }) {
             <span>ابعاد زمین: <b>{fa(g.landW)} × {fa(g.landL)} م</b></span>
             <span>مساحت زمین: <b>{fa(polyArea(pts), 0)} م²</b></span>
             <span>مساحت گلخانه: <b>{fa(W * L, 0)} م²</b></span>
-            {(slopeEW !== 0 || slopeNS !== 0) && (
-              <span>شیب زمین: <b>شرق‌غرب {fa(Math.abs(slopeEW))}٪ · شمال‌جنوب {fa(Math.abs(slopeNS))}٪</b></span>
+            {gSlope !== 0 && (
+              <span>شیب گلخانه: <b>{fa(Math.abs(gSlope))}٪</b> در جهت طول</span>
             )}
             <span>اشغال: <b>{fa((W * L * 100) / (polyArea(pts) || 1))}٪</b></span>
             <span className={g.fits ? "text-primary font-semibold" : "text-destructive font-semibold"}>{g.fits ? "✓ گلخانه داخل زمین جا می‌شود" : "✕ گلخانه از زمین بیرون زده — جابجا یا بچرخانید"}</span>
