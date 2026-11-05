@@ -83,7 +83,7 @@ function skyArc(x0: number, x1: number, W: number, H: number, top: number, side:
     const ty = 2 * (1 - t) * (by - ay) + 2 * t * (cy - by);
     const len = Math.hypot(tx, ty) || 1;
     let nx = -ty / len, ny = tx / len;
-    if (ny < 0) { nx = -nx; ny = -ny; }
+    if (ny > 0) { nx = -nx; ny = -ny; }   // inward, so the row never rises above the ridge
     // starts exactly on the crown, then runs at a constant gap parallel to the arch
     const f = Math.min(1, ((1 - t) / (1 - tEnd)) / 0.18);
     pts.push([x + nx * off * f, y + ny * off * f]);
