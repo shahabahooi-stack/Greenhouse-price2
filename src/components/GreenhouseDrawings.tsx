@@ -11,6 +11,7 @@ function positions(len: number, step: number) {
 
 export function GreenhouseDrawings({ p }: { p: Inputs }) {
   const [view, setView] = useState<"plan" | "front">("plan");
+  const [gutterSlope, setGutterSlope] = useState(0.3); // شیب طولی ناودان ٪
   return (
     <div className="overflow-hidden rounded-2xl border border-border bg-card shadow-soft">
       <div className="flex gap-1 border-b border-border bg-secondary p-1.5">
@@ -18,12 +19,18 @@ export function GreenhouseDrawings({ p }: { p: Inputs }) {
           <button key={v} onClick={() => setView(v)} className={`flex-1 rounded-lg px-3 py-2 text-sm font-semibold transition ${view === v ? "bg-card text-primary shadow" : "text-muted-foreground"}`}>{l}</button>
         ))}
       </div>
-      <div className="p-3" dir="ltr">{view === "plan" ? <Plan p={p} /> : <Front p={p} />}</div>
+      <div className="border-b border-border bg-muted/40 px-3 py-2" dir="rtl">
+        <label className="flex items-center gap-2 text-sm">شیب طولی ناودان (٪)
+          <input type="number" step="0.1" min={0} className="w-20 rounded-lg border border-input bg-background px-2 py-1 text-sm tabular-nums" value={gutterSlope} onChange={(e) => setGutterSlope(Number(e.target.value))} />
+          <span className="text-xs text-muted-foreground">اختلاف تراز دو سر ناودان: {fa((gutterSlope * p.length) / 100, 2)} متر</span>
+        </label>
+      </div>
+      <div className="p-3" dir="ltr">{view === "plan" ? <Plan p={p} gutterSlope={gutterSlope} /> : <Front p={p} />}</div>
     </div>
   );
 }
 
-function Plan({ p }: { p: Inputs }) {
+function Plan({ p, gutterSlope }: { p: Inputs; gutterSlope: number }) {
   const sp = p.structure === "spanish";
   const W = p.width * p.spans;
   const L = p.length;
