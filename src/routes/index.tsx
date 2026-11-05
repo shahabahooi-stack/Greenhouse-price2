@@ -112,7 +112,7 @@ function Index() {
                       </div>
                       <div className="text-left">
                         <p className="font-display font-bold tabular-nums">{fa(i.qty, 1)} <span className="text-xs font-normal text-muted-foreground">{i.unit}</span></p>
-                        <p className="text-xs text-muted-foreground">{prices[i.id] ? `${fa(i.qty * prices[i.id])} ت` : "بدون قیمت"}</p>
+                        <p className="text-xs text-muted-foreground">{prices[i.id] ? `${fa(i.qty * (prices[i.id] ?? 0))} ت` : "بدون قیمت"}</p>
                       </div>
                     </li>
                   ))}
