@@ -111,10 +111,22 @@ function Front({ p }: { p: Inputs }) {
   const Y = (m: number) => padT + gh - m * s;
   const skyN = p.skylight ? Math.min(n, Math.max(1, p.skylightSpans)) : 0;
   const arcs: [number, number][][] = [];
+  // open window flaps hinged at the crown, angled up-outward
+  const flaps: [number, number][][] = [];
   for (let i = 0; i < skyN; i++) {
-    const x0 = i * W;
-    for (const sd of (p.skylightButterfly ? ["l", "r"] : ["l"]) as ("l" | "r")[])
+    const x0 = i * W, xm = x0 + W / 2;
+    const fl = W * 0.34;                       // flap length (m)
+    const ang = (50 * Math.PI) / 180;          // opening angle from horizontal
+    const th = 0.14;                           // panel thickness (m)
+    for (const sd of (p.skylightButterfly ? ["l", "r"] : ["l"]) as ("l" | "r")[]) {
       arcs.push(skyArc(x0, x0 + W, W, H, top, sd));
+      const dir = sd === "l" ? -1 : 1;
+      const x2 = xm + dir * fl * Math.cos(ang), y2 = top + fl * Math.sin(ang);
+      // perpendicular thickness vector (meter space, y up)
+      const len = Math.hypot(x2 - xm, y2 - top);
+      const nx = (-(y2 - top) / len) * th * dir, ny = ((x2 - xm) / len) * th * dir;
+      flaps.push([[xm, top], [x2, y2], [x2 + nx, y2 + ny], [xm + nx, top + ny]]);
+    }
   }
   const arcPath = (pts: [number, number][]) =>
     pts.map(([x, y], i) => `${i ? "L" : "M"} ${X(x).toFixed(1)} ${Y(y).toFixed(1)}`).join(" ");
