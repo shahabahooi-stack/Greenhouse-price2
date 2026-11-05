@@ -169,8 +169,8 @@ function Front({ p }: { p: Inputs }) {
         <line x1={X(total - W / 2)} y1={Y(top)} x2={X(total) + 44} y2={Y(top)} className="stroke-muted-foreground" strokeDasharray="3 3" />
         <text direction="rtl" unicodeBidi="plaintext" x={X(total) + 95} y={Y(top / 2)} textAnchor="middle" className="fill-primary" fontSize={13 * k} fontWeight={700} transform={`rotate(-90 ${X(total) + 95} ${Y(top / 2)})`}>تا نوک تاج {fa(top)} m</text>
         <text direction="rtl" unicodeBidi="plaintext" x={X(total / 2)} y={padT - 40} textAnchor="middle" className="fill-muted-foreground" fontSize={13 * k}>{fa(n, 0)} دهانه</text>
-        {/* roof slope label on first arch */}
-        <text direction="rtl" unicodeBidi="plaintext" x={X(W * 0.3)} y={Y(H + CROWN_RISE * 0.55)} textAnchor="middle" className="fill-accent-foreground" fontSize={12 * k} fontWeight={700} transform={`rotate(${(-Math.atan2(CROWN_RISE, W / 2) * 180) / Math.PI} ${X(W * 0.3)} ${Y(H + CROWN_RISE * 0.55)})`}>شیب سقف ≈ {fa((CROWN_RISE / (W / 2)) * 100, 0)}٪</text>
+        {/* roof slope label on the last arch (clear of window flaps) */}
+        <text direction="rtl" unicodeBidi="plaintext" x={X(total - W * 0.3)} y={Y(H + CROWN_RISE * 0.55)} textAnchor="middle" className="fill-accent-foreground" fontSize={12 * k} fontWeight={700} transform={`rotate(${(Math.atan2(CROWN_RISE, W / 2) * 180) / Math.PI} ${X(total - W * 0.3)} ${Y(H + CROWN_RISE * 0.55)})`}>شیب سقف ≈ {fa((CROWN_RISE / (W / 2)) * 100, 0)}٪</text>
       </svg>
       {skyN > 0 && (
         <p className="mt-2 text-center text-sm text-muted-foreground" dir="rtl">
