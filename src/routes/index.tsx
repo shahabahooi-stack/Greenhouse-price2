@@ -1,5 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useEffect, useMemo, useState } from "react";
+import { GreenhouseDrawings } from "@/components/GreenhouseDrawings";
 import { area, computeBOM, type Inputs, type SpanWidth } from "@/lib/metrage";
 
 export const Route = createFileRoute("/")({
@@ -21,7 +22,7 @@ const KEY = "metrage-prices-v1";
 function Index() {
   const [p, setP] = useState<Inputs>({ spans: 3, width: 9, length: 30, columnHeight: 4, structure: "spanish", covering: true, plasticTube: true, skylight: false, skylightSpans: 1, skylightButterfly: true });
   const [prices, setPrices] = useState<Prices>({ __profit: 15, __labor: 0 } as Prices);
-  const [tab, setTab] = useState<"calc" | "prices">("calc");
+  const [tab, setTab] = useState<"calc" | "design" | "prices">("calc");
   useEffect(() => {
     try { const s = localStorage.getItem(KEY); if (s) setPrices(JSON.parse(s)); } catch { /* ignore */ }
   }, []);
@@ -40,22 +41,22 @@ function Index() {
   return (
     <div dir="rtl" className="min-h-screen bg-background font-body text-foreground">
       <header className="border-b border-border bg-card/70 backdrop-blur">
-        <div className="mx-auto flex max-w-6xl items-center justify-between px-4 py-4">
+        <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-3 px-4 py-4">
           <div>
             <h1 className="font-display text-2xl font-extrabold text-primary">متره‌یار گلخانه</h1>
             <p className="text-sm text-muted-foreground">ریزمتره و پیش‌فاکتور گلخانه گوتیک چنددهانه</p>
           </div>
           <nav className="flex gap-1 rounded-full bg-secondary p-1 text-sm">
-            {(["calc", "prices"] as const).map((t) => (
+            {(["calc", "design", "prices"] as const).map((t) => (
               <button key={t} onClick={() => setTab(t)} className={`rounded-full px-4 py-1.5 font-semibold transition ${tab === t ? "bg-primary text-primary-foreground shadow" : "text-secondary-foreground"}`}>
-                {t === "calc" ? "محاسبه" : "قیمت مصالح"}
+                {t === "calc" ? "محاسبه" : t === "design" ? "طراحی" : "قیمت"}
               </button>
             ))}
           </nav>
         </div>
       </header>
 
-      {tab === "calc" ? (
+      {tab !== "prices" ? (
         <main className="mx-auto grid max-w-6xl gap-6 px-4 py-6 lg:grid-cols-[340px_1fr]">
           <aside className="space-y-4 rounded-2xl border border-border bg-card p-5 shadow-soft lg:sticky lg:top-4 lg:self-start print:hidden">
             <h2 className="font-display text-lg font-bold">ابعاد و مشخصات</h2>
@@ -85,7 +86,7 @@ function Index() {
             )}
           </aside>
 
-          <section className="space-y-5">
+          {tab === "design" ? <section><GreenhouseDrawings p={p} /></section> : <section className="space-y-5">
             <div className="grid gap-3 sm:grid-cols-3">
               <Stat label="مساحت" value={`${fa(m2)} م²`} />
               <Stat label="ابعاد کل" value={`${fa(p.spans * p.width, 1)} × ${fa(p.length)} متر`} />
@@ -120,7 +121,7 @@ function Index() {
               </div>
             ))}
             <button onClick={() => window.print()} className="w-full rounded-xl border border-primary py-3 font-semibold text-primary print:hidden">چاپ پیش‌فاکتور</button>
-          </section>
+          </section>}
         </main>
       ) : (
         <main className="mx-auto max-w-3xl space-y-4 px-4 py-6">
