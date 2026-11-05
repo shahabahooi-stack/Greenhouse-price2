@@ -49,10 +49,10 @@ function Plan({ p }: { p: Inputs }) {
           ));
         })}
         {Array.from({ length: p.spans }, (_, i) => (
-          <text key={i} x={pad + (i + 0.5) * p.width * s} y={pad - 25} textAnchor="middle" className="fill-foreground" fontSize={13 * k}>{fa(p.width)} m</text>
+          <text direction="rtl" unicodeBidi="plaintext" key={i} x={pad + (i + 0.5) * p.width * s} y={pad - 25} textAnchor="middle" className="fill-foreground" fontSize={13 * k}>{fa(p.width)} m</text>
         ))}
-        <text x={pad + w / 2} y={pad + h + 70} textAnchor="middle" className="fill-primary" fontSize={15 * k} fontWeight={700}>{fa(W)} m</text>
-        <text x={pad - 55} y={pad + h / 2} textAnchor="middle" className="fill-primary" fontSize={15 * k} fontWeight={700} transform={`rotate(-90 ${pad - 55} ${pad + h / 2})`}>{fa(L)} m</text>
+        <text direction="rtl" unicodeBidi="plaintext" x={pad + w / 2} y={pad + h + 70} textAnchor="middle" className="fill-primary" fontSize={15 * k} fontWeight={700}>{fa(W)} m</text>
+        <text direction="rtl" unicodeBidi="plaintext" x={pad - 55} y={pad + h / 2} textAnchor="middle" className="fill-primary" fontSize={15 * k} fontWeight={700} transform={`rotate(-90 ${pad - 55} ${pad + h / 2})`}>{fa(L)} m</text>
       </svg>
       <p className="mt-2 text-center text-sm text-muted-foreground" dir="rtl">
         {fa(count, 0)} پایه · کناری هر {fa(sp ? 2.5 : 3)} متر · میانی هر {fa(sp ? 5 : 3)} متر · فونداسیون ۶۰×۶۰×۸۰ سانت
@@ -80,7 +80,7 @@ function Front({ p }: { p: Inputs }) {
           <g key={i}>
             <path d={d} className="fill-secondary stroke-primary" strokeWidth={2.5} />
             <line x1={X(x0)} y1={Y(H)} x2={X(x1)} y2={Y(H)} className="stroke-muted-foreground" strokeDasharray="4 4" />
-            <text x={X(xm)} y={Y(0) + 40} textAnchor="middle" className="fill-foreground" fontSize={13 * k}>{fa(W)} m</text>
+            <text direction="rtl" unicodeBidi="plaintext" x={X(xm)} y={Y(0) + 40} textAnchor="middle" className="fill-foreground" fontSize={13 * k}>{fa(W)} m</text>
           </g>
         );
       })}
@@ -92,14 +92,14 @@ function Front({ p }: { p: Inputs }) {
       ))}
       {/* total width */}
       <line x1={X(0)} y1={Y(0) + 70} x2={X(total)} y2={Y(0) + 70} className="stroke-primary" strokeWidth={1.5} />
-      <text x={X(total / 2)} y={Y(0) + 130} textAnchor="middle" className="fill-primary" fontSize={15 * k} fontWeight={700}>عرض کل {fa(total)} m</text>
+      <text direction="rtl" unicodeBidi="plaintext" x={X(total / 2)} y={Y(0) + 130} textAnchor="middle" className="fill-primary" fontSize={15 * k} fontWeight={700}>عرض کل {fa(total)} m</text>
       {/* heights */}
       <line x1={X(0) - 40} y1={Y(0)} x2={X(0) - 40} y2={Y(H)} className="stroke-primary" strokeWidth={1.5} />
-      <text x={X(0) - 75} y={Y(H / 2)} textAnchor="middle" className="fill-primary" fontSize={13 * k} fontWeight={700} transform={`rotate(-90 ${X(0) - 75} ${Y(H / 2)})`}>زیر گاتر {fa(H)} m</text>
+      <text direction="rtl" unicodeBidi="plaintext" x={X(0) - 75} y={Y(H / 2)} textAnchor="middle" className="fill-primary" fontSize={13 * k} fontWeight={700} transform={`rotate(-90 ${X(0) - 75} ${Y(H / 2)})`}>زیر گاتر {fa(H)} m</text>
       <line x1={X(total) + 40} y1={Y(0)} x2={X(total) + 40} y2={Y(top)} className="stroke-primary" strokeWidth={1.5} />
       <line x1={X(total - W / 2)} y1={Y(top)} x2={X(total) + 44} y2={Y(top)} className="stroke-muted-foreground" strokeDasharray="3 3" />
-      <text x={X(total) + 95} y={Y(top / 2)} textAnchor="middle" className="fill-primary" fontSize={13 * k} fontWeight={700} transform={`rotate(-90 ${X(total) + 95} ${Y(top / 2)})`}>تا نوک تاج {fa(top)} m</text>
-      <text x={X(total / 2)} y={padT - 40} textAnchor="middle" className="fill-muted-foreground" fontSize={13 * k}>{fa(n, 0)} دهانه</text>
+      <text direction="rtl" unicodeBidi="plaintext" x={X(total) + 95} y={Y(top / 2)} textAnchor="middle" className="fill-primary" fontSize={13 * k} fontWeight={700} transform={`rotate(-90 ${X(total) + 95} ${Y(top / 2)})`}>تا نوک تاج {fa(top)} m</text>
+      <text direction="rtl" unicodeBidi="plaintext" x={X(total / 2)} y={padT - 40} textAnchor="middle" className="fill-muted-foreground" fontSize={13 * k}>{fa(n, 0)} دهانه</text>
     </svg>
   );
 }
