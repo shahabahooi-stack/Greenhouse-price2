@@ -63,25 +63,31 @@ function Plan({ p }: { p: Inputs }) {
 
 const bez = (a: number, b: number, c: number, t: number) => (1 - t) ** 2 * a + 2 * (1 - t) * t * b + t ** 2 * c;
 
-type Mark = { x1: number; y1: number; x2: number; y2: number };
-
-// A short line hugging one slope of the arch, just above the pipe: marks the roof-window row.
-function skyMark(x0: number, x1: number, W: number, H: number, top: number, side: "l" | "r"): Mark {
+// A short dark arc hugging one slope of the arch, starting at the crown: marks the roof-window row.
+// Points come back in meter space; the caller turns them into drawing coordinates.
+function skyArc(x0: number, x1: number, W: number, H: number, top: number, side: "l" | "r"): [number, number][] {
   const xm = (x0 + x1) / 2;
   const px: [number, number, number] = side === "l" ? [x0, x0 + W * 0.08, xm] : [x1, x1 - W * 0.08, xm];
   const py: [number, number, number] = [H, top - 0.3, top];
   const [ax, bx, cx] = px;
   const [ay, by, cy] = py;
   const at = (t: number): [number, number] => [bez(ax, bx, cx, t), bez(ay, by, cy, t)];
-  const t1 = 0.42, t2 = 0.84, tm = (t1 + t2) / 2;
-  const a = at(t1), b = at(t2);
-  const dx = 2 * (1 - tm) * (bx - ax) + 2 * tm * (cx - bx);
-  const dy = 2 * (1 - tm) * (by - ay) + 2 * tm * (cy - by);
-  const len = Math.hypot(dx, dy) || 1;
-  let nx = -dy / len, ny = dx / len;
-  if (ny < 0) { nx = -nx; ny = -ny; }
-  const off = 0.32;
-  return { x1: a[0] + nx * off, y1: a[1] + ny * off, x2: b[0] + nx * off, y2: b[1] + ny * off };
+  const tEnd = 0.4;    // how far down the slope the row runs
+  const off = 0.36;    // gap above the arch pipe at the lower end
+  const steps = 18;
+  const pts: [number, number][] = [];
+  for (let i = 0; i <= steps; i++) {
+    const t = 1 - (1 - tEnd) * (i / steps);              // 1 = crown, then down the slope
+    const [x, y] = at(t);
+    const tx = 2 * (1 - t) * (bx - ax) + 2 * t * (cx - bx);
+    const ty = 2 * (1 - t) * (by - ay) + 2 * t * (cy - by);
+    const len = Math.hypot(tx, ty) || 1;
+    let nx = -ty / len, ny = tx / len;
+    if (ny < 0) { nx = -nx; ny = -ny; }
+    const f = 0.25 + 0.75 * ((1 - t) / (1 - tEnd));      // tight at the crown, opens down the slope
+    pts.push([x + nx * off * f, y + ny * off * f]);
+  }
+  return pts;
 }
 
 function Front({ p }: { p: Inputs }) {
@@ -94,12 +100,14 @@ function Front({ p }: { p: Inputs }) {
   const X = (m: number) => padL + m * s;
   const Y = (m: number) => padT + gh - m * s;
   const skyN = p.skylight ? Math.min(n, Math.max(1, p.skylightSpans)) : 0;
-  const marks: Mark[] = [];
+  const arcs: [number, number][][] = [];
   for (let i = 0; i < skyN; i++) {
     const x0 = i * W;
     for (const sd of (p.skylightButterfly ? ["l", "r"] : ["l"]) as ("l" | "r")[])
-      marks.push(skyMark(x0, x0 + W, W, H, top, sd));
+      arcs.push(skyArc(x0, x0 + W, W, H, top, sd));
   }
+  const arcPath = (pts: [number, number][]) =>
+    pts.map(([x, y], i) => `${i ? "L" : "M"} ${X(x).toFixed(1)} ${Y(y).toFixed(1)}`).join(" ");
   return (
     <>
       <svg viewBox={`0 0 ${gw + padL + padR} ${gh + padT + padB}`} className="w-full">
@@ -121,9 +129,9 @@ function Front({ p }: { p: Inputs }) {
             <rect x={X(i * W) - 10} y={Y(H) - 5} width={20} height={6} className="fill-accent" />
           </g>
         ))}
-        {/* roof-window rows */}
-        {marks.map((m, i) => (
-          <line key={`sky${i}`} x1={X(m.x1)} y1={Y(m.y1)} x2={X(m.x2)} y2={Y(m.y2)} className="stroke-accent" strokeWidth={4.5} strokeLinecap="round" />
+        {/* roof-window rows: dark arcs that start at the crown */}
+        {arcs.map((pts, i) => (
+          <path key={`sky${i}`} d={arcPath(pts)} fill="none" className="stroke-foreground" strokeWidth={4.5} strokeLinecap="round" />
         ))}
         {/* total width */}
         <line x1={X(0)} y1={Y(0) + 70} x2={X(total)} y2={Y(0) + 70} className="stroke-primary" strokeWidth={1.5} />
@@ -138,7 +146,7 @@ function Front({ p }: { p: Inputs }) {
       </svg>
       {skyN > 0 && (
         <p className="mt-2 text-center text-sm text-muted-foreground" dir="rtl">
-          خط کوتاه مورب = محل پنجره سقفی · {fa(skyN, 0)} دهانه · {p.skylightButterfly ? "دوطرفه، روی هر دو شیب" : "یک‌طرفه، روی شیب چپ"}
+          خط تیرهٔ قوسی = محل پنجره سقفی، از نوک تاج روی شیب · {fa(skyN, 0)} دهانه · {p.skylightButterfly ? "دوطرفه، روی هر دو شیب" : "یک‌طرفه، روی شیب چپ"}
         </p>
       )}
     </>
