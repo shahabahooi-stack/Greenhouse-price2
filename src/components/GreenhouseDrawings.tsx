@@ -155,6 +155,10 @@ function Front({ p }: { p: Inputs }) {
         {arcs.map((pts, i) => (
           <path key={`sky${i}`} d={arcPath(pts)} fill="none" className="stroke-foreground" strokeWidth={4.5} strokeLinecap="round" />
         ))}
+        {/* open window flaps hinged at the crown */}
+        {flaps.map((q, i) => (
+          <polygon key={`flap${i}`} points={q.map(([x, y]) => `${X(x).toFixed(1)},${Y(y).toFixed(1)}`).join(" ")} className="fill-secondary stroke-foreground" strokeWidth={3} strokeLinejoin="round" />
+        ))}
         {/* total width */}
         <line x1={X(0)} y1={Y(0) + 70} x2={X(total)} y2={Y(0) + 70} className="stroke-primary" strokeWidth={1.5} />
         <text direction="rtl" unicodeBidi="plaintext" x={X(total / 2)} y={Y(0) + 130} textAnchor="middle" className="fill-primary" fontSize={15 * k} fontWeight={700}>عرض کل {fa(total)} m</text>
@@ -170,7 +174,7 @@ function Front({ p }: { p: Inputs }) {
       </svg>
       {skyN > 0 && (
         <p className="mt-2 text-center text-sm text-muted-foreground" dir="rtl">
-          خط تیرهٔ قوسی = محل پنجره سقفی، از نوک تاج روی شیب · {fa(skyN, 0)} دهانه · {p.skylightButterfly ? "دوطرفه، روی هر دو شیب" : "یک‌طرفه، روی شیب چپ"}
+          پنجره سقفی در حالت باز — لولا روی نوک تاج · {fa(skyN, 0)} دهانه · {p.skylightButterfly ? "دوطرفه (پروانه‌ای)، هر دو دَم باز" : "یک‌طرفه، دَم روی شیب چپ باز"}
         </p>
       )}
     </>
