@@ -84,8 +84,7 @@ function skyArc(x0: number, x1: number, W: number, H: number, top: number, side:
     const len = Math.hypot(tx, ty) || 1;
     let nx = -ty / len, ny = tx / len;
     if (ny < 0) { nx = -nx; ny = -ny; }
-    const f = 0.25 + 0.75 * ((1 - t) / (1 - tEnd));      // tight at the crown, opens down the slope
-    pts.push([x + nx * off * f, y + ny * off * f]);
+    pts.push([x + nx * off, y + ny * off]);   // same gap all along, so it runs parallel to the arch
   }
   return pts;
 }
