@@ -2,6 +2,9 @@ import { createFileRoute } from "@tanstack/react-router";
 import { useEffect, useMemo, useState } from "react";
 import { GreenhouseDrawings } from "@/components/GreenhouseDrawings";
 import { SitePlan } from "@/components/SitePlan";
+import { Proforma } from "@/components/Proforma";
+import { proformaItems } from "@/lib/proforma";
+import { Button } from "@/components/ui/button";
 import { area, computeBOM, type Inputs, type SpanWidth } from "@/lib/metrage";
 
 export const Route = createFileRoute("/")({
@@ -11,6 +14,8 @@ export const Route = createFileRoute("/")({
       { name: "description", content: "ابعاد گلخانه را وارد کنید و ریزمتره مصالح و قیمت به‌روز را بگیرید." },
       { property: "og:title", content: "متره‌یار گلخانه" },
       { property: "og:description", content: "ریزمتره و پیش‌فاکتور گلخانه گوتیک چنددهانه" },
+      { property: "og:type", content: "website" },
+      { name: "twitter:card", content: "summary_large_image" },
     ],
   }),
   component: Index,
@@ -23,7 +28,7 @@ const KEY = "metrage-prices-v1";
 function Index() {
   const [p, setP] = useState<Inputs>({ spans: 3, width: 9, length: 30, columnHeight: 4, structure: "spanish", covering: true, plasticTube: true, skylight: false, skylightSpans: 1, skylightButterfly: true });
   const [prices, setPrices] = useState<Prices>({ __profit: 15, __labor: 0 } as Prices);
-  const [tab, setTab] = useState<"calc" | "design" | "site" | "prices">("calc");
+  const [tab, setTab] = useState<"calc" | "design" | "site" | "prices" | "invoice">("calc");
   useEffect(() => {
     try { const s = localStorage.getItem(KEY); if (s) setPrices(JSON.parse(s)); } catch { /* ignore */ }
   }, []);
@@ -40,24 +45,24 @@ function Index() {
   const set = <K extends keyof Inputs>(k: K, v: Inputs[K]) => setP((o) => ({ ...o, [k]: v }));
 
   return (
-    <div dir="rtl" className="min-h-screen bg-background font-body text-foreground">
-      <header className="border-b border-border bg-card/70 backdrop-blur">
+    <div dir="rtl" className={`min-h-screen bg-background font-body text-foreground ${tab === "invoice" ? "invoice-active" : ""}`}>
+      <header className="border-b border-border bg-card/70 backdrop-blur print:hidden">
         <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-3 px-4 py-4">
           <div>
             <h1 className="font-display text-2xl font-extrabold text-primary">متره‌یار گلخانه</h1>
             <p className="text-sm text-muted-foreground">ریزمتره و پیش‌فاکتور گلخانه گوتیک چنددهانه</p>
           </div>
-          <nav className="flex gap-1 rounded-full bg-secondary p-1 text-sm">
-            {(["calc", "design", "site", "prices"] as const).map((t) => (
-              <button key={t} onClick={() => setTab(t)} className={`rounded-full px-4 py-1.5 font-semibold transition ${tab === t ? "bg-primary text-primary-foreground shadow" : "text-secondary-foreground"}`}>
-                {t === "calc" ? "محاسبه" : t === "design" ? "طراحی" : t === "site" ? "زمین" : "قیمت"}
-              </button>
+          <nav className="flex max-w-full flex-wrap gap-1 rounded-lg bg-secondary p-1 text-sm">
+            {(["calc", "design", "site", "prices", "invoice"] as const).map((t) => (
+              <Button key={t} variant={tab === t ? "default" : "ghost"} size="sm" onClick={() => setTab(t)}>
+                {t === "calc" ? "محاسبه" : t === "design" ? "طراحی" : t === "site" ? "زمین" : t === "invoice" ? "صدور پیش‌فاکتور" : "قیمت"}
+              </Button>
             ))}
           </nav>
         </div>
       </header>
 
-      {tab !== "prices" ? (
+      {tab === "invoice" ? <main className="invoice-main mx-auto max-w-6xl px-4 py-6"><Proforma p={p} prices={prices} structureTotal={total} missing={missing} /></main> : tab !== "prices" ? (
         <main className="mx-auto grid max-w-6xl gap-6 px-4 py-6 lg:grid-cols-[340px_1fr]">
           <aside className="space-y-4 rounded-2xl border border-border bg-card p-5 shadow-soft lg:sticky lg:top-4 lg:self-start print:hidden">
             <h2 className="font-display text-lg font-bold">ابعاد و مشخصات</h2>
@@ -127,6 +132,11 @@ function Index() {
       ) : (
         <main className="mx-auto max-w-3xl space-y-4 px-4 py-6">
           <p className="text-sm text-muted-foreground">قیمت واحد هر قلم را به تومان وارد کنید. ذخیره خودکار است.</p>
+          <h2 className="font-display text-lg font-bold">قیمت هر متر مربع پیش‌فاکتور شرکت</h2>
+          <div className="divide-y divide-border rounded-lg border border-border bg-card">
+            {proformaItems.map(i => <label key={i.id} className="flex flex-wrap items-center justify-between gap-3 px-5 py-3"><span className="text-sm font-semibold">{i.title} (تومان / م²)</span><input aria-label={`قیمت هر متر مربع ${i.title}`} type="number" min={0} value={prices[`__invoice_${i.id}`] ?? ""} placeholder={i.id === "structure" ? "از محاسبه مصالح" : "ثبت نشده"} onChange={e => { const next = { ...prices }; if (e.target.value === "") delete next[`__invoice_${i.id}`]; else next[`__invoice_${i.id}`] = Math.max(0, Number(e.target.value)); savePrices(next); }} className="w-40 rounded-lg border border-input bg-background px-3 py-2 text-left" /></label>)}
+          </div>
+          <h2 className="font-display text-lg font-bold">قیمت مصالح و نصب</h2>
           <div className="grid grid-cols-2 gap-3 rounded-2xl border border-border bg-card p-5">
             <Field label="درصد سود"><Num value={prices.__profit || 0} min={0} onChange={(v) => savePrices({ ...prices, __profit: v })} /></Field>
             <Field label="دستمزد نصب هر م² (تومان)"><Num value={prices.__labor || 0} min={0} onChange={(v) => savePrices({ ...prices, __labor: v })} /></Field>
