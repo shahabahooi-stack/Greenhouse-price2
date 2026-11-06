@@ -146,3 +146,45 @@
     color: var(--color-foreground);
   }
 }
+
+/* The official company stationery is always paper-coloured, also in dark mode. */
+:root, .dark {
+  --invoice-paper: oklch(1 0 0);
+  --invoice-ink: oklch(0.16 0 0);
+  --invoice-rule: oklch(0.25 0 0);
+  --invoice-band: oklch(0.84 0.045 240);
+  --invoice-shadow: 0 4px 20px oklch(0.2 0 0 / 0.12);
+}
+.invoice-preview { display: flex; flex-direction: column; align-items: center; gap: 24px; overflow-x: auto; padding: 4px 0 24px; }
+.invoice-page { position: relative; flex: none; width: 794px; height: 1123px; overflow: hidden; background: var(--invoice-paper); color: var(--invoice-ink); box-shadow: var(--invoice-shadow); font-family: "Vazirmatn", sans-serif; font-size: 11px; line-height: 1.9; }
+.invoice-letterhead { display: block; position: relative; z-index: 1; width: 100%; height: 148px; object-fit: fill; }
+.invoice-watermark { position: absolute; top: 390px; left: 155px; width: 485px; height: 370px; object-fit: contain; z-index: 0; }
+.invoice-footer { position: absolute; width: 100%; height: 116px; bottom: 0; left: 0; object-fit: fill; }
+.invoice-body { position: relative; z-index: 1; padding: 12px 20px; }
+.invoice-meta { display: flex; flex-direction: row-reverse; justify-content: space-between; height: 105px; padding: 0 32px; font-size: 12px; }
+.invoice-meta p { margin-inline-end: 42%; padding-top: 30px; white-space: nowrap; }
+.invoice-title { text-align: center; background: var(--invoice-band); border: 1px solid var(--invoice-rule); padding: 8px; font-weight: 700; }
+.invoice-customer { border: 1px solid var(--invoice-rule); border-top: 0; padding: 5px 8px; font-weight: 700; }
+.invoice-table, .invoice-specs { width: 100%; border-collapse: collapse; table-layout: fixed; }
+.invoice-table td, .invoice-table th, .invoice-specs td, .invoice-specs th { border: 1px solid var(--invoice-rule); padding: 6px 4px; text-align: center; vertical-align: middle; overflow-wrap: anywhere; }
+.invoice-table thead, .invoice-sum { background: var(--invoice-band); font-weight: 700; }
+.invoice-specs th { font-size: 10px; font-weight: 500; }
+.invoice-specs td { height: 40px; font-size: 12px; }
+.invoice-payment { padding: 4px; border-inline: 1px solid var(--invoice-rule); }
+.invoice-col-name { width: 13%; }.invoice-col-description { width: 44%; }.invoice-col-area { width: 9%; }.invoice-col-unit { width: 10%; }.invoice-col-rate { width: 11%; }.invoice-col-total { width: 13%; }
+.invoice-table td.invoice-description { text-align: justify; line-height: 2; padding: 7px 9px; }
+.invoice-table tbody td:not(.invoice-description) { font-variant-numeric: tabular-nums; }
+.invoice-conditions { margin: 20px 50px; padding-inline-start: 20px; list-style-type: "ـ  "; font-size: 14px; line-height: 2.8; }
+.invoice-signature { margin-top: 48px; margin-right: auto; width: 250px; text-align: center; font-size: 14px; font-weight: 700; }
+.invoice-signature img { width: 160px; margin: 12px auto; }
+@media (max-width: 850px) and (min-width: 601px) { .invoice-page { zoom: 0.72; } }
+@media (max-width: 600px) { .invoice-page { zoom: 0.46; } }
+@media (max-width: 390px) { .invoice-page { zoom: 0.40; } }
+@page { size: A4; margin: 0; }
+@media print {
+  .invoice-active { background: var(--invoice-paper); }
+  .invoice-active .invoice-main { max-width: none; padding: 0; margin: 0; }
+  .invoice-active .invoice-preview { display: block; padding: 0; overflow: visible; }
+  .invoice-active .invoice-page { zoom: 1; width: 210mm; height: 297mm; margin: 0; box-shadow: none; break-after: page; print-color-adjust: exact; -webkit-print-color-adjust: exact; }
+  .invoice-active .invoice-page:last-child { break-after: auto; }
+}
