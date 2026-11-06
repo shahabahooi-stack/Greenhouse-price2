@@ -22,7 +22,7 @@ export function Proforma({ p, prices, structureTotal, missing }: { p: Inputs; pr
   const pages = useRef<HTMLDivElement>(null);
   useEffect(() => { setDate(new Intl.DateTimeFormat('fa-IR').format(new Date())); }, []);
   const amounts = useMemo(() => proformaAmounts(p, prices, structureTotal), [p, prices, structureTotal]);
-  const incomplete = missing > 0 && prices.__invoice_structure === undefined;
+  const incomplete = missing > 0 && prices['__invoice_structure'] === undefined;
   const ready = !incomplete && amounts.total > 0 && customer.trim().length > 0 && number.trim().length > 0;
 
   const exportPDF = async () => {
@@ -35,12 +35,12 @@ export function Proforma({ p, prices, structureTotal, missing }: { p: Inputs; pr
       const first = elements[0];
       if (!first) throw new Error('No invoice pages');
       const fontEmbedCSS = await getFontEmbedCSS(first, { preferredFontFormat: 'woff2' });
-      const pdf = new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4' });
+      const pdf = new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4', compress: true });
       for (const [index, element] of elements.entries()) {
         await Promise.all(Array.from(element.querySelectorAll('img')).map(img => img.decode()));
         const png = await toPng(element, { width: 794, height: 1123, pixelRatio: 2, fontEmbedCSS, style: { zoom: '1', margin: '0', boxShadow: 'none' } });
         if (index > 0) pdf.addPage();
-        pdf.addImage(png, 'PNG', 0, 0, 210, 297);
+        pdf.addImage(png, 'PNG', 0, 0, 210, 297, undefined, 'FAST');
       }
       pdf.save(`پیش‌فاکتور-${number.replace(/[^\p{L}\p{N}-]/gu, '-')}.pdf`);
     } catch { setError('دریافت PDF انجام نشد؛ دوباره تلاش کنید یا از چاپ، گزینهٔ ذخیره PDF را انتخاب کنید.'); }
