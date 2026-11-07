@@ -1,6 +1,6 @@
 # Excel metrage integration
-- [ ] Fix length entry including 40 metres and Persian digits.
-- [ ] Add optional reverse corridor above 40 metres, summed two-half metrage, drawings and invoice dimensions; test the 50-metre/3-span example.
+- [x] Fix length entry including 40 metres and Persian digits.
+- [x] Add optional reverse corridor above 40 metres, summed two-half metrage, drawings and invoice dimensions; test the 50-metre/3-span example.
 - [ ] Add corridor-specific materials. Blocker: Shahab's material formulas.
 - [x] Extract and verify workbook formulas and equipment/material dependencies.
 - [x] Add first-tab item selection and faithful detailed BOM calculations.
