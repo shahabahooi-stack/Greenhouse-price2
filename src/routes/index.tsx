@@ -14,6 +14,7 @@ import { corridorAvailable, corridorDoubleWindow, corridorWidth, DEFAULT_CORRIDO
 import { area, computeBOM, type Inputs, type SpanWidth } from "@/lib/metrage";
 import { iranianPriceFields, toThousandToman } from '@/lib/price-presentation';
 import { MaterialPrices } from '@/components/MaterialPrices';
+import { connectorPriceFields, sheetDensityKey, defaultSheetDensity, sheetRateKey } from '@/lib/sheet-connectors';
 
 export const Route = createFileRoute("/")({
   head: () => ({
@@ -35,13 +36,13 @@ const KEY = "metrage-prices-v1";
 
 function Index() {
   const [p, setP] = useState<Inputs>({ spans: 3, width: 9, length: 30, columnHeight: 4, structure: "spanish", covering: true, plasticTube: true, skylight: false, skylightSpans: 1, skylightButterfly: true, reverseCorridor: false, corridorWidth: DEFAULT_CORRIDOR_WIDTH });
-  const [prices, setPrices] = useState<Prices>({ __profit: 15, __labor: 0 } as Prices);
+  const [prices, setPrices] = useState<Prices>({ __profit: 15, __labor: 0, [sheetDensityKey]: defaultSheetDensity } as Prices);
   const [selected, setSelected] = useState<Selection>(defaultSelection);
   const [climate, setClimate] = useState(defaultClimate);
   const [metalType, setMetalType] = useState<MetalType>('factory');
   const [tab, setTab] = useState<"calc" | "design" | "site" | "prices" | "invoice">("calc");
   useEffect(() => {
-    try { const s = localStorage.getItem(KEY); if (s) setPrices(JSON.parse(s)); } catch { /* ignore */ }
+    try { const s = localStorage.getItem(KEY); if (s) setPrices({ [sheetDensityKey]: defaultSheetDensity, ...JSON.parse(s) }); } catch { /* ignore */ }
   }, []);
   const savePrices = (np: Prices) => { setPrices(np); localStorage.setItem(KEY, JSON.stringify(np)); };
 
@@ -134,6 +135,7 @@ function Index() {
             </div>
             {quote.issues.length > 0 && <div className="border-y border-border py-3 text-sm text-destructive"><h3 className="font-bold">موارد نیازمند تأیید قبل از صدور</h3><ul className="mt-2 list-inside list-disc space-y-1">{quote.issues.map(issue => <li key={issue}>{issue}</li>)}</ul></div>}
             {quote.groups.length === 0 && <p className="py-8 text-center text-muted-foreground">هیچ قلمی برای پیش‌فاکتور انتخاب نشده است.</p>}
+            {quote.groups.some(group => group.materials.some(material => /^__sheet_[236]mm$/.test(material.priceKey))) && <section aria-label="وزن ورق اتصالات" className="space-y-3 border-y border-border py-4"><h3 className="font-bold">ورق خام اتصالات پروژه</h3><p className="text-xs text-muted-foreground">چگالی محاسباتی: {fa(prices[sheetDensityKey] ?? defaultSheetDensity)} کیلو/متر مکعب · قبل از پانچ، بدون پرت برش</p><div className="grid gap-3 sm:grid-cols-3">{([2, 3, 6] as const).map(thickness => <Stat key={thickness} label={`ورق ${fa(thickness)} میل`} value={`${fa(quote.groups.flatMap(group => group.materials).filter(material => material.priceKey === sheetRateKey(thickness)).reduce((sum, material) => sum + material.qty, 0), 3)} کیلو`} />)}</div></section>}
             {quote.groups.map(g => <div key={g.id} data-testid={`bom-${g.id}`} className="overflow-hidden rounded-lg border border-border bg-card shadow-soft">
               <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border bg-secondary px-5 py-3"><h3 className="font-display font-bold">{g.title}</h3><span className="text-sm">{fa(toThousandToman(g.amount), 3)} هزار تومان · {fa(toThousandToman(g.rate), 3)} هزار تومان / م²</span></div>
               <ul className="divide-y divide-border">{g.materials.map(m => <li key={m.id} className="flex flex-wrap items-center justify-between gap-3 px-5 py-3"><div className="min-w-0"><p className="font-semibold">{m.title}</p><details className="text-xs text-muted-foreground"><summary className="cursor-pointer">مرجع محاسبه</summary><p dir="auto">{m.source}</p></details></div><div className="text-left"><p className="font-bold tabular-nums">{fa(m.qty, 2)} <span className="text-xs font-normal">{m.unit}</span></p><p className="text-xs text-muted-foreground">{prices[m.priceKey] === undefined ? "بدون قیمت" : `${fa(toThousandToman(m.amount), 3)} هزار تومان`}</p></div></li>)}</ul>
@@ -148,7 +150,7 @@ function Index() {
           <h2 className="font-display text-xl font-bold">قیمت‌گذاری مصالح</h2>
           <p className="text-sm text-muted-foreground">سازه {p.structure === 'iranian' ? 'ایرانی' : 'اسپانیایی'}</p>
           <div className="flex flex-wrap gap-2">{(['factory', 'plated'] as const).map(type => <Button key={type} variant={metalType === type ? 'default' : 'outline'} aria-pressed={metalType === type} onClick={() => setMetalType(type)}>{metalLabels[type]}</Button>)}</div>
-          <MaterialPrices fields={[...priceFields, ...initialPriceFields]} prices={prices} onChange={(key, value) => { const next = { ...prices }; if (value === undefined) delete next[key]; else next[key] = value; savePrices(next); }} />
+          <MaterialPrices fields={connectorPriceFields([...priceFields, ...initialPriceFields])} prices={prices} onChange={(key, value) => { const next = { ...prices }; if (value === undefined) delete next[key]; else next[key] = value; savePrices(next); }} />
         </main>
       )}
     </div>
