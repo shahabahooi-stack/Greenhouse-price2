@@ -1,7 +1,7 @@
 import { HyperFormula, CellError } from 'hyperformula';
 import workbook from './workbook-data.json';
 import { area, computeBOM, type Inputs } from './metrage';
-import { metalLabels, metalPriceKey, metalQuantity, metalWeightKey, type MetalType } from './metal-material';
+import { metalLabels, metalPriceKey, metalRateKey, metalQuantity, metalWeightKey, type MetalType } from './metal-material';
 import { hasCorridor, corridorWidth } from './greenhouse-layout';
 import { corridorInputs, corridorTitle } from './corridor-metrage';
 
@@ -111,7 +111,7 @@ function calculateSingleQuote(p: Inputs, selected: Selection, climate: Climate, 
     if (knownWeight === undefined && !metalFields.some(f => f.key === metalWeightKey(key))) metalFields.push({ key: metalWeightKey(key), title: `وزن هر متر ${title}`, unit: 'کیلو / متر' });
     const converted = metalQuantity(metres, weight, metalType);
     if (!converted.valid && metres > 0) issues.add(`وزن هر متر ${title} برای محاسبه آبکاری‌شده ثبت نشده است.`);
-    push(`${title} — ${metalLabels[metalType]}`, converted.qty, converted.unit, metalPriceKey(key, metalType), `${source} · طول ${metres} متر${metalType === 'plated' ? ` × ${weight ?? '—'} کیلو/متر` : ''}`);
+    push(`${title} — ${metalLabels[metalType]}`, converted.qty, converted.unit, metalRateKey(key, title, metalType), `${source} · طول ${metres} متر${metalType === 'plated' ? ` × ${weight ?? '—'} کیلو/متر` : ''}`);
   };
   const add = (id: QuoteId, build: (push: (title: string, qty: number, unit: string, key: string, source: string) => void) => void) => {
     if (!selected[id]) return;

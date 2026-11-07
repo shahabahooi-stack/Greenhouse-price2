@@ -26,11 +26,14 @@ describe('factory and plated metal', () => {
   });
   it('prices plated metal by kilograms using the workbook weight per metre', () => {
     expect(metalQuantity(60, 2, 'plated')).toEqual({ qty: 120, unit: 'کیلو', valid: true });
-    const q = calculateQuote(p, { ...defaultSelection, cover: false }, defaultClimate, { __excel_A3__plated: 200 }, 0, 'plated');
+    const q = calculateQuote(p, { ...defaultSelection, cover: false }, defaultClimate, { __metal_plated_2mm: 200 }, 0, 'plated');
     const first = q.groups[0]?.materials[0];
     expect(first?.unit).toBe('کیلو');
     expect(first?.qty).toBeCloseTo(180 * (0.785 * 0.02 * 3.14 * 6 * 60 * 1.1), 6);
     expect(first?.amount).toBeCloseTo(702792.288, 6);
+    const twoMm = q.groups.flatMap(g => g.materials).filter(m => m.priceKey === '__metal_plated_2mm');
+    expect(twoMm.length).toBeGreaterThan(1);
+    expect(twoMm.every(m => m.rate === 200 && m.amount === m.qty * 200)).toBe(true);
   });
   it('never reuses rates between modes or invents missing weight factors', () => {
     expect(metalPriceKey('pipe', 'factory')).not.toBe(metalPriceKey('pipe', 'plated'));
