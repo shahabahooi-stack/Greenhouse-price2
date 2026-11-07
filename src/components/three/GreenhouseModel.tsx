@@ -19,8 +19,8 @@ function cssColor(name: string, ctx: CanvasRenderingContext2D) {
 }
 function arch(x: number, width: number, height: number, z: number) {
   const curve = new CurvePath<Vector3>();
-  curve.add(new QuadraticBezierCurve3(new Vector3(x, height, z), new Vector3(x + width * .04, height + 1.7, z), new Vector3(x + width / 2, height + 2.4, z)));
-  curve.add(new QuadraticBezierCurve3(new Vector3(x + width / 2, height + 2.4, z), new Vector3(x + width * .96, height + 1.7, z), new Vector3(x + width, height, z)));
+  curve.add(new QuadraticBezierCurve3(new Vector3(x, height, z), new Vector3(x + width * .02, height + 1.2, z), new Vector3(x + width / 2, height + 2.4, z)));
+  curve.add(new QuadraticBezierCurve3(new Vector3(x + width / 2, height + 2.4, z), new Vector3(x + width * .98, height + 1.2, z), new Vector3(x + width, height, z)));
   return curve;
 }
 function buildModel(p: Inputs, slope: number) {
