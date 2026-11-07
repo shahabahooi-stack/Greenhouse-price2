@@ -44,6 +44,9 @@ function buildModel(p: Inputs, slope: number) {
     geo.translate(...a.clone().add(b).multiplyScalar(.5).toArray());
     pieces.push(geo);
   };
+  // The gutter sits on top of the column heads; arches spring from the gutter's outer wall faces, never through the channel.
+  const GUTTER_SEAT = .06, GUTTER_HALF = .22;
+  const roofArch = (s: number, base: number, z: number) => arch(s * p.width + GUTTER_HALF, p.width - 2 * GUTTER_HALF, base + GUTTER_SEAT, z);
   for (const run of gutterRuns(p)) {
     const h = (z: number) => p.columnHeight - (slope / 100) * (run.to > run.from ? z - run.start : run.start + run.length - z);
     // Column spacing: Iranian 3 m on every line; Spanish 2.5 m on side lines, 5 m on middle lines.
@@ -56,7 +59,7 @@ function buildModel(p: Inputs, slope: number) {
     const z0 = run.start, z1 = run.start + run.length;
     for (const z of sideZ) {
       for (const s of [0, p.spans]) bar(new Vector3(s * p.width, 0, z), new Vector3(s * p.width, h(z), z), .07);
-      for (let s = 0; s < p.spans; s++) pieces.push(new TubeGeometry(arch(s * p.width, p.width, h(z), z), 24, .05, 5, false));
+      for (let s = 0; s < p.spans; s++) pieces.push(new TubeGeometry(roofArch(s, h(z), z), 24, .05, 5, false));
     }
     for (const z of midZ) for (let s = 1; s < p.spans; s++) bar(new Vector3(s * p.width, 0, z), new Vector3(s * p.width, h(z), z), .07);
     // Gutters along every column line, with a downpipe at the low end and an end cap at the high end.
@@ -65,7 +68,7 @@ function buildModel(p: Inputs, slope: number) {
       const x = s * p.width;
       // Gutter: open U channel (bottom + two walls) that collects water, sloped along its run.
       const len = Math.hypot(z1 - z0, h(z1) - h(z0)), tilt = Math.atan2(h(z1) - h(z0), z1 - z0), zm = (z0 + z1) / 2, ym = (h(z0) + h(z1)) / 2;
-      for (const [dx, dy, gw, gh] of [[0, -.02, .4, .03], [-.2, .1, .03, .24], [.2, .1, .03, .24]] as const) {
+      for (const [dx, dy, gw, gh] of [[0, GUTTER_SEAT + .015, .4, .03], [-.2, GUTTER_SEAT + .12, .03, .24], [.2, GUTTER_SEAT + .12, .03, .24]] as const) {
         const g = new BoxGeometry(gw, gh, len); g.translate(0, dy, 0); g.rotateX(-tilt); g.translate(x + dx, ym, zm); pieces.push(g);
       }
       bar(new Vector3(x, h(low), low), new Vector3(x, 0, low), .06);
@@ -75,7 +78,7 @@ function buildModel(p: Inputs, slope: number) {
     for (const z of [z0, z1]) {
       bar(new Vector3(0, h(z), z), new Vector3(p.width * p.spans, h(z), z), .05);
       for (let s = 0; s < p.spans; s++) {
-        const a = arch(s * p.width, p.width, h(z), z);
+        const a = roofArch(s, h(z), z);
         // Facade profiles: 2 per span up to 8 m wide, 3 for wider spans (9, 9.6 m).
         const n = p.width <= 8 ? 2 : 3;
         for (let i = 1; i <= n; i++) { const pt = a.getPoint(i / (n + 1)); bar(new Vector3(pt.x, 0, z), pt, .045); }
