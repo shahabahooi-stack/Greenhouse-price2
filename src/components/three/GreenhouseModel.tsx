@@ -1,0 +1,129 @@
+import { useMemo, useEffect, useRef, useState } from 'react';
+import { Canvas, useFrame, useThree } from '@react-three/fiber';
+import { OrbitControls, Environment, Lightformer } from '@react-three/drei';
+import { BufferGeometry, Float32BufferAttribute, Vector3, CylinderGeometry, TubeGeometry, CurvePath, QuadraticBezierCurve3, CanvasTexture, RepeatWrapping, SRGBColorSpace, DoubleSide } from 'three';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import type { OrbitControls as OrbitType } from 'three-stdlib';
+import type { Inputs } from '@/lib/metrage';
+import { totalLength, hasCorridor, corridorWidth, gutterRuns } from '@/lib/greenhouse-layout';
+import { Button } from '@/components/ui/button';
+import { RotateCcw, Layers, Orbit} from 'lucide-react';
+
+type Palette = { sky: string; ground: string; steel: string; cover: string; light: string; leaf: string };
+const fa = (n: number) => new Intl.NumberFormat('fa-IR', { maximumFractionDigits: 1 }).format(n);
+function cssColor(name: string, ctx: CanvasRenderingContext2D) {
+  ctx.fillStyle = getComputedStyle(document.documentElement).getPropertyValue(name).trim();
+  ctx.fillRect(0, 0, 1, 1);
+  const [r, g, b] = ctx.getImageData(0, 0, 1, 1).data;
+  return `rgb(${r},${g},${b})`;
+}
+function arch(x: number, width: number, height: number, z: number) {
+  const curve = new CurvePath<Vector3>();
+  curve.add(new QuadraticBezierCurve3(new Vector3(x, height, z), new Vector3(x + width * .08, height + 2.1, z), new Vector3(x + width / 2, height + 2.4, z)));
+  curve.add(new QuadraticBezierCurve3(new Vector3(x + width / 2, height + 2.4, z), new Vector3(x + width * .92, height + 2.1, z), new Vector3(x + width, height, z)));
+  return curve;
+}
+function buildModel(p: Inputs, slope: number) {
+  const pieces: BufferGeometry[] = [];
+  const roofs: BufferGeometry[] = [];
+  const W = p.width * p.spans, L = totalLength(p);
+  // Cylinders are oriented between exact endpoints rather than guessed angles.
+  const bar = (a: Vector3, b: Vector3, radius = .055) => {
+    const direction = b.clone().sub(a);
+    if (direction.length() === 0) return;
+    const geo = new CylinderGeometry(radius, radius, direction.length(), 6);
+    const axis = new Vector3(0, 1, 0);
+    const rotationAxis = axis.clone().cross(direction).normalize();
+    if (rotationAxis.length() > 0) {
+      // Quaternion avoids Euler ambiguity for rotated corridor framing.
+      const q = new Quaternion().setFromUnitVectors(axis, direction.normalize());
+      geo.applyQuaternion(q);
+    }
+    geo.translate(...a.clone().add(b).multiplyScalar(.5).toArray());
+    pieces.push(geo);
+  };
+  for (const run of gutterRuns(p)) {
+    const h = (z: number) => p.columnHeight - (slope / 100) * (run.to > run.from ? z - run.start : run.start + run.length - z);
+    const count = Math.min(100, Math.ceil(run.length / 2.5));
+    for (let i = 0; i <= count; i++) {
+      const z = run.start + run.length * i / count;
+      for (let s = 0; s <= p.spans; s++) bar(new Vector3(s * p.width, 0, z), new Vector3(s * p.width, h(z), z), .07);
+      for (let s = 0; s < p.spans; s++) pieces.push(new TubeGeometry(arch(s * p.width, p.width, h(z), z), 24, .05, 5, false));
+    }
+    for (let s = 0; s <= p.spans; s++) bar(new Vector3(s * p.width, h(run.start), run.start), new Vector3(s * p.width, h(run.start + run.length), run.start + run.length), .09);
+    for (let s = 0; s < p.spans; s++) {
+      const a = arch(s * p.width, p.width, h(run.start), run.start).getPoints(32);
+      const b = arch(s * p.width, p.width, h(run.start + run.length), run.start + run.length).getPoints(32);
+      const verts: number[] = [];
+      for (let i = 0; i < a.length - 1; i++) for (const v of [a[i], b[i], a[i + 1], b[i], b[i + 1], a[i + 1]]) if (v) verts.push(v.x, v.y, v.z);
+      const roof = new BufferGeometry(); roof.setAttribute('position', new Float32BufferAttribute(verts, 3)); roof.computeVertexNormals(); roofs.push(roof);
+      for (const t of [.2, .5, .8]) bar(arch(s * p.width, p.width, h(run.start), run.start).getPoint(t), arch(s * p.width, p.width, h(run.start + run.length), run.start + run.length).getPoint(t), .035);
+    }
+  }
+  const frames = mergeGeometries(pieces);
+  const cover = mergeGeometries(roofs);
+  pieces.forEach(g => g.dispose()); roofs.forEach(g => g.dispose());
+  return { frames, cover, W, L };
+}
+
+import { Quaternion, PerspectiveCamera } from 'three';
+function Scene({ p, slope, palette, shell, rotate, controls, view }: { p: Inputs; slope: number; palette: Palette; shell: boolean; rotate: boolean; controls: React.RefObject<OrbitType | null>; view: number }) {
+  const model = useMemo(() => buildModel(p, slope), [p, slope]);
+  const { camera, gl, size } = useThree();
+  const extent = Math.max(model.W, model.L, 15);
+  useEffect(() => {
+    const aspect = camera instanceof PerspectiveCamera ? camera.aspect : 1;
+    const distance = extent * Math.max(1.7, 1.35 / aspect);
+    camera.position.set(distance * .7, distance * .58, distance * .85);
+    controls.current?.target.set(0, p.columnHeight / 2, 0);
+    controls.current?.update();
+  }, [camera, controls, extent, p.columnHeight, view, size.width, size.height]);
+  useEffect(() => () => { model.frames?.dispose(); model.cover?.dispose(); }, [model]);
+  useFrame(() => { gl.domElement.parentElement?.setAttribute('data-scene-ready', 'true'); });
+  const texture = useMemo(() => {
+    const c = document.createElement('canvas'); c.width = c.height = 128;
+    const ctx = c.getContext('2d');
+    if (ctx) {
+      ctx.fillStyle = palette.ground; ctx.fillRect(0, 0, 128, 128);
+      ctx.fillStyle = palette.leaf;
+      for (let i = 0; i < 1100; i++) { ctx.globalAlpha = .06 + (i % 5) * .025; ctx.fillRect((i * 37) % 128, (i * 61) % 128, 2, 2); }
+    }
+    const tex = new CanvasTexture(c); tex.wrapS = tex.wrapT = RepeatWrapping; tex.repeat.set(25, 25); tex.colorSpace = SRGBColorSpace; return tex;
+  }, [palette]);
+  useEffect(() => () => texture.dispose(), [texture]);
+  return <>
+    <color attach="background" args={[palette.sky]} />
+    <ambientLight intensity={.8} />
+    <directionalLight position={[20, 45, 20]} intensity={2.4} color={palette.light} />
+    <Environment resolution={64}><Lightformer intensity={2} position={[0, 20, 0]} scale={[40, 40, 1]} color={palette.light} /><Lightformer intensity={1.5} position={[-25, 10, 0]} rotation-y={Math.PI / 2} scale={[30, 20, 1]} color={palette.cover} /></Environment>
+    <mesh rotation-x={-Math.PI / 2} position={[0, -.12, 0]}><planeGeometry args={[extent * 8, extent * 8]} /><meshStandardMaterial map={texture} roughness={1} /></mesh>
+    <group position={[-model.W / 2, 0, -model.L / 2]}>
+      {model.frames && <mesh geometry={model.frames}><meshStandardMaterial color={palette.steel} metalness={.78} roughness={.32} /></mesh>}
+      {shell && model.cover && <mesh geometry={model.cover}><meshStandardMaterial color={palette.cover} transparent opacity={.2} side={DoubleSide} depthWrite={false} roughness={.22} metalness={.12} /></mesh>}
+      {hasCorridor(p) && <mesh position={[model.W / 2, -.03, p.length / 2 + corridorWidth(p) / 2]}><boxGeometry args={[model.W, .08, corridorWidth(p)]} /><meshStandardMaterial color={palette.cover} roughness={.7} /></mesh>}
+    </group>
+    <OrbitControls ref={controls} makeDefault autoRotate={rotate} autoRotateSpeed={.7} minDistance={extent * .25} maxDistance={extent * 3} maxPolarAngle={Math.PI / 2 - .02} enableDamping />
+  </>;
+}
+export default function GreenhouseModel({ p, slope }: { p: Inputs; slope: number }) {
+  const [palette, setPalette] = useState<Palette>();
+  const [shell, setShell] = useState(true), [rotate, setRotate] = useState(false), [view, setView] = useState(0);
+  const controls = useRef<OrbitType>(null);
+  useEffect(() => {
+    const ctx = document.createElement('canvas').getContext('2d', { willReadFrequently: true });
+    if (ctx) setPalette({ sky: cssColor('--scene-sky', ctx), ground: cssColor('--scene-ground', ctx), steel: cssColor('--scene-steel', ctx), cover: cssColor('--scene-cover', ctx), light: cssColor('--scene-light', ctx), leaf: cssColor('--scene-leaf', ctx) });
+  }, []);
+  return <div className="relative w-full" dir="rtl">
+    <div className="flex flex-wrap items-center gap-2 px-3 py-3">
+      <span className="me-auto text-sm font-bold text-primary">گلخانه · نمای سه‌بعدی اولیه</span>
+      <Button size="sm" variant={shell ? 'default' : 'outline'} onClick={() => setShell(!shell)} aria-pressed={shell}><Layers className="size-4" />پوشش</Button>
+      <Button size="icon" variant={rotate ? 'default' : 'outline'} title="چرخش خودکار" aria-label="چرخش خودکار" aria-pressed={rotate} onClick={() => setRotate(!rotate)}><Orbit className="size-4" /></Button>
+      <Button size="icon" variant="outline" title="بازگشت به نمای اولیه" aria-label="بازگشت به نمای اولیه" onClick={() => setView(view + 1)}><RotateCcw className="size-4" /></Button>
+    </div>
+    <div className="h-[520px] w-full sm:h-[620px]" aria-label="مدل سه‌بعدی گلخانه">
+      {palette && <Canvas dpr={[1, 1.5]} camera={{ fov: 38, near: .1, far: 10000 }} gl={{ antialias: true }}><Scene p={p} slope={slope} palette={palette} shell={shell} rotate={rotate} controls={controls} view={view} /></Canvas>}
+    </div>
+    <div className="flex flex-wrap gap-4 border-t border-border px-3 py-2 text-xs font-semibold text-primary"><span>عرض کل {fa(p.width * p.spans)} متر</span><span>طول کل {fa(totalLength(p))} متر</span><span>ارتفاع تاج {fa(p.columnHeight + 2.4)} متر</span></div>
+    <p className="px-3 py-3 text-xs text-muted-foreground">نمونه نمایشی؛ جزئیات اجرایی اتصالات، پنجره و کوریدور هنوز در این مدل کامل نشده‌اند.</p>
+  </div>;
+}

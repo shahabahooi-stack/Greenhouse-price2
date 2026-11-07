@@ -1,4 +1,5 @@
-import { useState } from "react";
+import { lazy, Suspense, useState } from "react";
+import { ClientOnly } from '@tanstack/react-router';
 import type { Inputs } from "@/lib/metrage";
 import { corridorWidth, DEFAULT_GUTTER_SLOPE, greenhouseSegments, gutterRuns, hasCorridor, totalLength } from '@/lib/greenhouse-layout';
 import { DrawingDimension } from './DrawingDimension';
@@ -7,6 +8,7 @@ import { Button } from '@/components/ui/button';
 
 const fa = (n: number, d = 1) => new Intl.NumberFormat("fa-IR", { maximumFractionDigits: d }).format(n);
 const CROWN_RISE = 2.4;
+const GreenhouseModel = lazy(() => import('./three/GreenhouseModel'));
 
 function positions(len: number, step: number) {
   const n = Math.ceil(len / step);
@@ -14,12 +16,12 @@ function positions(len: number, step: number) {
 }
 
 export function GreenhouseDrawings({ p }: { p: Inputs }) {
-  const [view, setView] = useState<"plan" | "front" | "side">("plan");
+  const [view, setView] = useState<"plan" | "front" | "side" | "three">("plan");
   const [gutterSlope, setGutterSlope] = useState(DEFAULT_GUTTER_SLOPE); // شیب طولی ناودان ٪
   return (
     <div className="overflow-hidden rounded-2xl border border-border bg-card shadow-soft">
       <div className="flex flex-wrap gap-1 border-b border-border bg-secondary p-1.5">
-        {([["plan", "پلان فونداسیون (بالا)"], ["front", "نمای روبرو"], ["side", "نمای کنار"]] as const).map(([v, l]) => (
+        {([["plan", "پلان فونداسیون (بالا)"], ["front", "نمای روبرو"], ["side", "نمای کنار"], ["three", "نمای سه‌بعدی"]] as const).map(([v, l]) => (
           <Button key={v} variant={view === v ? 'default' : 'ghost'} onClick={() => setView(v)} className="flex-1" size="sm">{l}</Button>
         ))}
       </div>
@@ -29,7 +31,7 @@ export function GreenhouseDrawings({ p }: { p: Inputs }) {
           <span className="text-xs text-muted-foreground">اختلاف تراز {hasCorridor(p) ? 'هر سازه تا کوریدور' : 'دو سر ناودان'}: {fa((gutterSlope * p.length / (hasCorridor(p) ? 2 : 1)) / 100, 2)} متر</span>
         </label>
       </div>
-      <div className="p-3" dir="ltr">{view === "plan" ? <Plan p={p} gutterSlope={gutterSlope} /> : view === 'side' ? <GreenhouseSide p={p} slope={gutterSlope} /> : <Front p={p} />}</div>
+      <div className={view === 'three' ? '' : 'p-3'} dir="ltr">{view === 'three' ? <ClientOnly><Suspense fallback={<p className="py-24 text-center text-muted-foreground">در حال آماده‌سازی نمای سه‌بعدی…</p>}><GreenhouseModel p={p} slope={gutterSlope} /></Suspense></ClientOnly> : view === "plan" ? <Plan p={p} gutterSlope={gutterSlope} /> : view === 'side' ? <GreenhouseSide p={p} slope={gutterSlope} /> : <Front p={p} />}</div>
     </div>
   );
 }

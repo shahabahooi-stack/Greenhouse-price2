@@ -135,7 +135,7 @@ function Index() {
             {tab === "calc" && <QuoteControls selected={selected} onSelect={setSelected} climate={climate} onClimate={setClimate} profit={prices.__profit || 0} onProfit={v => savePrices({ ...prices, __profit: v })} />}
           </aside>
 
-          {tab === "site" ? <section><SitePlan p={p} /></section> : tab === "design" ? <section><GreenhouseDrawings p={p} /></section> : <section className="space-y-5">
+          {tab === "site" ? <section><SitePlan p={p} /></section> : tab === "design" ? <section className="min-w-0"><GreenhouseDrawings p={p} /></section> : <section className="space-y-5">
             {invalidDimensions ? <div role="alert" className="border-r-4 border-destructive bg-card p-4 text-sm font-semibold text-destructive">محاسبه قیمت متوقف است؛ ابعاد مشخص‌شده را اصلاح کنید.</div> : <AiReview p={p} prices={prices} quote={quote} />}
             <div className="grid gap-3 sm:grid-cols-3">
               <Stat label="مساحت" value={`${fa(m2)} م²`} />
