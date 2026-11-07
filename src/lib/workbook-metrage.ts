@@ -10,12 +10,13 @@ export const quoteItems = [
   { id: 'rollup', title: 'رول آپ' },
   { id: 'heating', title: 'گرمایش' },
   { id: 'mist', title: 'مه‌پاش' },
+  { id: 'construction', title: 'مصالح ساختمانی' },
   { id: 'installation', title: 'نصب' },
   { id: 'transport', title: 'ساخت و حمل' },
 ] as const;
 export type QuoteId = typeof quoteItems[number]['id'];
 export type Selection = Record<QuoteId, boolean>;
-export const defaultSelection: Selection = { structure: true, cover: true, fan: false, cooling: false, rollup: false, heating: false, mist: false, installation: false, transport: false };
+export const defaultSelection: Selection = { structure: true, cover: true, fan: false, cooling: false, rollup: false, heating: false, mist: false, construction: false, installation: false, transport: false };
 export const defaultClimate = { altitude: 550, light: 50, temperatureRise: 3.8, effectiveHeight: 3, outsideTemperature: -14, heatingMode: 'standard', heatingCover: 'plastic', burnerPower: 300000 };
 export type Climate = typeof defaultClimate;
 export interface Material { id: string; title: string; unit: string; qty: number; priceKey: string; source: string; rate: number; amount: number }
@@ -81,7 +82,7 @@ export function calculateQuote(p: Inputs, selected: Selection, climate: Climate,
   };
   add('structure', push => {
     if (p.structure !== 'spanish') {
-      computeBOM({ ...p, covering: false }).forEach(i => push(i.title, i.qty, i.unit, i.id, 'متره اولیه سازه ایرانی'));
+      computeBOM({ ...p, covering: false }).filter(i => i.id !== 'concrete').forEach(i => push(i.title, i.qty, i.unit, i.id, 'متره اولیه سازه ایرانی'));
       issues.add('اکسل فقط سازه اسپانیایی دارد؛ متره ایرانی هنوز از فرمول اولیه استفاده می‌کند.');
       return;
     }
@@ -140,6 +141,11 @@ export function calculateQuote(p: Inputs, selected: Selection, climate: Climate,
       push(String(data['مه پاش']?.[r - 1]?.[13] ?? ''), read('مه پاش', `M${r}`), def?.unit ?? 'عدد', `__excel_I${r - 1}`, `مه پاش!M${r}`);
     }
     push('نصب مه‌پاش (مبلغ ثابت)', 1, 'مجموع', '__excel_I14', 'مه پاش!K15');
+  });
+  add('construction', push => {
+    computeBOM({ ...p, covering: true }).filter(i => i.id === 'blocks' || i.id === 'concrete').forEach(i => {
+      push(i.title, i.qty, i.unit, i.id, `متره نسخه قبلی · ${i.detail}`);
+    });
   });
   add('installation', push => push('نصب اسکلت، پوشش و سرمایش', area(p), 'متر مربع', '__excel_I17', 'قیمت اجناس!I29'));
   add('transport', push => push('ساخت و حمل و نقل', area(p), 'متر مربع', '__excel_I18', 'قیمت اجناس!I30'));
