@@ -3,7 +3,8 @@ import { useEffect, useMemo, useState } from "react";
 import { GreenhouseDrawings } from "@/components/GreenhouseDrawings";
 import { SitePlan } from "@/components/SitePlan";
 import { Proforma } from "@/components/Proforma";
-import { proformaItems } from "@/lib/proforma";
+import { calculateQuote, defaultSelection, defaultClimate, workbookPrices, extraPrices, type Selection } from "@/lib/workbook-metrage";
+import { QuoteControls } from "@/components/QuoteControls";
 import { Button } from "@/components/ui/button";
 import { area, computeBOM, type Inputs, type SpanWidth } from "@/lib/metrage";
 
@@ -28,20 +29,23 @@ const KEY = "metrage-prices-v1";
 function Index() {
   const [p, setP] = useState<Inputs>({ spans: 3, width: 9, length: 30, columnHeight: 4, structure: "spanish", covering: true, plasticTube: true, skylight: false, skylightSpans: 1, skylightButterfly: true });
   const [prices, setPrices] = useState<Prices>({ __profit: 15, __labor: 0 } as Prices);
+  const [selected, setSelected] = useState<Selection>(defaultSelection);
+  const [climate, setClimate] = useState(defaultClimate);
   const [tab, setTab] = useState<"calc" | "design" | "site" | "prices" | "invoice">("calc");
   useEffect(() => {
     try { const s = localStorage.getItem(KEY); if (s) setPrices(JSON.parse(s)); } catch { /* ignore */ }
   }, []);
   const savePrices = (np: Prices) => { setPrices(np); localStorage.setItem(KEY, JSON.stringify(np)); };
 
-  const items = useMemo(() => computeBOM(p), [p]);
+  const quote = useMemo(() => calculateQuote(p, selected, climate, prices, prices.__profit || 0), [p, selected, climate, prices]);
   const allItems = useMemo(() => computeBOM({ ...p, covering: true, plasticTube: true, skylight: true, skylightSpans: 1 }), [p]);
   const m2 = area(p);
-  const materials = items.reduce((s, i) => s + i.qty * (prices[i.id] || 0), 0);
-  const labor = m2 * (prices.__labor || 0);
-  const total = (materials + labor) * (1 + (prices.__profit || 0) / 100);
-  const missing = items.filter((i) => !prices[i.id]).length;
-  const groups = [...new Set(items.map((i) => i.group))];
+  const total = quote.total;
+  const missing = quote.missing.length;
+  const priceFields = [...workbookPrices, ...extraPrices];
+  for (const m of quote.groups.flatMap(g => g.materials)) {
+    if (!priceFields.some(field => field.key === m.priceKey)) priceFields.push({ key: m.priceKey, title: m.title, unit: m.unit });
+  }
   const set = <K extends keyof Inputs>(k: K, v: Inputs[K]) => setP((o) => ({ ...o, [k]: v }));
 
   return (
@@ -62,7 +66,7 @@ function Index() {
         </div>
       </header>
 
-      {tab === "invoice" ? <main className="invoice-main mx-auto max-w-6xl px-4 py-6"><Proforma p={p} prices={prices} structureTotal={total} missing={missing} /></main> : tab !== "prices" ? (
+      {tab === "invoice" ? <main className="invoice-main mx-auto max-w-6xl px-4 py-6"><Proforma p={p} quote={quote} /></main> : tab !== "prices" ? (
         <main className="mx-auto grid max-w-6xl gap-6 px-4 py-6 lg:grid-cols-[340px_1fr]">
           <aside className="space-y-4 rounded-2xl border border-border bg-card p-5 shadow-soft lg:sticky lg:top-4 lg:self-start print:hidden">
             <h2 className="font-display text-lg font-bold">ابعاد و مشخصات</h2>
@@ -81,8 +85,8 @@ function Index() {
                 {[2.5, 3, 3.5, 4, 4.5, 5].map((h) => <option key={h} value={h}>{fa(h, 1)} متر</option>)}
               </select>
             </Field>
-            <Toggle label="پوشش و دیوار پیرامونی" checked={p.covering} onChange={(v) => set("covering", v)} />
-            {p.covering && <Toggle label="سفت‌کردن پلاستیک با لوله" checked={p.plasticTube} onChange={(v) => set("plasticTube", v)} />}
+            {tab !== "calc" && <Toggle label="پوشش و دیوار پیرامونی" checked={p.covering} onChange={(v) => set("covering", v)} />}
+            {tab !== "calc" && p.covering && <Toggle label="سفت‌کردن پلاستیک با لوله" checked={p.plasticTube} onChange={(v) => set("plasticTube", v)} />}
             <Toggle label="پنجره سقفی" checked={p.skylight} onChange={(v) => set("skylight", v)} />
             {p.skylight && (
               <div className="grid grid-cols-2 gap-3">
@@ -90,6 +94,7 @@ function Index() {
                 <Field label="نوع"><Seg value={p.skylightButterfly ? "b" : "s"} onChange={(v) => set("skylightButterfly", v === "b")} options={[["b", "دوطرفه"], ["s", "یک‌طرفه"]]} /></Field>
               </div>
             )}
+            {tab === "calc" && <QuoteControls selected={selected} onSelect={setSelected} climate={climate} onClimate={setClimate} profit={prices.__profit || 0} onProfit={v => savePrices({ ...prices, __profit: v })} />}
           </aside>
 
           {tab === "site" ? <section><SitePlan p={p} /></section> : tab === "design" ? <section><GreenhouseDrawings p={p} /></section> : <section className="space-y-5">
@@ -107,35 +112,22 @@ function Index() {
                 </button>
               )}
             </div>
-            {groups.map((g) => (
-              <div key={g} className="overflow-hidden rounded-2xl border border-border bg-card shadow-soft">
-                <h3 className="border-b border-border bg-secondary px-5 py-2.5 font-display font-bold text-secondary-foreground">{g}</h3>
-                <ul className="divide-y divide-border">
-                  {items.filter((i) => i.group === g).map((i) => (
-                    <li key={i.id} className="flex flex-wrap items-center justify-between gap-2 px-5 py-3">
-                      <div className="min-w-0">
-                        <p className="font-semibold">{i.title}</p>
-                        <p className="text-xs text-muted-foreground">{i.detail}</p>
-                      </div>
-                      <div className="text-left">
-                        <p className="font-display font-bold tabular-nums">{fa(i.qty, 1)} <span className="text-xs font-normal text-muted-foreground">{i.unit}</span></p>
-                        <p className="text-xs text-muted-foreground">{prices[i.id] ? `${fa(i.qty * (prices[i.id] ?? 0))} ت` : "بدون قیمت"}</p>
-                      </div>
-                    </li>
-                  ))}
-                </ul>
-              </div>
-            ))}
-            <button onClick={() => window.print()} className="w-full rounded-xl border border-primary py-3 font-semibold text-primary print:hidden">چاپ پیش‌فاکتور</button>
+            {quote.issues.length > 0 && <div className="border-y border-border py-3 text-sm text-destructive"><h3 className="font-bold">موارد نیازمند تأیید قبل از صدور</h3><ul className="mt-2 list-inside list-disc space-y-1">{quote.issues.map(issue => <li key={issue}>{issue}</li>)}</ul></div>}
+            {quote.groups.length === 0 && <p className="py-8 text-center text-muted-foreground">هیچ قلمی برای پیش‌فاکتور انتخاب نشده است.</p>}
+            {quote.groups.map(g => <div key={g.id} data-testid={`bom-${g.id}`} className="overflow-hidden rounded-lg border border-border bg-card shadow-soft">
+              <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border bg-secondary px-5 py-3"><h3 className="font-display font-bold">{g.title}</h3><span className="text-sm">{fa(g.amount)} تومان · {fa(g.rate)} تومان / م²</span></div>
+              <ul className="divide-y divide-border">{g.materials.map(m => <li key={m.id} className="flex flex-wrap items-center justify-between gap-3 px-5 py-3"><div className="min-w-0"><p className="font-semibold">{m.title}</p><details className="text-xs text-muted-foreground"><summary className="cursor-pointer">مرجع محاسبه</summary><p dir="auto">{m.source}</p></details></div><div className="text-left"><p className="font-bold tabular-nums">{fa(m.qty, 2)} <span className="text-xs font-normal">{m.unit}</span></p><p className="text-xs text-muted-foreground">{prices[m.priceKey] === undefined ? "بدون قیمت" : `${fa(m.amount)} تومان`}</p></div></li>)}</ul>
+              <div className="flex flex-wrap justify-between gap-2 border-t border-border px-5 py-2 text-xs text-muted-foreground"><span>مصالح: {fa(g.base)} تومان</span><span>سود {fa(prices.__profit || 0, 1)}٪: {fa(g.amount - g.base)} تومان</span></div>
+            </div>)}
+            <Button onClick={() => setTab("invoice")} className="w-full">صدور پیش‌فاکتور اقلام انتخاب‌شده</Button>
+
           </section>}
         </main>
       ) : (
         <main className="mx-auto max-w-3xl space-y-4 px-4 py-6">
           <p className="text-sm text-muted-foreground">قیمت واحد هر قلم را به تومان وارد کنید. ذخیره خودکار است.</p>
-          <h2 className="font-display text-lg font-bold">قیمت هر متر مربع پیش‌فاکتور شرکت</h2>
-          <div className="divide-y divide-border rounded-lg border border-border bg-card">
-            {proformaItems.map(i => <label key={i.id} className="flex flex-wrap items-center justify-between gap-3 px-5 py-3"><span className="text-sm font-semibold">{i.title} (تومان / م²)</span><input aria-label={`قیمت هر متر مربع ${i.title}`} type="number" min={0} value={prices[`__invoice_${i.id}`] ?? ""} placeholder={i.id === "structure" ? "از محاسبه مصالح" : "ثبت نشده"} onChange={e => { const next = { ...prices }; if (e.target.value === "") delete next[`__invoice_${i.id}`]; else next[`__invoice_${i.id}`] = Math.max(0, Number(e.target.value)); savePrices(next); }} className="w-40 rounded-lg border border-input bg-background px-3 py-2 text-left" /></label>)}
-          </div>
+          <h2 className="font-display text-lg font-bold">قیمت مصالح اکسل (تومان)</h2>
+          <div className="divide-y divide-border rounded-lg border border-border bg-card">{priceFields.map(field => <label key={field.key} className="flex flex-wrap items-center justify-between gap-3 px-5 py-3"><span className="text-sm font-semibold">{field.title} <span className="text-muted-foreground">(هر {field.unit})</span></span><input aria-label={`قیمت ${field.title}`} type="number" min={0} value={prices[field.key] ?? ""} placeholder="ثبت نشده" onChange={e => { const next = { ...prices }; if (e.target.value === "") delete next[field.key]; else next[field.key] = Math.max(0, Number(e.target.value)); savePrices(next); }} className="w-40 max-w-full rounded-md border border-input bg-background px-3 py-2 text-left" /></label>)}</div>
           <h2 className="font-display text-lg font-bold">قیمت مصالح و نصب</h2>
           <div className="grid grid-cols-2 gap-3 rounded-2xl border border-border bg-card p-5">
             <Field label="درصد سود"><Num value={prices.__profit || 0} min={0} onChange={(v) => savePrices({ ...prices, __profit: v })} /></Field>
