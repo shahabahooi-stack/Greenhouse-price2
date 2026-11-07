@@ -135,7 +135,6 @@ function Index() {
               <ul className="divide-y divide-border">{g.materials.map(m => <li key={m.id} className="flex flex-wrap items-center justify-between gap-3 px-5 py-3"><div className="min-w-0"><p className="font-semibold">{m.title}</p><details className="text-xs text-muted-foreground"><summary className="cursor-pointer">مرجع محاسبه</summary><p dir="auto">{m.source}</p></details></div><div className="text-left"><p className="font-bold tabular-nums">{fa(m.qty, 2)} <span className="text-xs font-normal">{m.unit}</span></p><p className="text-xs text-muted-foreground">{prices[m.priceKey] === undefined ? "بدون قیمت" : `${fa(m.amount)} تومان`}</p></div></li>)}</ul>
               <div className="flex flex-wrap justify-between gap-2 border-t border-border px-5 py-2 text-xs text-muted-foreground"><span>مصالح: {fa(g.base)} تومان</span><span>سود {fa(prices.__profit || 0, 1)}٪: {fa(g.amount - g.base)} تومان</span></div>
             </div>)}
-            <Button onClick={() => setTab("invoice")} className="w-full">صدور پیش‌فاکتور اقلام انتخاب‌شده</Button>
 
           </section>}
         </main>
