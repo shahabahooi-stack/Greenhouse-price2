@@ -84,7 +84,7 @@ function buildModel(p: Inputs, slope: number) {
       }
       for (let s = 0; s < p.spans; s++) {
         const A = arch(s * p.width, p.width, h(za), za), B = arch(s * p.width, p.width, h(zb), zb);
-        for (const [ta, tb] of [[.1, .45], [.45, .1], [.55, .9], [.9, .55]]) bar(A.getPoint(ta), B.getPoint(tb), .028);
+        for (const [ta, tb] of [[.1, .45], [.45, .1], [.55, .9], [.9, .55]] as const) bar(A.getPoint(ta), B.getPoint(tb), .028);
       }
     }
     for (let s = 0; s < p.spans; s++) {
