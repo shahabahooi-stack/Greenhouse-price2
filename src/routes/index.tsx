@@ -6,18 +6,19 @@ import { Proforma } from "@/components/Proforma";
 import { calculateQuote, emptyQuote, defaultSelection, defaultClimate, workbookPrices, extraPrices, type Selection } from "@/lib/workbook-metrage";
 import { QuoteControls } from "@/components/QuoteControls";
 import { AiReview } from "@/components/AiReview";
-import { metalLabels, metalRateKey, platedTwoMmKey, platedTwoMmField, selectedPriceFields, type MetalType } from "@/lib/metal-material";
+import { metalLabels, type MetalType } from "@/lib/metal-material";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { DimensionInput as Num } from "@/components/DimensionInput";
 import { corridorAvailable, corridorDoubleWindow, corridorWidth, DEFAULT_CORRIDOR_WIDTH, hasCorridor, totalLength } from "@/lib/greenhouse-layout";
-import { area, computeBOM, type Inputs, type SpanWidth } from "@/lib/metrage";
-import { iranianPriceFields, toThousandToman } from '@/lib/price-presentation';
+import { area, type Inputs, type SpanWidth } from "@/lib/metrage";
+import { toThousandToman } from '@/lib/price-presentation';
 import { MaterialPrices } from '@/components/MaterialPrices';
-import { connectorPriceFields, sheetDensityKey, defaultSheetDensity, sheetRateKey } from '@/lib/sheet-connectors';
+import { sheetDensityKey, defaultSheetDensity, sheetRateKey } from '@/lib/sheet-connectors';
 import companyLogo from '@/assets/proforma/company-logo.png.asset.json';
 import { Calculator, Ruler, MapPinned, Tags, FileText, Layers, PanelsTopLeft } from 'lucide-react';
 import { dimensionErrors, type DimensionKey } from '@/lib/dimension-validation';
+import { quotePriceFields } from '@/lib/quote-price-fields';
 
 export const Route = createFileRoute("/")({
   head: () => ({
@@ -54,17 +55,10 @@ function Index() {
   const invalidDimensions = Object.keys(errors).length > 0;
   const validity = (key: DimensionKey) => (error: string | undefined) => setDraftErrors(old => { if (old[key] === error) return old; const next = { ...old }; if (error) next[key] = error; else delete next[key]; return next; });
   const quote = useMemo(() => invalidDimensions ? emptyQuote(['ابعاد نامعتبر هستند؛ ابتدا ورودی‌های مشخص‌شده را اصلاح کنید.'], metalType) : calculateQuote(p, selected, climate, prices, prices.__profit || 0, metalType), [p, selected, climate, prices, metalType, invalidDimensions]);
-  const allItems = useMemo(() => computeBOM({ ...p, covering: true, plasticTube: true, skylight: true, skylightSpans: 1 }), [p]);
   const m2 = area(p);
   const total = quote.total;
   const missing = quote.missing.length;
-  const priceFields = selectedPriceFields([...workbookPrices, ...extraPrices], quote.metalFields, metalType);
-  for (const m of quote.groups.flatMap(g => g.materials)) {
-    if (!priceFields.some(field => field.key === m.priceKey)) priceFields.push({ key: m.priceKey, title: m.title, unit: m.unit });
-  }
-  const initialPriceFields = iranianPriceFields(p.structure, allItems.map(i => i.unit === 'متر'
-    ? { key: metalRateKey(i.id, i.title, metalType), title: `${i.title} — ${metalLabels[metalType]}`, unit: metalType === 'factory' ? 'متر' : 'کیلو' }
-    : { key: i.id, title: i.title, unit: i.unit }).map(i => i.key === platedTwoMmKey ? platedTwoMmField : i).filter(i => !priceFields.some(f => f.key === i.key)).filter((i, index, fields) => fields.findIndex(f => f.key === i.key) === index));
+  const priceFields = quotePriceFields(quote, [...workbookPrices, ...extraPrices]);
   const set = <K extends keyof Inputs>(k: K, v: Inputs[K]) => setP((o) => ({ ...o, [k]: v, ...(k === 'length' && typeof v === 'number' && !corridorAvailable(v) ? { reverseCorridor: false } : {}) }));
 
   return (
@@ -168,7 +162,7 @@ function Index() {
           <h2 className="font-display text-xl font-bold">قیمت‌گذاری مصالح</h2>
           <p className="text-sm text-muted-foreground">سازه {p.structure === 'iranian' ? 'ایرانی' : 'اسپانیایی'}</p>
           <div className="flex flex-wrap gap-2">{(['factory', 'plated'] as const).map(type => <Button key={type} variant={metalType === type ? 'default' : 'outline'} aria-pressed={metalType === type} onClick={() => setMetalType(type)}>{metalLabels[type]}</Button>)}</div>
-          <MaterialPrices fields={connectorPriceFields([...priceFields, ...initialPriceFields])} prices={prices} onChange={(key, value) => { const next = { ...prices }; if (value === undefined) delete next[key]; else next[key] = value; savePrices(next); }} />
+          {invalidDimensions ? <p role="alert" className="py-8 text-center text-destructive">ابتدا ابعاد نامعتبر را در تب محاسبه اصلاح کنید.</p> : priceFields.length === 0 ? <p className="py-8 text-center text-muted-foreground">هیچ قلمی برای پیش‌فاکتور انتخاب نشده است.</p> : <MaterialPrices fields={priceFields} prices={prices} onChange={(key, value) => { const next = { ...prices }; if (value === undefined) delete next[key]; else next[key] = value; savePrices(next); }} />}
         </main>
       )}
     </div>
