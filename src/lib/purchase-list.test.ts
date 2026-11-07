@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { purchaseItems, purchaseCsv } from './purchase-list';
+import { purchaseItems, purchaseCsv, purchaseText } from './purchase-list';
 import { emptyQuote, type QuoteGroup } from './workbook-metrage';
 
 const group = (id: QuoteGroup['id'], rows: [string, string, number, string][]): QuoteGroup => ({
@@ -17,9 +17,10 @@ describe('purchase list', () => {
   it('does not merge different products sharing the plated 2mm rate', () => {
     expect(purchaseItems(quote(group('structure', [['لوله ۳۲', '__metal_plated_2mm', 3, 'کیلو'], ['لوله ۶۰', '__metal_plated_2mm', 4, 'کیلو']])))).toHaveLength(2);
   });
-  it('keeps corridor goods separate from main goods', () => {
+  it('pools identical corridor goods and preserves their uses', () => {
     const items = purchaseItems(quote(group('structure', [['ورق بست', '__sheet_2mm', 2.5, 'کیلو']]), group('corridor', [['ورق بست', '__sheet_2mm', 1.5, 'کیلو']])));
-    expect(items.map(i => i.qty)).toEqual([2.5, 1.5]);
+    expect(items.map(i => i.qty)).toEqual([4]);
+    expect(items[0]?.uses).toEqual(['structure · ورق بست', 'corridor · ورق بست']);
   });
   it('sums raw connector sheets by thickness, not connector names', () => {
     const items = purchaseItems(quote(group('structure', [['بست الف', '__sheet_2mm', 2, 'کیلو'], ['بست ب', '__sheet_2mm', 3, 'کیلو'], ['بست ج', '__sheet_3mm', 4, 'کیلو']])));
@@ -33,4 +34,24 @@ describe('purchase list', () => {
     expect(csv).toContain('پیش‌نویس — نیازمند بازبینی متره');
     expect(csv).toContain('متره کوریدور ناقص است');
   });
+});
+it('sums 42mm 2mm pipe for supports and headers across rate keys', () => {
+  const items = purchaseItems(quote(group('structure', [
+    ['لوله ۴۲ ضخامت ۲ ساپورت — ورق فابریک', 'support__factory', 10.25, 'متر'],
+    ['لوله 42*2 سر انداز — ورق فابریک', 'header__factory', 20.5, 'متر'],
+  ])));
+  expect(items).toHaveLength(1);
+  expect(items[0]?.qty).toBe(30.75);
+  expect(items[0]?.uses).toEqual(['structure · لوله ۴۲ ضخامت ۲ ساپورت — ورق فابریک', 'structure · لوله 42*2 سر انداز — ورق فابریک']);
+  expect(purchaseText(items, '', [])).toContain('ساپورت');
+  expect(purchaseText(items, '', [])).toContain('سر انداز');
+});
+it('keeps different diameters, thicknesses, finishes and units distinct', () => {
+  expect(purchaseItems(quote(group('structure', [
+    ['لوله 42*2 — ورق فابریک', 'same', 1, 'متر'],
+    ['لوله 40*2 — ورق فابریک', 'same', 2, 'متر'],
+    ['لوله 42*1.5 — ورق فابریک', 'same', 3, 'متر'],
+    ['لوله 42*2 — آبکاری‌شده', 'same', 4, 'متر'],
+    ['لوله 42*2 — ورق فابریک', 'same', 5, 'کیلو'],
+  ])))).toHaveLength(5);
 });
