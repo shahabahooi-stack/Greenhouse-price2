@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import type { Inputs } from './metrage';
 import { normalizeNumber } from './numeric-input';
+import { DEFAULT_CORRIDOR_WIDTH } from './greenhouse-layout';
 
 export type DimensionKey = 'spans' | 'length' | 'width' | 'columnHeight' | 'skylightSpans' | 'corridorWidth';
 export const dimensionSchema = z.object({
@@ -16,10 +17,10 @@ export const dimensionSchema = z.object({
   if (p.skylight && (!Number.isSafeInteger(p.skylightSpans) || (p.skylightSpans ?? 0) < 1 || (p.skylightSpans ?? 0) > p.spans)) {
     ctx.addIssue({ code: z.ZodIssueCode.custom, path: ['skylightSpans'], message: 'تعداد دهانه پنجره باید عدد صحیح و بین ۱ تا تعداد کل دهانه‌ها باشد.' });
   }
-  if (p.reverseCorridor && p.length > 40 && (!Number.isFinite(p.corridorWidth) || (p.corridorWidth ?? 0) <= 0)) {
+  if (p.reverseCorridor && p.length > 40 && (!Number.isFinite(p.corridorWidth ?? DEFAULT_CORRIDOR_WIDTH) || (p.corridorWidth ?? DEFAULT_CORRIDOR_WIDTH) <= 0)) {
     ctx.addIssue({ code: z.ZodIssueCode.custom, path: ['corridorWidth'], message: 'عرض کوریدور باید بیشتر از صفر باشد.' });
   }
-  if (!Number.isSafeInteger(p.spans) || !Number.isFinite(p.spans * p.width * (p.length + (p.reverseCorridor && p.length > 40 ? p.corridorWidth ?? 0 : 0)))) {
+  if (!Number.isSafeInteger(p.spans) || !Number.isFinite(p.spans * p.width * (p.length + (p.reverseCorridor && p.length > 40 ? p.corridorWidth ?? DEFAULT_CORRIDOR_WIDTH : 0)))) {
     ctx.addIssue({ code: z.ZodIssueCode.custom, path: ['spans'], message: 'ابعاد واردشده قابل محاسبه نیستند.' });
   }
 });
