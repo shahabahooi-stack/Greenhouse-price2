@@ -36,17 +36,31 @@ describe('owner corridor engineering rules', () => {
       const corridor = calculateQuote(standaloneInputs, defaultSelection, defaultClimate, prices, 15, 'factory');
       const half = calculateQuote({ ...inputs, reverseCorridor: false, length: length / 2 }, defaultSelection, defaultClimate, prices, 15, 'factory');
       const combined = calculateQuote(inputs, defaultSelection, defaultClimate, prices, 15, 'factory');
-      for (const group of combined.groups) {
-        const expected = corridor.groups.find(g => g.id === group.id);
-        expect(group.materials.filter(m => m.id.startsWith('corridor-')).map(m => [m.qty, m.priceKey, m.unit])).toEqual(expected?.materials.map(m => [m.qty, m.priceKey, m.unit]));
-        expect(group.base).toBeCloseTo((half.groups.find(g => g.id === group.id)?.base ?? 0) * 2 + (expected?.base ?? 0), 8);
+      for (const group of combined.groups.filter(g => g.id !== 'corridor')) {
+        expect(group.materials.some(m => m.id.startsWith('corridor-'))).toBe(false);
+        expect(group.base).toBeCloseTo((half.groups.find(g => g.id === group.id)?.base ?? 0) * 2, 8);
         expect(group.amount).toBeCloseTo(group.base * 1.15, 8);
       }
+      const separate = combined.groups.find(g => g.id === 'corridor');
+      expect(separate?.materials.map(m => [m.qty, m.priceKey, m.unit])).toEqual(corridor.groups.flatMap(g => g.materials).map(m => [m.qty, m.priceKey, m.unit]));
+      expect(separate?.base).toBeCloseTo(corridor.groups.reduce((sum, g) => sum + g.base, 0), 8);
+      expect(separate?.amount).toBeCloseTo((separate?.base ?? 0) * 1.15, 8);
+      expect(quoteProformaAmounts(combined).rows.find(r => r.id === 'corridor')?.amount).toBe(Math.round((separate?.amount ?? 0) * 10));
       expect(combined.squareMetres).toBe(27 * (length + 5));
       expect(quoteProformaAmounts(combined).total).toBe(combined.groups.reduce((sum, g) => sum + Math.round(g.amount * 10), 0));
-      expect(combined.groups[0]?.materials.some(m => m.source.includes(length > 70 ? 'سازه با پنجره دوطرفه' : 'سازه با پنجره یکطرفه'))).toBe(true);
+      expect(separate?.materials.some(m => m.source.includes(length > 70 ? 'سازه با پنجره دوطرفه' : 'سازه با پنجره یکطرفه'))).toBe(true);
       expect(combined.issues.some(issue => issue.includes('مصالح اختصاصی کوریدور'))).toBe(false);
       expect(combined.issues.some(issue => issue.includes('۱۱٫۲ متر (L4)'))).toBe(true);
+    }
+  });
+  it('keeps corridor quantities separate when width changes from 5 to 6 metres', () => {
+    for (const corridorWidth of [5, 6]) {
+      const inputs = { ...p, corridorWidth, length: 80 };
+      const q = calculateQuote(inputs, defaultSelection, defaultClimate, {}, 0, 'factory');
+      const separate = q.groups.find(g => g.id === 'corridor');
+      const standalone = calculateQuote(corridorInputs(inputs), defaultSelection, defaultClimate, {}, 0, 'factory');
+      expect(separate?.materials.map(m => m.qty)).toEqual(standalone.groups.flatMap(g => g.materials).map(m => m.qty));
+      expect(q.groups.filter(g => g.id !== 'corridor').flatMap(g => g.materials).some(m => m.id.startsWith('corridor-'))).toBe(false);
     }
   });
   it('does not quote corridor equipment or unselected skeleton/cover', () => {
