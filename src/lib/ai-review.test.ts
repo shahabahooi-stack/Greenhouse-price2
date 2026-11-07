@@ -19,4 +19,10 @@ describe('AI review boundaries', () => {
     expect(reviewSchema.safeParse({ snapshot: 'x'.repeat(120001), notes: '' }).success).toBe(false);
     expect(reviewSchema.safeParse({ snapshot: '{}', notes: 'x'.repeat(2001) }).success).toBe(false);
   });
+  it('rejects invalid dimensions at the server request schema boundary', () => {
+    const specifications: Inputs = { spans: 3, width: 9, length: 40, columnHeight: 4, structure: 'spanish', covering: true, plasticTube: true, skylight: false, skylightSpans: 1, skylightButterfly: false };
+    expect(reviewSchema.safeParse({ snapshot: JSON.stringify({ specifications }), notes: '' }).success).toBe(true);
+    expect(reviewSchema.safeParse({ snapshot: JSON.stringify({ specifications: { ...specifications, length: -1 } }), notes: '' }).success).toBe(false);
+    expect(reviewSchema.safeParse({ snapshot: 'not-json', notes: '' }).success).toBe(false);
+  });
 });

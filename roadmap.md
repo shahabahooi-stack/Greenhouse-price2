@@ -1,5 +1,5 @@
 # Excel metrage integration
-- [ ] Validate numeric drafts and shared dimensions; block price calculation, AI review and issuance until corrected; test valid Persian input and invalid rules.
+- [x] Validate numeric drafts and shared dimensions; block price calculation, AI review and issuance until corrected; verify Persian input, field errors and recovery on mobile; validate dimensions in the existing server review schema.
 - [x] Redesign dimensions and quote selection to match the company header; verify Persian-number input, corridor, window, item selection, profit and desktop/mobile layout; 16 calculation tests pass.
 - [x] Polish the company header and tab navigation while preserving the logo and existing calculations; verify desktop/mobile and tab switching.
 - [x] Import owner connector blanks, shared thickness pricing and project sheet totals; test dimensions and separate pipe pricing.
