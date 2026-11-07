@@ -96,9 +96,9 @@ function buildModel(p: Inputs, slope: number) {
     }
     // Gable facade profiles and a tie beam at gutter height, on both ends.
     // Block walls: both long sides of this run and both gable ends.
-    box(walls, WALL_T, WALL_H, run.length, -WALL_T / 2 - .05, WALL_H / 2, z0 + run.length / 2);
-    box(walls, WALL_T, WALL_H, run.length, W + WALL_T / 2 + .05, WALL_H / 2, z0 + run.length / 2);
-    for (const z of [z0, z1]) box(walls, W + 2 * WALL_T + .1, WALL_H, WALL_T, W / 2, WALL_H / 2, z + (z === z0 ? -1 : 1) * (WALL_T / 2 + .05));
+    wallBox(walls, WALL_T, WALL_H, run.length, -WALL_T / 2 - .05, WALL_H / 2, z0 + run.length / 2);
+    wallBox(walls, WALL_T, WALL_H, run.length, W + WALL_T / 2 + .05, WALL_H / 2, z0 + run.length / 2);
+    for (const z of [z0, z1]) wallBox(walls, W + 2 * WALL_T + .1, WALL_H, WALL_T, W / 2, WALL_H / 2, z + (z === z0 ? -1 : 1) * (WALL_T / 2 + .05));
     for (const z of [z0, z1]) {
       bar(new Vector3(0, h(z), z), new Vector3(p.width * p.spans, h(z), z), .05);
       for (let s = 0; s < p.spans; s++) {
@@ -176,17 +176,43 @@ function Scene({ p, slope, palette, shell, rotate, controls, view }: { p: Inputs
     const tex = new CanvasTexture(c); tex.wrapS = tex.wrapT = RepeatWrapping; tex.repeat.set(25, 25); tex.colorSpace = SRGBColorSpace; return tex;
   }, [palette]);
   useEffect(() => () => texture.dispose(), [texture]);
-  // Block coursing texture: 40x20 cm blocks with mortar joints.
+  // Block coursing texture: 40x20 cm blocks with mortar joints and a light/shade play on every block face.
   const blockTex = useMemo(() => {
-    const c = document.createElement('canvas'); c.width = 128; c.height = 64;
+    const c = document.createElement('canvas'); c.width = 256; c.height = 128;
     const ctx = c.getContext('2d');
     if (ctx) {
-      ctx.fillStyle = palette.concrete; ctx.fillRect(0, 0, 128, 64);
-      ctx.fillStyle = palette.block;
-      for (let r = 0; r < 2; r++) for (let i = -1; i < 2; i++) ctx.fillRect(i * 64 + (r ? 32 : 0) + 2, r * 32 + 2, 60, 28);
+      // Mortar bed: clearly darker than the block faces so the joints read as shadow lines.
+      ctx.fillStyle = shade(palette.concrete, .55); ctx.fillRect(0, 0, 256, 128);
+      const BW = 128, BH = 64; // one tile = 2 blocks x 2 courses = 0.8 m x 0.4 m
+      const tones = [1.06, .97, 1.12, .92];
+      for (let r = 0; r < 2; r++) for (let i = -1; i < 2; i++) {
+        const x = i * BW + (r ? BW / 2 : 0) + 3, y = r * BH + 3, w = BW - 6, h = BH - 6;
+        const t = tones[(r * 2 + i + 4) % tones.length];
+        // Face gradient: bright at the top edge, falling into shadow at the bottom.
+        const g = ctx.createLinearGradient(0, y, 0, y + h);
+        g.addColorStop(0, shade(palette.block, 1.22 * t));
+        g.addColorStop(.4, shade(palette.block, 1.05 * t));
+        g.addColorStop(1, shade(palette.block, .74 * t));
+        ctx.fillStyle = g; ctx.fillRect(x, y, w, h);
+        // Crisp highlight and shadow edges give the coursing its relief.
+        ctx.fillStyle = 'rgba(255,255,255,.42)'; ctx.fillRect(x, y, w, 3);
+        ctx.fillStyle = 'rgba(255,255,255,.18)'; ctx.fillRect(x, y, 3, h);
+        ctx.fillStyle = 'rgba(0,0,0,.26)'; ctx.fillRect(x, y + h - 3, w, 3);
+        ctx.fillStyle = 'rgba(0,0,0,.16)'; ctx.fillRect(x + w - 3, y, 3, h);
+      }
+      // Fine speckle so the surface is not flat.
+      for (let i = 0; i < 900; i++) {
+        ctx.fillStyle = i % 2 ? 'rgba(255,255,255,.10)' : 'rgba(0,0,0,.10)';
+        ctx.fillRect((i * 97) % 256, (i * 53) % 128, 2, 2);
+      }
     }
-    const tex = new CanvasTexture(c); tex.wrapS = tex.wrapT = RepeatWrapping; tex.repeat.set(Math.max(model.W, model.L) / .8, 2.5); tex.colorSpace = SRGBColorSpace; return tex;
-  }, [palette, model]);
+    const tex = new CanvasTexture(c);
+    tex.wrapS = tex.wrapT = RepeatWrapping;
+    // UVs are metres, so one tile covers exactly 0.8 m x 0.4 m of wall.
+    tex.repeat.set(1 / .8, 1 / .4);
+    tex.anisotropy = gl.capabilities.getMaxAnisotropy();
+    tex.colorSpace = SRGBColorSpace; return tex;
+  }, [palette, gl]);
   useEffect(() => () => blockTex.dispose(), [blockTex]);
   return <>
     <color attach="background" args={[palette.sky]} />
@@ -197,7 +223,7 @@ function Scene({ p, slope, palette, shell, rotate, controls, view }: { p: Inputs
     <group position={[-model.W / 2, 0, -model.L / 2]}>
       {model.frames && <mesh geometry={model.frames}><meshStandardMaterial color={palette.steel} metalness={.78} roughness={.32} /></mesh>}
       {model.wall && <mesh geometry={model.wall}><meshStandardMaterial map={blockTex} roughness={.95} /></mesh>}
-      {model.foot && <mesh geometry={model.foot}><meshStandardMaterial color={palette.concrete} roughness={.9} /></mesh>}
+      {model.foot && <mesh geometry={model.foot}><meshStandardMaterial color={shade(palette.concrete, .34)} roughness={.95} /></mesh>}
       {shell && model.cover && <mesh geometry={model.cover}><meshStandardMaterial color={palette.cover} transparent opacity={.2} side={DoubleSide} depthWrite={false} roughness={.22} metalness={.12} /></mesh>}
       {hasCorridor(p) && <mesh position={[model.W / 2, -.03, p.length / 2 + corridorWidth(p) / 2]}><boxGeometry args={[model.W, .08, corridorWidth(p)]} /><meshStandardMaterial color={palette.cover} roughness={.7} /></mesh>}
     </group>
