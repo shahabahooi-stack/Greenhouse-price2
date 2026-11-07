@@ -1,4 +1,5 @@
 # Excel metrage integration
+- [ ] Polish the company header and tab navigation while preserving the logo and existing calculations.
 - [x] Import owner connector blanks, shared thickness pricing and project sheet totals; test dimensions and separate pipe pricing.
 - [x] Show Iranian-only price fields by selected structure; use thousand toman for entry/displays while preserving final rial amounts; test conversions and UI flow.
 - [x] Organize all material price inputs by clear equipment sections and structure subcategories (galvanized sheet, pipes, profiles, screws, clamps and connections).
