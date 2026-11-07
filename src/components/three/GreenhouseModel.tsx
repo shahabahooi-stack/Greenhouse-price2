@@ -1,7 +1,7 @@
 import { useMemo, useEffect, useRef, useState } from 'react';
 import { Canvas, useFrame, useThree } from '@react-three/fiber';
 import { OrbitControls, Environment, Lightformer } from '@react-three/drei';
-import { BufferGeometry, Float32BufferAttribute, Vector3, CylinderGeometry, BoxGeometry, TubeGeometry, CurvePath, QuadraticBezierCurve3, CanvasTexture, RepeatWrapping, SRGBColorSpace, DoubleSide } from 'three';
+import { BufferGeometry, BufferAttribute, Float32BufferAttribute, Vector3, CylinderGeometry, BoxGeometry, TubeGeometry, CurvePath, QuadraticBezierCurve3, CanvasTexture, RepeatWrapping, SRGBColorSpace, DoubleSide } from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import type { OrbitControls as OrbitType } from 'three-stdlib';
 import type { Inputs } from '@/lib/metrage';
@@ -17,6 +17,11 @@ function cssColor(name: string, ctx: CanvasRenderingContext2D) {
   const [r, g, b] = ctx.getImageData(0, 0, 1, 1).data;
   return `rgb(${r},${g},${b})`;
 }
+// Lighten (k>1) or darken (k<1) an "rgb(r,g,b)" string, clamped to the display range.
+const shade = (rgb: string, k: number) => {
+  const m = rgb.match(/\d+/g)?.map(Number) ?? [128, 128, 128];
+  return `rgb(${m.slice(0, 3).map(v => Math.max(0, Math.min(255, Math.round(v * k)))).join(',')})`;
+};
 function arch(x: number, width: number, height: number, z: number) {
   const curve = new CurvePath<Vector3>();
   curve.add(new QuadraticBezierCurve3(new Vector3(x, height, z), new Vector3(x + width * .02, height + 1.2, z), new Vector3(x + width / 2, height + 2.4, z)));
