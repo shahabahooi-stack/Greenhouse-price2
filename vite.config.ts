@@ -8,6 +8,22 @@ import { defineConfig } from "@lovable.dev/vite-tanstack-config";
 
 export default defineConfig({
   vite: {
+    // Dev-only source tagging adds data-tsd-source to every JSX element; three.js scene
+    // objects reject unknown attributes and blank the 3D view, so strip it from that folder.
+    plugins: [
+      {
+        name: "strip-tsd-source-from-three",
+        transform(code: string, id: string) {
+          if (!id.includes("/src/components/three/") || !code.includes("data-tsd-source")) return null;
+          return {
+            code: code
+              .replace(/\s+data-tsd-source="[^"]*"/g, "")
+              .replace(/["']data-tsd-source["']\s*:\s*["'][^"']*["']\s*,?/g, ""),
+            map: null,
+          };
+        },
+      },
+    ],
     // Prebundle newly used UI dependencies with React on startup, rather than
     // introducing a second optimized React graph during the first page render.
     optimizeDeps: {
