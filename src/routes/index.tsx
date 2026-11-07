@@ -5,7 +5,7 @@ import { SitePlan } from "@/components/SitePlan";
 import { Proforma } from "@/components/Proforma";
 import { calculateQuote, defaultSelection, defaultClimate, workbookPrices, extraPrices, type Selection } from "@/lib/workbook-metrage";
 import { QuoteControls } from "@/components/QuoteControls";
-import { metalLabels, metalPriceKey, selectedPriceFields, type MetalType } from "@/lib/metal-material";
+import { metalLabels, metalRateKey, platedTwoMmKey, platedTwoMmField, selectedPriceFields, type MetalType } from "@/lib/metal-material";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { DimensionInput as Num } from "@/components/DimensionInput";
@@ -52,8 +52,8 @@ function Index() {
     if (!priceFields.some(field => field.key === m.priceKey)) priceFields.push({ key: m.priceKey, title: m.title, unit: m.unit });
   }
   const initialPriceFields = allItems.map(i => i.unit === 'متر'
-    ? { key: metalPriceKey(i.id, metalType), title: `${i.title} — ${metalLabels[metalType]}`, unit: metalType === 'factory' ? 'متر' : 'کیلو' }
-    : { key: i.id, title: i.title, unit: i.unit }).filter(i => !priceFields.some(f => f.key === i.key));
+    ? { key: metalRateKey(i.id, i.title, metalType), title: `${i.title} — ${metalLabels[metalType]}`, unit: metalType === 'factory' ? 'متر' : 'کیلو' }
+    : { key: i.id, title: i.title, unit: i.unit }).map(i => i.key === platedTwoMmKey ? platedTwoMmField : i).filter(i => !priceFields.some(f => f.key === i.key)).filter((i, index, fields) => fields.findIndex(f => f.key === i.key) === index);
   const set = <K extends keyof Inputs>(k: K, v: Inputs[K]) => setP((o) => ({ ...o, [k]: v, ...(k === 'length' && typeof v === 'number' && !corridorAvailable(v) ? { reverseCorridor: false } : {}) }));
 
   return (

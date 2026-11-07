@@ -1,10 +1,17 @@
 import { describe, expect, it } from 'vitest';
-import { metalPriceKey, metalQuantity, selectedPriceFields } from './metal-material';
+import { metalPriceKey, metalQuantity, selectedPriceFields, metalRateKey } from './metal-material';
 import { calculateQuote, defaultClimate, defaultSelection } from './workbook-metrage';
 import type { Inputs } from './metrage';
 
 const p: Inputs = { spans: 6, width: 9, length: 35, columnHeight: 4, structure: 'spanish', covering: true, plasticTube: true, skylight: false, skylightSpans: 6, skylightButterfly: true };
 describe('factory and plated metal', () => {
+  it('shares only identified plated 2mm pipe/profile rates, not 1.5mm or PVC', () => {
+    expect(metalRateKey('pipe', 'لوله 60*2', 'plated')).toBe('__metal_plated_2mm');
+    expect(metalRateKey('profile', 'پروفیل 70*70*2', 'plated')).toBe('__metal_plated_2mm');
+    expect(metalRateKey('pipe', 'لوله 60*1.5', 'plated')).toBe('pipe__plated');
+    expect(metalRateKey('pipe', 'لوله 60*2', 'factory')).toBe('pipe__factory');
+    expect(selectedPriceFields([{ key: '__excel_A3', title: 'لوله 60*2', unit: 'کیلو' }, { key: '__excel_A9', title: 'پروفیل 80*80*2', unit: 'کیلو' }], [], 'plated').map(f => f.key)).toEqual(['__metal_plated_2mm']);
+  });
   const catalogue = [{ key: 'pipe', title: 'لوله', unit: 'کیلو' }, { key: 'pvc', title: 'لوله PVC', unit: 'متر' }];
   const metals = [{ key: 'pipe__factory', title: 'لوله فابریک', unit: 'متر' }, { key: 'pipe__plated', title: 'لوله آبکاری', unit: 'کیلو' }, { key: 'pipe__kg_per_metre', title: 'وزن لوله', unit: 'کیلو / متر' }];
   it('asks only for per-metre factory metal prices without changing PVC units', () => {

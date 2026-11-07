@@ -1,4 +1,5 @@
 # Excel metrage integration
+- [x] Use one manufacturer kg rate for explicitly identified 2mm plated pipes/profiles; retain other thickness and material prices independently.
 - [x] Separate corridor materials and price into an independent quote/proforma item, automatically named by width and roof-window type.
 - [x] Make the prices tab follow factory metre / plated kilogram selection with separate stored rates and no duplicate original metal prices.
 - [x] Set all greenhouse/gutter slope defaults to 1 percent.
