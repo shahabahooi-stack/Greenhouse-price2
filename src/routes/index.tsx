@@ -19,6 +19,8 @@ import companyLogo from '@/assets/proforma/company-logo.png.asset.json';
 import { Calculator, Ruler, MapPinned, Tags, FileText, Layers, PanelsTopLeft } from 'lucide-react';
 import { dimensionErrors, type DimensionKey } from '@/lib/dimension-validation';
 import { quotePriceFields } from '@/lib/quote-price-fields';
+import { PRICE_TIMESTAMPS_KEY, priceTimestampsSchema, recordPriceUpdate, type PriceTimestamps } from '@/lib/price-freshness';
+import { isPriceValue } from '@/lib/price-presentation';
 
 export const Route = createFileRoute("/")({
   head: () => ({
@@ -41,14 +43,17 @@ const KEY = "metrage-prices-v1";
 function Index() {
   const [p, setP] = useState<Inputs>({ spans: 3, width: 9, length: 30, columnHeight: 4, structure: "spanish", covering: true, plasticTube: true, skylight: false, skylightSpans: 1, skylightButterfly: true, reverseCorridor: false, corridorWidth: DEFAULT_CORRIDOR_WIDTH });
   const [prices, setPrices] = useState<Prices>({ __profit: 15, __labor: 0, [sheetDensityKey]: defaultSheetDensity } as Prices);
+  const [priceUpdatedAt, setPriceUpdatedAt] = useState<PriceTimestamps>({});
   const [selected, setSelected] = useState<Selection>(defaultSelection);
   const [climate, setClimate] = useState(defaultClimate);
   const [metalType, setMetalType] = useState<MetalType>('factory');
   const [tab, setTab] = useState<"calc" | "design" | "site" | "prices" | "invoice">("calc");
   useEffect(() => {
     try { const s = localStorage.getItem(KEY); if (s) setPrices({ [sheetDensityKey]: defaultSheetDensity, ...JSON.parse(s) }); } catch { /* ignore */ }
+    try { const s = localStorage.getItem(PRICE_TIMESTAMPS_KEY); if (s) { const parsed = priceTimestampsSchema.safeParse(JSON.parse(s)); if (parsed.success) setPriceUpdatedAt(parsed.data); } } catch { /* Legacy prices retain unknown dates. */ }
   }, []);
   const savePrices = (np: Prices) => { setPrices(np); localStorage.setItem(KEY, JSON.stringify(np)); };
+  const stampPrice = (key: string, value: number | undefined) => setPriceUpdatedAt(previous => { const next = recordPriceUpdate(previous, key, value, Date.now()); localStorage.setItem(PRICE_TIMESTAMPS_KEY, JSON.stringify(next)); return next; });
 
   const [draftErrors, setDraftErrors] = useState<Partial<Record<DimensionKey, string>>>({});
   const errors = { ...dimensionErrors(p), ...Object.fromEntries(Object.entries(draftErrors).filter(([key, value]) => value && (key !== 'skylightSpans' || p.skylight) && (key !== 'corridorWidth' || hasCorridor(p)))) };
@@ -162,7 +167,7 @@ function Index() {
           <h2 className="font-display text-xl font-bold">قیمت‌گذاری مصالح</h2>
           <p className="text-sm text-muted-foreground">سازه {p.structure === 'iranian' ? 'ایرانی' : 'اسپانیایی'}</p>
           <div className="flex flex-wrap gap-2">{(['factory', 'plated'] as const).map(type => <Button key={type} variant={metalType === type ? 'default' : 'outline'} aria-pressed={metalType === type} onClick={() => setMetalType(type)}>{metalLabels[type]}</Button>)}</div>
-          {invalidDimensions ? <p role="alert" className="py-8 text-center text-destructive">ابتدا ابعاد نامعتبر را در تب محاسبه اصلاح کنید.</p> : priceFields.length === 0 ? <p className="py-8 text-center text-muted-foreground">هیچ قلمی برای پیش‌فاکتور انتخاب نشده است.</p> : <MaterialPrices fields={priceFields} prices={prices} onChange={(key, value) => { const next = { ...prices }; if (value === undefined) delete next[key]; else next[key] = value; savePrices(next); }} />}
+          {invalidDimensions ? <p role="alert" className="py-8 text-center text-destructive">ابتدا ابعاد نامعتبر را در تب محاسبه اصلاح کنید.</p> : priceFields.length === 0 ? <p className="py-8 text-center text-muted-foreground">هیچ قلمی برای پیش‌فاکتور انتخاب نشده است.</p> : <MaterialPrices fields={priceFields} prices={prices} updatedAt={priceUpdatedAt} onConfirm={key => { const value = prices[key]; if (value !== undefined) stampPrice(key, value); }} onChange={(key, value) => { const next = { ...prices }; if (value === undefined) delete next[key]; else next[key] = value; savePrices(next); if (isPriceValue(key)) stampPrice(key, value); }} />}
         </main>
       )}
     </div>
