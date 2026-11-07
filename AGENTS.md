@@ -15,3 +15,4 @@
 - Evaluate the owner's archived workbook relationships in a pure shared HyperFormula module; retain fractional quantities and source-cell provenance to make formula audits reproducible. HyperFormula is used under GPL-v3.
 - Keep original workbook gaps and mismatched catalogue links visible and prevent final issuance for unresolved rules or missing prices, rather than inventing engineering relationships.
 - Separate fans and roll-up into selectable quote groups without duplicate charges; apply profit once per group in toman and convert only at the official rial document boundary.
+- Prebundle first-screen Radix controls and workbook dependencies alongside React in Vite to avoid mixed optimized React graphs during dependency discovery.
