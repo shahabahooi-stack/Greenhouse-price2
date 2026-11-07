@@ -36,6 +36,16 @@ function buildModel(p: Inputs, slope: number) {
   const walls: BufferGeometry[] = [], footings: BufferGeometry[] = [];
   const WALL_H = 1, WALL_T = .2, FOOT = .6;
   const box = (out: BufferGeometry[], w: number, hgt: number, d: number, x: number, y: number, z: number) => { const g = new BoxGeometry(w, hgt, d); g.translate(x, y, z); out.push(g); };
+  // Wall boxes carry UVs in metres so the block coursing keeps its real 40x20 cm scale on every face.
+  const wallBox = (out: BufferGeometry[], w: number, hgt: number, d: number, x: number, y: number, z: number) => {
+    const g = new BoxGeometry(w, hgt, d);
+    const uv = g.getAttribute('uv') as BufferAttribute;
+    // Box face order: +X, -X, +Y, -Y, +Z, -Z — each with its own u/v world axes.
+    for (const [[su, sv], f] of [[[d, hgt], 0], [[d, hgt], 1], [[w, d], 2], [[w, d], 3], [[w, hgt], 4], [[w, hgt], 5]] as const)
+      for (let i = 0; i < 4; i++) uv.setXY(f * 4 + i, uv.getX(f * 4 + i) * su, uv.getY(f * 4 + i) * sv);
+    uv.needsUpdate = true;
+    g.translate(x, y, z); out.push(g);
+  };
   const footing = (x: number, z: number) => box(footings, FOOT, .25, FOOT, x, .05, z);
   // Cylinders are oriented between exact endpoints rather than guessed angles.
   // square=true draws an 80x80 box profile (4-sided prism, rotated so faces align).
