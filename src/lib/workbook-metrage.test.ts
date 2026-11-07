@@ -26,7 +26,7 @@ describe('owner workbook metrage', () => {
       expect(combined.squareMetres).toBe(1458);
       expect(combined.groups.find(g => g.id === 'construction')?.materials.find(m => m.priceKey === 'concrete')?.qty).toBe(19.6);
       expect(combined.groups.find(g => g.id === 'construction')?.materials.find(m => m.priceKey === 'blocks')?.qty).toBe(2882);
-      expect(quoteProformaAmounts(combined).total).toBe(Math.round(half.total * 20));
+      expect(quoteProformaAmounts(combined).total).toBe(half.groups.reduce((sum, group) => sum + Math.round(group.amount * 20), 0));
       expect(combined.issues.some(issue => issue.includes('مصالح اختصاصی کوریدور'))).toBe(true);
       expect(calculateQuote({ ...inputs, corridorWidth: 0 }, selected, defaultClimate, prices, 20, type).issues.some(issue => issue.includes('بیشتر از صفر'))).toBe(true);
     }
