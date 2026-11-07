@@ -7,6 +7,13 @@
 import { defineConfig } from "@lovable.dev/vite-tanstack-config";
 
 export default defineConfig({
+  vite: {
+    // Prebundle newly used UI dependencies with React on startup, rather than
+    // introducing a second optimized React graph during the first page render.
+    optimizeDeps: {
+      include: ["@radix-ui/react-checkbox", "@radix-ui/react-slot", "lucide-react", "hyperformula"],
+    },
+  },
   tanstackStart: {
     // Redirect TanStack Start's bundled server entry to src/server.ts (our SSR error wrapper).
     // nitro/vite builds from this
