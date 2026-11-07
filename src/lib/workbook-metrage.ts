@@ -144,10 +144,6 @@ export function calculateQuote(p: Inputs, selected: Selection, climate: Climate,
       const title = r === 2 ? 'پد سلولزی' : r === 6 ? 'منبع آب سرمایش' : String(data['سرمایش']?.[r - 1]?.[9] ?? '');
       const col = r === 21 ? 'E19_cooling' : `E${r === 22 ? 23 : r === 23 ? 24 : r === 24 ? 25 : r + 1}`;
       const def = workbookPrices.find(i => i.cell === col);
-      if ([4, 5, 7].includes(r)) {
-        pushMetal(push, title, read('سرمایش', `I${r}`), `__excel_${col}`, `سرمایش!I${r}`);
-        continue;
-      }
       push(title, read('سرمایش', `I${r}`), def?.unit ?? 'عدد', `__excel_${col}`, `سرمایش!I${r}`);
     }
   });

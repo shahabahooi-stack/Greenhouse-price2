@@ -5,6 +5,7 @@ import { SitePlan } from "@/components/SitePlan";
 import { Proforma } from "@/components/Proforma";
 import { calculateQuote, defaultSelection, defaultClimate, workbookPrices, extraPrices, type Selection } from "@/lib/workbook-metrage";
 import { QuoteControls } from "@/components/QuoteControls";
+import { metalLabels, type MetalType } from "@/lib/metal-material";
 import { Button } from "@/components/ui/button";
 import { area, computeBOM, type Inputs, type SpanWidth } from "@/lib/metrage";
 
@@ -31,18 +32,19 @@ function Index() {
   const [prices, setPrices] = useState<Prices>({ __profit: 15, __labor: 0 } as Prices);
   const [selected, setSelected] = useState<Selection>(defaultSelection);
   const [climate, setClimate] = useState(defaultClimate);
+  const [metalType, setMetalType] = useState<MetalType>('factory');
   const [tab, setTab] = useState<"calc" | "design" | "site" | "prices" | "invoice">("calc");
   useEffect(() => {
     try { const s = localStorage.getItem(KEY); if (s) setPrices(JSON.parse(s)); } catch { /* ignore */ }
   }, []);
   const savePrices = (np: Prices) => { setPrices(np); localStorage.setItem(KEY, JSON.stringify(np)); };
 
-  const quote = useMemo(() => calculateQuote(p, selected, climate, prices, prices.__profit || 0), [p, selected, climate, prices]);
+  const quote = useMemo(() => calculateQuote(p, selected, climate, prices, prices.__profit || 0, metalType), [p, selected, climate, prices, metalType]);
   const allItems = useMemo(() => computeBOM({ ...p, covering: true, plasticTube: true, skylight: true, skylightSpans: 1 }), [p]);
   const m2 = area(p);
   const total = quote.total;
   const missing = quote.missing.length;
-  const priceFields = [...workbookPrices, ...extraPrices];
+  const priceFields = [...workbookPrices, ...extraPrices, ...quote.metalFields];
   for (const m of quote.groups.flatMap(g => g.materials)) {
     if (!priceFields.some(field => field.key === m.priceKey)) priceFields.push({ key: m.priceKey, title: m.title, unit: m.unit });
   }
@@ -70,6 +72,7 @@ function Index() {
         <main className="mx-auto grid max-w-6xl gap-6 px-4 py-6 lg:grid-cols-[340px_1fr]">
           <aside className="space-y-4 rounded-2xl border border-border bg-card p-5 shadow-soft lg:sticky lg:top-4 lg:self-start print:hidden">
             <h2 className="font-display text-lg font-bold">ابعاد و مشخصات</h2>
+            {tab === 'calc' && <div className="space-y-2 border-b border-border pb-4"><h3 className="text-sm font-semibold">نوع لوله و پروفیل</h3><div className="grid grid-cols-2 gap-2">{(['factory', 'plated'] as const).map(type => <Button key={type} variant={metalType === type ? 'default' : 'outline'} aria-pressed={metalType === type} onClick={() => setMetalType(type)}>{metalLabels[type]}</Button>)}</div><p className="text-xs text-muted-foreground">واحد لوله و پروفیل: {metalType === 'factory' ? 'متر طول' : 'کیلوگرم'}</p></div>}
             <Field label="نوع سازه">
               <Seg value={p.structure} onChange={(v) => set("structure", v)} options={[["spanish", "اسپانیایی"], ["iranian", "ایرانی"]]} />
             </Field>
