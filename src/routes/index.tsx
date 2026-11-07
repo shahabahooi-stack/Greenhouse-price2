@@ -12,7 +12,8 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { DimensionInput as Num } from "@/components/DimensionInput";
 import { corridorAvailable, corridorDoubleWindow, corridorWidth, DEFAULT_CORRIDOR_WIDTH, hasCorridor, totalLength } from "@/lib/greenhouse-layout";
 import { area, computeBOM, type Inputs, type SpanWidth } from "@/lib/metrage";
-import { iranianPriceFields, isPriceValue, priceInputValue, storedPriceValue, toThousandToman } from '@/lib/price-presentation';
+import { iranianPriceFields, toThousandToman } from '@/lib/price-presentation';
+import { MaterialPrices } from '@/components/MaterialPrices';
 
 export const Route = createFileRoute("/")({
   head: () => ({
@@ -144,18 +145,10 @@ function Index() {
       ) : (
         <main className="mx-auto max-w-3xl space-y-4 px-4 py-6">
           <p className="text-sm text-muted-foreground">واحد قیمت‌ها: هزار تومان</p>
-          <h2 className="font-display text-lg font-bold">قیمت مصالح اکسل (هزار تومان)</h2>
+          <h2 className="font-display text-xl font-bold">قیمت‌گذاری مصالح</h2>
+          <p className="text-sm text-muted-foreground">سازه {p.structure === 'iranian' ? 'ایرانی' : 'اسپانیایی'}</p>
           <div className="flex flex-wrap gap-2">{(['factory', 'plated'] as const).map(type => <Button key={type} variant={metalType === type ? 'default' : 'outline'} aria-pressed={metalType === type} onClick={() => setMetalType(type)}>{metalLabels[type]}</Button>)}</div>
-          <div className="divide-y divide-border rounded-lg border border-border bg-card">{priceFields.map(field => <label key={field.key} className="flex flex-wrap items-center justify-between gap-3 px-5 py-3"><span className="text-sm font-semibold">{field.title} <span className="text-muted-foreground">({isPriceValue(field.key) ? `هزار تومان / ${field.unit}` : field.unit})</span></span><input aria-label={`${isPriceValue(field.key) ? 'قیمت' : 'مقدار'} ${field.title}`} type="number" step="any" min={0} value={prices[field.key] === undefined ? "" : priceInputValue(field.key, prices[field.key] ?? 0)} placeholder="ثبت نشده" onChange={e => { const next = { ...prices }; if (e.target.value === "") delete next[field.key]; else next[field.key] = storedPriceValue(field.key, Math.max(0, Number(e.target.value))); savePrices(next); }} className="w-40 max-w-full rounded-md border border-input bg-background px-3 py-2 text-left" /></label>)}</div>
-          {p.structure === 'iranian' && <><h2 className="font-display text-lg font-bold">قیمت مصالح متره اولیه سازه ایرانی (هزار تومان)</h2>
-          <div className="divide-y divide-border rounded-2xl border border-border bg-card">
-            {initialPriceFields.map((i) => (
-              <label key={i.key} className="flex flex-wrap items-center justify-between gap-3 px-5 py-3">
-                <span><span className="font-semibold">{i.title}</span> <span className="text-xs text-muted-foreground">(هزار تومان / {i.unit})</span></span>
-                <input aria-label={`قیمت ${i.title}`} type="number" step="any" min={0} value={prices[i.key] === undefined ? "" : priceInputValue(i.key, prices[i.key] ?? 0)} placeholder="ثبت نشده" onChange={(e) => { const next = { ...prices }; if (e.target.value === '') delete next[i.key]; else next[i.key] = storedPriceValue(i.key, Math.max(0, Number(e.target.value))); savePrices(next); }} className="w-40 max-w-full rounded-lg border border-input bg-background px-3 py-2 text-left" />
-              </label>
-            ))}
-          </div></>}
+          <MaterialPrices fields={[...priceFields, ...initialPriceFields]} prices={prices} onChange={(key, value) => { const next = { ...prices }; if (value === undefined) delete next[key]; else next[key] = value; savePrices(next); }} />
         </main>
       )}
     </div>
