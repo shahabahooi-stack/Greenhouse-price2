@@ -16,7 +16,7 @@ import { iranianPriceFields, toThousandToman } from '@/lib/price-presentation';
 import { MaterialPrices } from '@/components/MaterialPrices';
 import { connectorPriceFields, sheetDensityKey, defaultSheetDensity, sheetRateKey } from '@/lib/sheet-connectors';
 import companyLogo from '@/assets/proforma/company-logo.png.asset.json';
-import { Calculator, Ruler, MapPinned, Tags, FileText } from 'lucide-react';
+import { Calculator, Ruler, MapPinned, Tags, FileText, Layers, PanelsTopLeft } from 'lucide-react';
 
 export const Route = createFileRoute("/")({
   head: () => ({
@@ -85,12 +85,16 @@ function Index() {
 
       {tab === "invoice" ? <main className="invoice-main mx-auto max-w-6xl px-4 py-6"><Proforma p={p} quote={quote} /></main> : tab !== "prices" ? (
         <main className="mx-auto grid max-w-6xl gap-6 px-4 py-6 lg:grid-cols-[340px_1fr]">
-          <aside className="space-y-4 rounded-2xl border border-border bg-card p-5 shadow-soft lg:sticky lg:top-4 lg:self-start print:hidden">
-            <h2 className="font-display text-lg font-bold">ابعاد و مشخصات</h2>
-            {tab === 'calc' && <div className="space-y-2 border-b border-border pb-4"><h3 className="text-sm font-semibold">نوع لوله و پروفیل</h3><div className="grid grid-cols-2 gap-2">{(['factory', 'plated'] as const).map(type => <Button key={type} variant={metalType === type ? 'default' : 'outline'} aria-pressed={metalType === type} onClick={() => setMetalType(type)}>{metalLabels[type]}</Button>)}</div><p className="text-xs text-muted-foreground">واحد لوله و پروفیل: {metalType === 'factory' ? 'متر طول' : 'کیلوگرم'}</p></div>}
+          <aside className="min-w-0 space-y-6 lg:self-start print:hidden">
+            <div className="space-y-4 border-b border-border pb-6">
+            <h2 className="flex items-center gap-2 border-b border-border pb-3 font-display text-lg font-bold text-primary"><Layers className="size-5" />سازه و متریال</h2>
+            {tab === 'calc' && <div className="space-y-2"><h3 className="text-sm font-semibold">نوع لوله و پروفیل</h3><div className="grid grid-cols-2 gap-2">{(['factory', 'plated'] as const).map(type => <Button key={type} variant={metalType === type ? 'default' : 'outline'} className="h-11 rounded-md" aria-pressed={metalType === type} onClick={() => setMetalType(type)}>{metalLabels[type]}</Button>)}</div><p className="text-xs text-muted-foreground">واحد لوله و پروفیل: {metalType === 'factory' ? 'متر طول' : 'کیلوگرم'}</p></div>}
             <Field label="نوع سازه">
               <Seg value={p.structure} onChange={(v) => set("structure", v)} options={[["spanish", "اسپانیایی"], ["iranian", "ایرانی"]]} />
             </Field>
+            </div>
+            <div className="space-y-4 border-b border-border pb-6">
+            <h2 className="flex items-center gap-2 font-display text-lg font-bold text-primary"><Ruler className="size-5" />ابعاد و مشخصات</h2>
             <Field label="عرض هر دهانه">
               <Seg value={String(p.width)} onChange={(v) => set("width", Number(v) as SpanWidth)} options={[["8", "۸ متر"], ["9", "۹ متر"], ["9.6", "۹٫۶ متر"]]} />
             </Field>
@@ -106,19 +110,23 @@ function Index() {
               </>}
             </div>}
             <Field label="ارتفاع زیر ناودان">
-              <select value={p.columnHeight} onChange={(e) => set("columnHeight", Number(e.target.value))} className="w-full rounded-lg border border-input bg-background px-3 py-2">
+              <select value={p.columnHeight} onChange={(e) => set("columnHeight", Number(e.target.value))} className="h-11 w-full rounded-md border border-input bg-card px-3 font-semibold outline-none focus:border-primary focus:ring-2 focus:ring-ring/20">
                 {[2.5, 3, 3.5, 4, 4.5, 5].map((h) => <option key={h} value={h}>{fa(h, 1)} متر</option>)}
               </select>
             </Field>
+            </div>
+            <div className="space-y-4">
+            <h2 className="flex items-center gap-2 font-display text-lg font-bold text-primary"><PanelsTopLeft className="size-5" />پنجره و پوشش</h2>
             {tab !== "calc" && <Toggle label="پوشش و دیوار پیرامونی" checked={p.covering} onChange={(v) => set("covering", v)} />}
             {tab !== "calc" && p.covering && <Toggle label="سفت‌کردن پلاستیک با لوله" checked={p.plasticTube} onChange={(v) => set("plasticTube", v)} />}
             <Toggle label="پنجره سقفی" checked={p.skylight} onChange={(v) => set("skylight", v)} />
             {p.skylight && (
-              <div className="grid grid-cols-2 gap-3">
+              <div className="space-y-3 border-r-2 border-primary pr-4">
                 <Field label="تعداد دهانه دارای پنجره"><Num value={p.skylightSpans} min={1} onChange={(v) => set("skylightSpans", Math.min(v, p.spans))} /></Field>
                 <Field label="نوع"><Seg value={p.skylightButterfly ? "b" : "s"} onChange={(v) => set("skylightButterfly", v === "b")} options={[["b", "دوطرفه"], ["s", "یک‌طرفه"]]} /></Field>
               </div>
             )}
+            </div>
             {tab === "calc" && <QuoteControls selected={selected} onSelect={setSelected} climate={climate} onClimate={setClimate} profit={prices.__profit || 0} onProfit={v => savePrices({ ...prices, __profit: v })} />}
           </aside>
 
@@ -163,25 +171,25 @@ function Index() {
 }
 
 function Field({ label, children }: { label: string; children: React.ReactNode }) {
-  return <label className="block space-y-1.5"><span className="text-sm font-medium text-muted-foreground">{label}</span>{children}</label>;
+  return <label className="block min-w-0 space-y-2"><span className="text-sm font-semibold text-foreground">{label}</span>{children}</label>;
 }
 function Seg<T extends string>({ value, onChange, options }: { value: T; onChange: (v: T) => void; options: [T, string][] }) {
   return (
-    <div className="flex rounded-lg bg-secondary p-1">
+    <div className="flex gap-1 rounded-md border border-border bg-secondary/50 p-1">
       {options.map(([v, l]) => (
-        <button type="button" key={v} onClick={() => onChange(v)} className={`flex-1 rounded-md px-2 py-1.5 text-sm font-semibold transition ${value === v ? "bg-card text-primary shadow" : "text-muted-foreground"}`}>{l}</button>
+        <Button type="button" key={v} variant={value === v ? 'default' : 'ghost'} aria-pressed={value === v} onClick={() => onChange(v)} className="h-9 min-w-0 flex-1 rounded-md px-2 text-sm font-semibold">{l}</Button>
       ))}
     </div>
   );
 }
 function Toggle({ label, checked, onChange }: { label: string; checked: boolean; onChange: (v: boolean) => void }) {
   return (
-    <button type="button" onClick={() => onChange(!checked)} className="flex w-full items-center justify-between rounded-lg border border-border px-3 py-2.5 text-sm font-medium">
+    <Button type="button" role="switch" aria-checked={checked} variant="outline" onClick={() => onChange(!checked)} className="h-12 w-full justify-between rounded-md px-3 text-sm font-semibold">
       {label}
       <span className={`relative h-5 w-9 rounded-full transition ${checked ? "bg-primary" : "bg-muted"}`}>
         <span className={`absolute top-0.5 h-4 w-4 rounded-full bg-card transition-all ${checked ? "left-0.5" : "left-[18px]"}`} />
       </span>
-    </button>
+    </Button>
   );
 }
 function Stat({ label, value }: { label: string; value: string }) {
