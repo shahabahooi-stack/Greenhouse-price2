@@ -12,7 +12,25 @@ export interface PurchaseItem {
   sources: string[];
 }
 
-// A shared rate does not identify a product: title and unit remain part of identity.
+function normalizeTitle(title: string): string {
+  return title.replace(/[۰-۹]/g, digit => String('۰۱۲۳۴۵۶۷۸۹'.indexOf(digit)))
+    .replace(/[٠-٩]/g, digit => String('٠١٢٣٤٥٦٧٨٩'.indexOf(digit)))
+    .replace(/ي/g, 'ی').replace(/ك/g, 'ک').replace(/٫/g, '.')
+    .replace(/\u200c/g, ' ').replace(/\s+/g, ' ').trim();
+}
+
+// Explicit dimensions identify steel, never a shared rate or guessed diameter.
+function productTitle(title: string): string {
+  const normalized = normalizeTitle(title);
+  const mode = normalized.match(/\s*—\s*(ورق فابریک|آبکاری شده)\s*$/)?.[0] ?? '';
+  const body = mode ? normalized.slice(0, -mode.length).trim() : normalized;
+  const number = '\\d+(?:\\.\\d+)?';
+  const pipe = body.match(new RegExp(`^لوله\\s+(${number})\\s*(?:[*×]\\s*|ضخامت\\s*)(${number})(?:\\s|$)`));
+  const profile = body.match(new RegExp(`^پروفیل\\s+(${number})\\s*[*×]\\s*(${number})\\s*[*×]\\s*(${number})(?:\\s|$)`));
+  if (pipe) return `لوله ${pipe[1]} ضخامت ${pipe[2]}${mode}`;
+  if (profile) return `پروفیل ${profile[1]} × ${profile[2]} ضخامت ${profile[3]}${mode}`;
+  return normalized;
+}
 export function purchaseItems(quote: QuoteResult): PurchaseItem[] {
   const items = new Map<string, PurchaseItem>();
   for (const group of quote.groups) {
@@ -21,18 +39,19 @@ export function purchaseItems(quote: QuoteResult): PurchaseItem[] {
       const [category] = priceCategory({ key: material.priceKey, title: material.title, unit: material.unit });
       if (category === 'services' || !Number.isFinite(material.qty) || material.qty <= 0) continue;
       const sheet = /^__sheet_([236])mm$/.exec(material.priceKey);
-      const title = sheet ? `ورق گالوانیزه ${sheet[1]} میل اتصالات` : material.title;
-      const section = group.id === 'corridor' ? 'corridor' : category;
-      const id = JSON.stringify([section, material.priceKey, title, material.unit]);
+      const title = sheet ? `ورق گالوانیزه ${sheet[1]} میل اتصالات` : productTitle(material.title);
+      const section = category;
+      const id = JSON.stringify([title, material.unit]);
+      const use = `${group.title} · ${material.title}`;
       const existing = items.get(id);
       if (existing) {
         existing.qty += material.qty;
-        if (!existing.uses.includes(group.title)) existing.uses.push(group.title);
+        if (!existing.uses.includes(use)) existing.uses.push(use);
         if (!existing.sources.includes(material.source)) existing.sources.push(material.source);
       } else {
         items.set(id, { id, title, unit: material.unit, qty: material.qty, section,
-          sectionTitle: section === 'corridor' ? group.title : priceSections.find(s => s.id === category)?.title ?? 'سایر اقلام',
-          uses: [group.title], sources: [material.source] });
+          sectionTitle: priceSections.find(s => s.id === category)?.title ?? 'سایر اقلام',
+          uses: [use], sources: [material.source] });
       }
     }
   }
@@ -60,7 +79,7 @@ export function purchaseText(items: PurchaseItem[], project: string, issues: str
   return ['کیان کشت یاران توس | لیست خرید', project,
     issues.length ? 'پیش‌نویس — نیازمند بازبینی متره' : 'بر اساس متره فعلی',
     ...issues.map(issue => `⚠ ${issue}`),
-    ...items.map((item, index) => `${fa(index + 1)}. ${item.title} | ${fa(item.qty)} ${item.unit} | ${item.sectionTitle}`),
+    ...items.map((item, index) => `${fa(index + 1)}. ${item.title} | ${fa(item.qty)} ${item.unit} | ${item.sectionTitle}\nمحل مصرف: ${item.uses.join('؛ ')}`),
     'وزن ورق خام قبل از پانچ و بدون پرت برش است. ابعاد شاخه و ورق و گردکردن خرید لحاظ نشده است.',
   ].join('\n');
 }
