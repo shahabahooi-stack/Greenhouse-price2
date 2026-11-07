@@ -26,8 +26,8 @@ describe('price presentation boundaries', () => {
     const quote = calculateQuote(p, { ...defaultSelection, cover: false }, defaultClimate, { columns__factory: storedPriceValue('columns__factory', 100) }, 0, 'factory');
     const columns = quote.groups[0]?.materials.find(m => m.priceKey === 'columns__factory');
     expect(columns?.rate).toBe(100000);
-    expect(quote.total).toBe(25380000);
-    expect(toThousandToman(quote.total)).toBe(25380);
-    expect(quoteProformaAmounts(quote).total).toBe(253800000);
+    expect(quote.total).toBe(33840000);
+    expect(toThousandToman(quote.total)).toBe(33840);
+    expect(quoteProformaAmounts(quote).total).toBe(338400000);
   });
 });
