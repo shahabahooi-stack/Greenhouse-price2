@@ -3,6 +3,7 @@ import workbook from './workbook-data.json';
 import { area, computeBOM, type Inputs } from './metrage';
 import { metalLabels, metalPriceKey, metalQuantity, metalWeightKey, type MetalType } from './metal-material';
 import { hasCorridor, corridorWidth } from './greenhouse-layout';
+import { corridorInputs } from './corridor-metrage';
 
 export const quoteItems = [
   { id: 'structure', title: 'اسکلت و اتصالات' },
@@ -48,15 +49,24 @@ export const extraPrices = [
 export function calculateQuote(p: Inputs, selected: Selection, climate: Climate, prices: Record<string, number>, profit: number, metalType: MetalType = 'plated') {
   if (!hasCorridor(p)) return calculateSingleQuote(p, selected, climate, prices, profit, metalType);
   const half = calculateSingleQuote({ ...p, length: p.length / 2, reverseCorridor: false }, selected, climate, prices, profit, metalType);
+  const corridor = corridorWidth(p) > 0 ? calculateSingleQuote(corridorInputs(p), { ...defaultSelection, structure: selected.structure, cover: selected.cover }, climate, prices, profit, metalType) : undefined;
   const squareMetres = area(p);
-  const groups = half.groups.map(group => ({ ...group,
-    materials: group.materials.map(material => ({ ...material, qty: material.qty * 2, amount: material.amount * 2,
-      source: `${material.source} · ۲ × متره سازهٔ ${p.length / 2} متری، هرکدام ${p.spans} دهانه` })),
-    base: group.base * 2, amount: group.amount * 2, rate: squareMetres > 0 ? group.amount * 2 / squareMetres : 0,
-  }));
-  const issues = [...half.issues, 'مصالح اختصاصی کوریدور معکوس هنوز تعریف نشده‌اند؛ مبلغ فعلی فقط مجموع دو نیمهٔ سازه است و صدور نهایی نیازمند تکمیل متره کوریدور است.'];
+  const groups = half.groups.map(group => {
+    const corridorGroup = corridor?.groups.find(item => item.id === group.id);
+    const materials = [
+      ...group.materials.map(material => ({ ...material, qty: material.qty * 2, amount: material.amount * 2,
+        source: `${material.source} · ۲ × متره سازهٔ ${p.length / 2} متری، هرکدام ${p.spans} دهانه` })),
+      ...(corridorGroup?.materials ?? []).map(material => ({ ...material, id: `corridor-${material.id}`, title: `کوریدور معکوس · ${material.title}`,
+        source: `${material.source} · کوریدور تک‌دهانه: طول ${p.spans * p.width} متر × عرض ${corridorWidth(p)} متر · پنجره ${p.length > 70 ? 'دوطرفه' : 'یک‌طرفه'}` })),
+    ];
+    const base = materials.reduce((sum, material) => sum + material.amount, 0);
+    const amount = base * (1 + Math.max(0, profit) / 100);
+    return { ...group, materials, base, amount, rate: squareMetres > 0 ? amount / squareMetres : 0 };
+  });
+  const issues = [...half.issues, ...(corridor?.issues ?? []).map(issue => `کوریدور معکوس: ${issue}`)];
   if (corridorWidth(p) <= 0) issues.push('عرض کوریدور معکوس را بیشتر از صفر وارد کنید.');
   return { ...half, groups, total: groups.reduce((sum, group) => sum + group.amount, 0), squareMetres,
+    metalFields: [...half.metalFields, ...(corridor?.metalFields ?? [])].filter((field, index, fields) => fields.findIndex(item => item.key === field.key) === index),
     missing: groups.flatMap(group => group.materials).filter(material => prices[material.priceKey] === undefined || (prices[material.priceKey] ?? 0) < 0), issues,
     diagnostics: { ...half.diagnostics, padArea: half.diagnostics.padArea * 2, tankLitres: half.diagnostics.tankLitres * 2, heatingWatts: half.diagnostics.heatingWatts * 2 },
   };
