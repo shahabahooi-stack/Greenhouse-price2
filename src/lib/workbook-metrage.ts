@@ -5,6 +5,7 @@ import { metalLabels, metalPriceKey, metalRateKey, metalQuantity, metalWeightKey
 import { hasCorridor, corridorWidth } from './greenhouse-layout';
 import { corridorInputs, corridorTitle } from './corridor-metrage';
 import { connectorWeights, isPipeConnector, sheetRateKey, sheetDensityKey, defaultSheetDensity } from './sheet-connectors';
+import { dimensionErrors } from './dimension-validation';
 
 export const quoteItems = [
   { id: 'structure', title: 'اسکلت و اتصالات' },
@@ -47,7 +48,12 @@ export const extraPrices = [
   { key: '__excel_E19_cooling', title: 'زانو ۶۳ سرمایش', unit: 'عدد' },
 ];
 
-export function calculateQuote(p: Inputs, selected: Selection, climate: Climate, prices: Record<string, number>, profit: number, metalType: MetalType = 'plated') {
+export function emptyQuote(issues: string[], metalType: MetalType): QuoteResult {
+  return { groups: [], total: 0, squareMetres: 0, missing: [], issues, diagnostics: { padHeight: 0, padArea: 0, tankLitres: 0, heatingWatts: 0 }, metalFields: [], metalType };
+}
+export function calculateQuote(p: Inputs, selected: Selection, climate: Climate, prices: Record<string, number>, profit: number, metalType: MetalType = 'plated'): QuoteResult {
+  const errors = Object.values(dimensionErrors(p));
+  if (errors.length > 0) return emptyQuote(errors, metalType);
   if (!hasCorridor(p)) return calculateSingleQuote(p, selected, climate, prices, profit, metalType);
   const half = calculateSingleQuote({ ...p, length: p.length / 2, reverseCorridor: false }, selected, climate, prices, profit, metalType);
   const corridor = corridorWidth(p) > 0 ? calculateSingleQuote({ ...corridorInputs(p), structure: 'spanish' }, { ...defaultSelection, structure: selected.structure, cover: false }, climate, prices, profit, metalType, true) : undefined;
@@ -239,4 +245,4 @@ function calculateSingleQuote(p: Inputs, selected: Selection, climate: Climate, 
   const missing = groups.flatMap(g => g.materials).filter(m => prices[m.priceKey] === undefined || (prices[m.priceKey] ?? 0) < 0);
   return { groups, total: groups.reduce((sum, g) => sum + g.amount, 0), squareMetres: area(p), missing, issues: [...issues], diagnostics, metalFields, metalType };
 }
-export type QuoteResult = ReturnType<typeof calculateQuote>;
+export interface QuoteResult { groups: QuoteGroup[]; total: number; squareMetres: number; missing: Material[]; issues: string[]; diagnostics: { padHeight: number; padArea: number; tankLitres: number; heatingWatts: number }; metalFields: { key: string; title: string; unit: string }[]; metalType: MetalType }
