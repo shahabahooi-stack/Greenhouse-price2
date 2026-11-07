@@ -88,9 +88,9 @@ function buildModel(p: Inputs, slope: number) {
     for (const [zo, zi] of ends(sideZ)) {
       if (zo === undefined || zi === undefined) continue;
       for (const s of [0, p.spans]) {
-        // Tip at the end column top: one arm horizontal (2.5 m) to the next column, the other down to the ground.
-        const x = s * p.width, tip = new Vector3(x, h(zo), zo);
-        bar(tip, new Vector3(x, h(zi), zi), .035);
+        // Tip on the end column, 0.4 m below gutter height: one arm horizontal (2.5 m) to the next column, the other down to the ground.
+        const x = s * p.width, tip = new Vector3(x, h(zo) - BRACE_DROP, zo);
+        bar(tip, new Vector3(x, h(zi) - BRACE_DROP, zi), .035);
         bar(tip, new Vector3(x, 0, zi), .035);
       }
     }
@@ -100,11 +100,11 @@ function buildModel(p: Inputs, slope: number) {
       const dir = Math.sign(zi - zo);
       for (let s = 1; s < p.spans; s++) {
         const x = s * p.width;
-        // 5 m horizontal profile, plus two braces from 1 m in from each end down to the main columns.
-        bar(new Vector3(x, h(zo) - .25, zo), new Vector3(x, h(zi) - .25, zi), .035);
+        // 5 m horizontal profile 0.4 m below the gutter, plus two braces from 1 m in from each end down to the main columns.
+        bar(new Vector3(x, h(zo) - BRACE_DROP, zo), new Vector3(x, h(zi) - BRACE_DROP, zi), .035);
         const a = zo + dir, b = zi - dir;
-        bar(new Vector3(x, h(a) - .25, a), new Vector3(x, h(zo) - K_DROP, zo), .03);
-        bar(new Vector3(x, h(b) - .25, b), new Vector3(x, h(zi) - K_DROP, zi), .03);
+        bar(new Vector3(x, h(a) - BRACE_DROP, a), new Vector3(x, h(zo) - K_DROP, zo), .03);
+        bar(new Vector3(x, h(b) - BRACE_DROP, b), new Vector3(x, h(zi) - K_DROP, zi), .03);
       }
     }
     for (let s = 0; s < p.spans; s++) {
