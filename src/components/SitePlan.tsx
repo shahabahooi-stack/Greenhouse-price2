@@ -1,6 +1,7 @@
 import { useMemo, useState } from "react";
 import type { Inputs } from "@/lib/metrage";
-import { corridorWidth, hasCorridor, totalLength } from '@/lib/greenhouse-layout';
+import { corridorWidth, gutterRuns, hasCorridor, totalLength } from '@/lib/greenhouse-layout';
+import { DrawingDimension } from './DrawingDimension';
 
 type Pt = { e: number; n: number };
 const fa = (n: number, d = 1) => new Intl.NumberFormat("fa-IR", { maximumFractionDigits: d }).format(n);
@@ -59,7 +60,7 @@ export function SitePlan({ p }: { p: Inputs }) {
   let svg = null;
   if (g) {
     const span = Math.max(g.maxE - g.minE, g.maxN - g.minN) || 1;
-    const pad = span * 0.12, fs = span * 0.032;
+    const pad = span * 0.22, fs = span * 0.028;
     const X = (e: number) => e - g.minE + pad;
     const Y = (n: number) => g.maxN - n + pad;
     const vw = g.maxE - g.minE + pad * 2, vh = g.maxN - g.minN + pad * 2;
@@ -95,27 +96,38 @@ export function SitePlan({ p }: { p: Inputs }) {
           <text x={X(g.cx)} y={Y(g.cy)} fontSize={fs * 0.85} textAnchor="middle" dominantBaseline="middle" className="fill-accent-foreground font-bold" direction="rtl" unicodeBidi="plaintext" transform={`rotate(${-rot} ${X(g.cx)} ${Y(g.cy)})`}>کوریدور {fa(corridorWidth(p))} م</text>
           {[-1, 1].map(sign => { const center = point(0, sign * (corridorWidth(p) / 2 + p.length / 4)); return <text key={sign} x={X(center.e)} y={Y(center.n)} fontSize={fs} textAnchor="middle" className="fill-foreground font-bold" direction="rtl" unicodeBidi="plaintext" transform={`rotate(${-rot} ${X(center.e)} ${Y(center.n)})`}>سازه {fa(W)}×{fa(p.length / 2)}</text>; })}
         </g>}
+        {hasCorridor(p) && <g data-testid="site-length-dimensions">
+          {gutterRuns(p).map((run, index) => {
+            const a = point(-W / 2 - span * 0.035, run.start - L / 2), b = point(-W / 2 - span * 0.035, run.start + run.length - L / 2);
+            return <DrawingDimension key={index} x1={X(a.e)} y1={Y(a.n)} x2={X(b.e)} y2={Y(b.n)} label={`سازه ${fa(run.length)} م`} fontSize={fs * 0.85} offset={-fs * 0.8} />;
+          })}
+          {(() => {
+            const a = point(-W / 2 - span * 0.035, -corridorWidth(p) / 2), b = point(-W / 2 - span * 0.035, corridorWidth(p) / 2);
+            const c = point(-W / 2 - span * 0.13, -L / 2), d = point(-W / 2 - span * 0.13, L / 2);
+            return <><DrawingDimension x1={X(a.e)} y1={Y(a.n)} x2={X(b.e)} y2={Y(b.n)} label={`${fa(corridorWidth(p))} م`} fontSize={fs * 0.8} offset={-fs * 0.8} /><DrawingDimension x1={X(c.e)} y1={Y(c.n)} x2={X(d.e)} y2={Y(d.n)} label={`طول کل ${fa(L)} م`} fontSize={fs} offset={-fs} /></>;
+          })()}
+        </g>}
         {/* land overall dimensions: width (E-W) bottom, length (N-S) left */}
         <line x1={X(g.minE)} y1={vh - pad * 0.35} x2={X(g.maxE)} y2={vh - pad * 0.35} className="stroke-primary" strokeWidth={span * 0.003} />
         <text x={X((g.minE + g.maxE) / 2)} y={vh - pad * 0.35 + fs * 1.3} fontSize={fs} textAnchor="middle" className="fill-primary font-bold" direction="rtl" unicodeBidi="plaintext">عرض زمین {fa(g.landW)} م</text>
         <line x1={pad * 0.35} y1={Y(g.minN)} x2={pad * 0.35} y2={Y(g.maxN)} className="stroke-primary" strokeWidth={span * 0.003} />
         <text x={pad * 0.35 - fs * 0.5} y={Y((g.minN + g.maxN) / 2)} fontSize={fs} textAnchor="middle" className="fill-primary font-bold" direction="rtl" unicodeBidi="plaintext" transform={`rotate(-90 ${pad * 0.35 - fs * 0.5} ${Y((g.minN + g.maxN) / 2)})`}>طول زمین {fa(g.landL)} م</text>
         {/* greenhouse slope arrow along its length axis */}
-        {gSlope !== 0 && (() => {
-          const ux = -Math.sin(g.r), uy = Math.cos(g.r);      // length direction (meter space)
-          const vx = Math.cos(g.r), vy = Math.sin(g.r);       // perpendicular
-          const off = W / 2 + span * 0.05;
-          const a = { e: g.cx + vx * off - ux * (L / 2), n: g.cy + vy * off - uy * (L / 2) };
-          const b = { e: g.cx + vx * off + ux * (L / 2), n: g.cy + vy * off + uy * (L / 2) };
-          const m = { e: (a.e + b.e) / 2 + vx * fs * 1.6, n: (a.n + b.n) / 2 + vy * fs * 1.6 };
-          const deg = (Math.atan2(Y(b.n) - Y(a.n), X(b.e) - X(a.e)) * 180) / Math.PI;
+        {gSlope !== 0 && gutterRuns(p).map((run, index) => {
+          const off = W / 2 + span * 0.045;
+          const from = !hasCorridor(p) && gSlope < 0 ? run.to : run.from;
+          const to = !hasCorridor(p) && gSlope < 0 ? run.from : run.to;
+          const a = point(off, from - L / 2), b = point(off, to - L / 2);
+          const m = point(off + fs * 1.3, run.start + run.length / 2 - L / 2);
+          const deg = -90 - rot;
+          const readable = deg < -90 ? deg + 180 : deg;
           return (
-            <g>
+            <g key={index} data-testid={`site-slope-${index}`}>
               <line x1={X(a.e)} y1={Y(a.n)} x2={X(b.e)} y2={Y(b.n)} className="stroke-accent-foreground" strokeWidth={span * 0.006} markerEnd="url(#arr)" />
-              <text x={X(m.e)} y={Y(m.n)} fontSize={fs * 0.85} textAnchor="middle" className="fill-accent-foreground font-bold" direction="rtl" unicodeBidi="plaintext" transform={`rotate(${deg} ${X(m.e)} ${Y(m.n)})`}>شیب گلخانه {fa(Math.abs(gSlope))}٪</text>
+              <text x={X(m.e)} y={Y(m.n)} fontSize={fs * 0.85} textAnchor="middle" className="fill-accent-foreground font-bold" direction="rtl" unicodeBidi="plaintext" transform={`rotate(${readable} ${X(m.e)} ${Y(m.n)})`}>شیب گلخانه {fa(Math.abs(gSlope))}٪</text>
             </g>
           );
-        })()}
+        })}
         <defs>
           <marker id="arr" markerWidth="8" markerHeight="8" refX="6" refY="3" orient="auto">
             <path d="M0 0 L6 3 L0 6Z" className="fill-accent-foreground" />
@@ -167,7 +179,7 @@ export function SitePlan({ p }: { p: Inputs }) {
           <label className="text-sm">شیب گلخانه (٪)
             <input type="number" step="0.1" className={inp} value={gSlope} onChange={(e) => setGSlope(Number(e.target.value))} />
           </label>
-          <p className="self-end text-xs text-muted-foreground">در جهت طول گلخانه · اختلاف تراز دو سر: {fa((Math.abs(gSlope) * L) / 100, 2)} متر</p>
+          <p className="self-end text-xs text-muted-foreground">{hasCorridor(p) ? 'هر دو سازه به‌سمت کوریدور · اختلاف تراز هر سازه' : 'در جهت طول گلخانه · اختلاف تراز دو سر'}: {fa((Math.abs(gSlope) * p.length / (hasCorridor(p) ? 2 : 1)) / 100, 2)} متر</p>
         </div>
       </div>
       <div className="rounded-2xl border bg-card p-4 shadow-sm">
