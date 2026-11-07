@@ -128,11 +128,7 @@ function Index() {
           <p className="text-sm text-muted-foreground">قیمت واحد هر قلم را به تومان وارد کنید. ذخیره خودکار است.</p>
           <h2 className="font-display text-lg font-bold">قیمت مصالح اکسل (تومان)</h2>
           <div className="divide-y divide-border rounded-lg border border-border bg-card">{priceFields.map(field => <label key={field.key} className="flex flex-wrap items-center justify-between gap-3 px-5 py-3"><span className="text-sm font-semibold">{field.title} <span className="text-muted-foreground">(هر {field.unit})</span></span><input aria-label={`قیمت ${field.title}`} type="number" min={0} value={prices[field.key] ?? ""} placeholder="ثبت نشده" onChange={e => { const next = { ...prices }; if (e.target.value === "") delete next[field.key]; else next[field.key] = Math.max(0, Number(e.target.value)); savePrices(next); }} className="w-40 max-w-full rounded-md border border-input bg-background px-3 py-2 text-left" /></label>)}</div>
-          <h2 className="font-display text-lg font-bold">قیمت مصالح و نصب</h2>
-          <div className="grid grid-cols-2 gap-3 rounded-2xl border border-border bg-card p-5">
-            <Field label="درصد سود"><Num value={prices.__profit || 0} min={0} onChange={(v) => savePrices({ ...prices, __profit: v })} /></Field>
-            <Field label="دستمزد نصب هر م² (تومان)"><Num value={prices.__labor || 0} min={0} onChange={(v) => savePrices({ ...prices, __labor: v })} /></Field>
-          </div>
+          <h2 className="font-display text-lg font-bold">قیمت مصالح متره اولیه سازه ایرانی</h2>
           <div className="divide-y divide-border rounded-2xl border border-border bg-card">
             {allItems.map((i) => (
               <label key={i.id} className="flex items-center justify-between gap-3 px-5 py-3">
