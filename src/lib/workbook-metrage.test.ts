@@ -6,6 +6,20 @@ import type { Inputs } from './metrage';
 const p: Inputs = { spans: 6, width: 9, length: 35, columnHeight: 4, structure: 'spanish', covering: true, plasticTube: true, skylight: false, skylightSpans: 6, skylightButterfly: true };
 const only = (...ids: (keyof Selection)[]): Selection => Object.fromEntries(Object.keys(defaultSelection).map(id => [id, ids.includes(id as keyof Selection)])) as Selection;
 describe('owner workbook metrage', () => {
+  it('restores blocks and concrete as independently selected construction materials', () => {
+    const inputs = { ...p, spans: 3, length: 30, covering: false };
+    const q = calculateQuote(inputs, only('construction'), defaultClimate, { blocks: 100, concrete: 1000 }, 20);
+    expect(q.groups.map(g => g.id)).toEqual(['construction']);
+    expect(q.groups[0]?.materials.map(m => [m.priceKey, m.qty])).toEqual([['concrete', 11.5], ['blocks', 1579]]);
+    expect(q.total).toBe(203280);
+    expect(quoteProformaAmounts(q).rows[0]?.amount).toBe(2032800);
+    expect(calculateQuote(inputs, only(), defaultClimate, {}, 0).groups).toEqual([]);
+  });
+  it('does not include construction concrete in the Iranian structure group', () => {
+    const q = calculateQuote({ ...p, structure: 'iranian' }, only('structure', 'construction'), defaultClimate, {}, 0);
+    expect(q.groups.find(g => g.id === 'structure')?.materials.some(m => m.priceKey === 'concrete')).toBe(false);
+    expect(q.groups.flatMap(g => g.materials).filter(m => m.priceKey === 'concrete')).toHaveLength(1);
+  });
   it('calculates only selected items and sends only those to the invoice', () => {
     const q = calculateQuote(p, only('mist'), defaultClimate, {}, 0);
     expect(q.groups.map(g => g.id)).toEqual(['mist']);
