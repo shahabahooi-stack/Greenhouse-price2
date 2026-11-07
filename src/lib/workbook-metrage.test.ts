@@ -15,8 +15,8 @@ describe('owner workbook metrage', () => {
       const prices = Object.fromEntries(unpriced.groups.flatMap(g => g.materials).map(m => [m.priceKey, 100]));
       const half = calculateQuote(halfInputs, selected, defaultClimate, prices, 20, type);
       const combined = calculateQuote(inputs, selected, defaultClimate, prices, 20, type);
-      expect(combined.groups.map(g => g.id)).toEqual(half.groups.map(g => g.id));
-      for (const group of combined.groups) {
+      expect(combined.groups.filter(g => g.id !== 'corridor').map(g => g.id)).toEqual(half.groups.map(g => g.id));
+      for (const group of combined.groups.filter(g => g.id !== 'corridor')) {
         const original = half.groups.find(g => g.id === group.id);
         expect(group.materials.filter(m => !m.id.startsWith('corridor-')).map(m => [m.priceKey, m.qty, m.amount])).toEqual(original?.materials.map(m => [m.priceKey, m.qty * 2, m.amount * 2]));
         const extra = group.materials.filter(m => m.id.startsWith('corridor-')).reduce((sum, m) => sum + m.amount, 0);

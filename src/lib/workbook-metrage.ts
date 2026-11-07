@@ -3,7 +3,7 @@ import workbook from './workbook-data.json';
 import { area, computeBOM, type Inputs } from './metrage';
 import { metalLabels, metalPriceKey, metalQuantity, metalWeightKey, type MetalType } from './metal-material';
 import { hasCorridor, corridorWidth } from './greenhouse-layout';
-import { corridorInputs } from './corridor-metrage';
+import { corridorInputs, corridorTitle } from './corridor-metrage';
 
 export const quoteItems = [
   { id: 'structure', title: 'اسکلت و اتصالات' },
@@ -23,7 +23,7 @@ export const defaultSelection: Selection = { structure: true, cover: true, fan: 
 export const defaultClimate = { altitude: 550, light: 50, temperatureRise: 3.8, effectiveHeight: 3, outsideTemperature: -14, heatingMode: 'standard', heatingCover: 'plastic', burnerPower: 300000 };
 export type Climate = typeof defaultClimate;
 export interface Material { id: string; title: string; unit: string; qty: number; priceKey: string; source: string; rate: number; amount: number }
-export interface QuoteGroup { id: QuoteId; title: string; materials: Material[]; base: number; amount: number; rate: number }
+export interface QuoteGroup { id: QuoteId | 'corridor'; title: string; materials: Material[]; base: number; amount: number; rate: number }
 const PRICE = 'قیمت اجناس حتما بروز شود';
 const STRUCTURE = 'سازه بدون پنجره ';
 export const workbookPrices = [
@@ -51,18 +51,23 @@ export function calculateQuote(p: Inputs, selected: Selection, climate: Climate,
   const half = calculateSingleQuote({ ...p, length: p.length / 2, reverseCorridor: false }, selected, climate, prices, profit, metalType);
   const corridor = corridorWidth(p) > 0 ? calculateSingleQuote(corridorInputs(p), { ...defaultSelection, structure: selected.structure, cover: selected.cover }, climate, prices, profit, metalType) : undefined;
   const squareMetres = area(p);
-  const groups = half.groups.map(group => {
-    const corridorGroup = corridor?.groups.find(item => item.id === group.id);
+  const groups: QuoteGroup[] = half.groups.map(group => {
     const materials = [
       ...group.materials.map(material => ({ ...material, qty: material.qty * 2, amount: material.amount * 2,
         source: `${material.source} · ۲ × متره سازهٔ ${p.length / 2} متری، هرکدام ${p.spans} دهانه` })),
-      ...(corridorGroup?.materials ?? []).map(material => ({ ...material, id: `corridor-${material.id}`, title: `کوریدور معکوس · ${material.title}`,
-        source: `${material.source} · کوریدور تک‌دهانه: طول ${p.spans * p.width} متر × عرض ${corridorWidth(p)} متر · پنجره ${p.length > 70 ? 'دوطرفه' : 'یک‌طرفه'}` })),
     ];
     const base = materials.reduce((sum, material) => sum + material.amount, 0);
     const amount = base * (1 + Math.max(0, profit) / 100);
     return { ...group, materials, base, amount, rate: squareMetres > 0 ? amount / squareMetres : 0 };
   });
+  if (corridor && corridor.groups.length > 0) {
+    const materials = corridor.groups.flatMap(group => group.materials.map(material => ({ ...material,
+      id: `corridor-${material.id}`, title: `${group.title} · ${material.title}`,
+      source: `${material.source} · ${corridorTitle(p)} · طول ${p.spans * p.width} متر` })));
+    const base = materials.reduce((sum, material) => sum + material.amount, 0);
+    const amount = base * (1 + Math.max(0, profit) / 100);
+    groups.push({ id: 'corridor', title: corridorTitle(p), materials, base, amount, rate: squareMetres > 0 ? amount / squareMetres : 0 });
+  }
   const issues = [...half.issues, ...(corridor?.issues ?? []).map(issue => `کوریدور معکوس: ${issue}`)];
   if (selected.structure && corridor && p.structure === 'spanish') issues.push('کوریدور معکوس: فرمول پنجره‌دار اکسل طول کمان را ثابت ۱۱٫۲ متر (L4) و بخشی از شمارش دهانه‌ها را با ۹٫۶ متر (J2) محاسبه می‌کند؛ انطباق این روابط با عرض کوریدور نیازمند تأیید است.');
   if (corridorWidth(p) <= 0) issues.push('عرض کوریدور معکوس را بیشتر از صفر وارد کنید.');
