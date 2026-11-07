@@ -1,4 +1,6 @@
 # Excel metrage integration
+- [ ] Add separate segment/corridor/total dimensions and inward slope arrows to both overhead plans.
+- [ ] Add side elevation with known dimensions, columns, foundations and gutter slopes; verify desktop/mobile.
 - [x] Fix length entry including 40 metres and Persian digits.
 - [x] Add optional reverse corridor above 40 metres, summed two-half metrage, drawings and invoice dimensions; test the 50-metre/3-span example.
 - [ ] Add corridor-specific materials. Blocker: Shahab's material formulas.
