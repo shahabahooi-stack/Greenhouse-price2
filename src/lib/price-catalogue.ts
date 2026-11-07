@@ -27,6 +27,10 @@ function structureGroup(title: string): number {
 
 export function priceCategory(field: PriceField): [string, number] {
   const key = field.key.replace(/__(factory|plated)$/, '');
+  if (key === '__sheet_density') return ['structure', 9];
+  if (/^__sheet_[236]mm$/.test(key)) return ['structure', 1];
+  if (key === '__connector_pipe42') return ['structure', 2];
+  if (key === '__connector_bolt10_5') return ['structure', 5];
   if (key.endsWith('__kg_per_metre')) return ['structure', 9];
   if (key === '__metal_plated_2mm') return ['structure', 0];
   if (key.startsWith('__rollup_pipe_')) return ['rollup', 1];

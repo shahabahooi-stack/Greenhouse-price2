@@ -4,6 +4,7 @@ import { area, computeBOM, type Inputs } from './metrage';
 import { metalLabels, metalPriceKey, metalRateKey, metalQuantity, metalWeightKey, type MetalType } from './metal-material';
 import { hasCorridor, corridorWidth } from './greenhouse-layout';
 import { corridorInputs, corridorTitle } from './corridor-metrage';
+import { connectorWeights, isPipeConnector, sheetRateKey, sheetDensityKey, defaultSheetDensity } from './sheet-connectors';
 
 export const quoteItems = [
   { id: 'structure', title: 'اسکلت و اتصالات' },
@@ -119,6 +120,23 @@ function calculateSingleQuote(p: Inputs, selected: Selection, climate: Climate, 
     const push = (title: string, qty: number, unit: string, key: string, source: string) => {
       if (!Number.isFinite(qty) || qty < 0) { issues.add(`مقدار نامعتبر ${title} (${source})؛ این رابطه نیازمند تأیید است.`); return; }
       if (qty === 0) return;
+      const density = prices[sheetDensityKey] ?? defaultSheetDensity;
+      const sheets = connectorWeights(title, qty, density);
+      if (sheets.length) {
+        if (!Number.isFinite(density) || density <= 0) { issues.add('چگالی محاسباتی فولاد باید بیشتر از صفر باشد.'); return; }
+        for (const sheet of sheets) {
+          const priceKey = sheetRateKey(sheet.thickness);
+          const rate = prices[priceKey] ?? 0;
+          materials.push({ id: `${id}-${materials.length}`, title: `${title} · ورق ${sheet.thickness} میل`, qty: sheet.qty, unit: 'کیلو', priceKey, rate, amount: sheet.qty * rate,
+            source: `${source} · ${qty} قطعه × [${sheet.source}] × ضخامت ${sheet.thickness} میلی‌متر × چگالی ${density} کیلو/مترمکعب · ابعاد_اتصالات.xlsx · وزن خام پیش از پانچ، بدون پرت برش` });
+        }
+        return;
+      }
+      if (isPipeConnector(title)) {
+        pushMetal(push, 'لوله ۴۲ ضخامت ۲ بست پلاستیک‌کش', qty * 0.07, '__connector_pipe42', `${source} · ${qty} قطعه × ۷ سانتی‌متر؛ ابعاد_اتصالات.xlsx!H5`, Math.PI * (0.042 ** 2 - 0.038 ** 2) / 4 * density);
+        push('پیچ ۱۰ طول ۵ سانتی‌متر بست پلاستیک‌کش', qty, 'عدد', '__connector_bolt10_5', `${source} · یک پیچ برای هر بست؛ ابعاد_اتصالات.xlsx!J6`);
+        return;
+      }
       const rate = prices[key] ?? 0;
       materials.push({ id: `${id}-${materials.length}`, title, qty, unit, priceKey: key, source, rate, amount: qty * rate });
     };
