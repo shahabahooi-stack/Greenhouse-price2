@@ -12,6 +12,8 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { DimensionInput as Num } from "@/components/DimensionInput";
 import { corridorAvailable, corridorDoubleWindow, corridorWidth, DEFAULT_CORRIDOR_WIDTH, hasCorridor, totalLength } from "@/lib/greenhouse-layout";
 import { area, computeBOM, type Inputs, type SpanWidth } from "@/lib/metrage";
+import { iranianPriceFields, toThousandToman } from '@/lib/price-presentation';
+import { MaterialPrices } from '@/components/MaterialPrices';
 
 export const Route = createFileRoute("/")({
   head: () => ({
@@ -52,9 +54,9 @@ function Index() {
   for (const m of quote.groups.flatMap(g => g.materials)) {
     if (!priceFields.some(field => field.key === m.priceKey)) priceFields.push({ key: m.priceKey, title: m.title, unit: m.unit });
   }
-  const initialPriceFields = allItems.map(i => i.unit === 'متر'
+  const initialPriceFields = iranianPriceFields(p.structure, allItems.map(i => i.unit === 'متر'
     ? { key: metalRateKey(i.id, i.title, metalType), title: `${i.title} — ${metalLabels[metalType]}`, unit: metalType === 'factory' ? 'متر' : 'کیلو' }
-    : { key: i.id, title: i.title, unit: i.unit }).map(i => i.key === platedTwoMmKey ? platedTwoMmField : i).filter(i => !priceFields.some(f => f.key === i.key)).filter((i, index, fields) => fields.findIndex(f => f.key === i.key) === index);
+    : { key: i.id, title: i.title, unit: i.unit }).map(i => i.key === platedTwoMmKey ? platedTwoMmField : i).filter(i => !priceFields.some(f => f.key === i.key)).filter((i, index, fields) => fields.findIndex(f => f.key === i.key) === index));
   const set = <K extends keyof Inputs>(k: K, v: Inputs[K]) => setP((o) => ({ ...o, [k]: v, ...(k === 'length' && typeof v === 'number' && !corridorAvailable(v) ? { reverseCorridor: false } : {}) }));
 
   return (
@@ -119,11 +121,11 @@ function Index() {
             <div className="grid gap-3 sm:grid-cols-3">
               <Stat label="مساحت" value={`${fa(m2)} م²`} />
               <Stat label="ابعاد کل" value={`${fa(p.spans * p.width, 1)} × ${fa(totalLength(p), 2)} متر`} />
-              <Stat label="قیمت هر متر مربع" value={total ? `${fa(total / m2)} ت` : "—"} />
+              <Stat label="قیمت هر متر مربع" value={total ? `${fa(toThousandToman(total / m2), 3)} هزار تومان` : "—"} />
             </div>
             <div className="rounded-2xl bg-primary p-6 text-primary-foreground shadow-elegant">
               <p className="text-sm opacity-80">مبلغ کل پیش‌فاکتور (با {fa(prices.__profit || 0)}٪ سود)</p>
-              <p className="mt-1 font-display text-4xl font-extrabold">{fa(total)} <span className="text-lg">تومان</span></p>
+              <p className="mt-1 font-display text-4xl font-extrabold">{fa(toThousandToman(total), 3)} <span className="text-lg">هزار تومان</span></p>
               {missing > 0 && (
                 <button onClick={() => setTab("prices")} className="mt-3 rounded-full bg-accent px-3 py-1 text-xs font-semibold text-accent-foreground">
                   قیمت {fa(missing)} قلم ثبت نشده — ثبت قیمت
@@ -133,28 +135,20 @@ function Index() {
             {quote.issues.length > 0 && <div className="border-y border-border py-3 text-sm text-destructive"><h3 className="font-bold">موارد نیازمند تأیید قبل از صدور</h3><ul className="mt-2 list-inside list-disc space-y-1">{quote.issues.map(issue => <li key={issue}>{issue}</li>)}</ul></div>}
             {quote.groups.length === 0 && <p className="py-8 text-center text-muted-foreground">هیچ قلمی برای پیش‌فاکتور انتخاب نشده است.</p>}
             {quote.groups.map(g => <div key={g.id} data-testid={`bom-${g.id}`} className="overflow-hidden rounded-lg border border-border bg-card shadow-soft">
-              <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border bg-secondary px-5 py-3"><h3 className="font-display font-bold">{g.title}</h3><span className="text-sm">{fa(g.amount)} تومان · {fa(g.rate)} تومان / م²</span></div>
-              <ul className="divide-y divide-border">{g.materials.map(m => <li key={m.id} className="flex flex-wrap items-center justify-between gap-3 px-5 py-3"><div className="min-w-0"><p className="font-semibold">{m.title}</p><details className="text-xs text-muted-foreground"><summary className="cursor-pointer">مرجع محاسبه</summary><p dir="auto">{m.source}</p></details></div><div className="text-left"><p className="font-bold tabular-nums">{fa(m.qty, 2)} <span className="text-xs font-normal">{m.unit}</span></p><p className="text-xs text-muted-foreground">{prices[m.priceKey] === undefined ? "بدون قیمت" : `${fa(m.amount)} تومان`}</p></div></li>)}</ul>
-              <div className="flex flex-wrap justify-between gap-2 border-t border-border px-5 py-2 text-xs text-muted-foreground"><span>مصالح: {fa(g.base)} تومان</span><span>سود {fa(prices.__profit || 0, 1)}٪: {fa(g.amount - g.base)} تومان</span></div>
+              <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border bg-secondary px-5 py-3"><h3 className="font-display font-bold">{g.title}</h3><span className="text-sm">{fa(toThousandToman(g.amount), 3)} هزار تومان · {fa(toThousandToman(g.rate), 3)} هزار تومان / م²</span></div>
+              <ul className="divide-y divide-border">{g.materials.map(m => <li key={m.id} className="flex flex-wrap items-center justify-between gap-3 px-5 py-3"><div className="min-w-0"><p className="font-semibold">{m.title}</p><details className="text-xs text-muted-foreground"><summary className="cursor-pointer">مرجع محاسبه</summary><p dir="auto">{m.source}</p></details></div><div className="text-left"><p className="font-bold tabular-nums">{fa(m.qty, 2)} <span className="text-xs font-normal">{m.unit}</span></p><p className="text-xs text-muted-foreground">{prices[m.priceKey] === undefined ? "بدون قیمت" : `${fa(toThousandToman(m.amount), 3)} هزار تومان`}</p></div></li>)}</ul>
+              <div className="flex flex-wrap justify-between gap-2 border-t border-border px-5 py-2 text-xs text-muted-foreground"><span>مصالح: {fa(toThousandToman(g.base), 3)} هزار تومان</span><span>سود {fa(prices.__profit || 0, 1)}٪: {fa(toThousandToman(g.amount - g.base), 3)} هزار تومان</span></div>
             </div>)}
 
           </section>}
         </main>
       ) : (
         <main className="mx-auto max-w-3xl space-y-4 px-4 py-6">
-          <p className="text-sm text-muted-foreground">قیمت واحد هر قلم را به تومان وارد کنید. ذخیره خودکار است.</p>
-          <h2 className="font-display text-lg font-bold">قیمت مصالح اکسل (تومان)</h2>
+          <p className="text-sm text-muted-foreground">واحد قیمت‌ها: هزار تومان</p>
+          <h2 className="font-display text-xl font-bold">قیمت‌گذاری مصالح</h2>
+          <p className="text-sm text-muted-foreground">سازه {p.structure === 'iranian' ? 'ایرانی' : 'اسپانیایی'}</p>
           <div className="flex flex-wrap gap-2">{(['factory', 'plated'] as const).map(type => <Button key={type} variant={metalType === type ? 'default' : 'outline'} aria-pressed={metalType === type} onClick={() => setMetalType(type)}>{metalLabels[type]}</Button>)}</div>
-          <div className="divide-y divide-border rounded-lg border border-border bg-card">{priceFields.map(field => <label key={field.key} className="flex flex-wrap items-center justify-between gap-3 px-5 py-3"><span className="text-sm font-semibold">{field.title} <span className="text-muted-foreground">(هر {field.unit})</span></span><input aria-label={`قیمت ${field.title}`} type="number" min={0} value={prices[field.key] ?? ""} placeholder="ثبت نشده" onChange={e => { const next = { ...prices }; if (e.target.value === "") delete next[field.key]; else next[field.key] = Math.max(0, Number(e.target.value)); savePrices(next); }} className="w-40 max-w-full rounded-md border border-input bg-background px-3 py-2 text-left" /></label>)}</div>
-          <h2 className="font-display text-lg font-bold">قیمت مصالح متره اولیه سازه ایرانی</h2>
-          <div className="divide-y divide-border rounded-2xl border border-border bg-card">
-            {initialPriceFields.map((i) => (
-              <label key={i.key} className="flex flex-wrap items-center justify-between gap-3 px-5 py-3">
-                <span><span className="font-semibold">{i.title}</span> <span className="text-xs text-muted-foreground">(هر {i.unit})</span></span>
-                <input aria-label={`قیمت ${i.title}`} type="number" min={0} value={prices[i.key] ?? ""} placeholder="ثبت نشده" onChange={(e) => { const next = { ...prices }; if (e.target.value === '') delete next[i.key]; else next[i.key] = Math.max(0, Number(e.target.value)); savePrices(next); }} className="w-40 max-w-full rounded-lg border border-input bg-background px-3 py-2 text-left" />
-              </label>
-            ))}
-          </div>
+          <MaterialPrices fields={[...priceFields, ...initialPriceFields]} prices={prices} onChange={(key, value) => { const next = { ...prices }; if (value === undefined) delete next[key]; else next[key] = value; savePrices(next); }} />
         </main>
       )}
     </div>
