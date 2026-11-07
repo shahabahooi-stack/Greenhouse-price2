@@ -10,6 +10,7 @@
 <!-- LOVABLE:END -->
 
 - Keep official proforma calculations in a pure shared module, and convert calculator/admin toman values to rial at the document boundary to prevent unit mismatches.
+- Dynamically import the browser-only R3F parametric drawing behind ClientOnly; reuse input dimensions and gutter runs, keep visual framing separate from engineering BOM and clearly mark unfinished execution detail.
 - Keep stored prices and formula inputs in toman; use the shared price-presentation boundary for thousand-toman UI and review snapshots, excluding percentages and weight factors, so existing saved prices retain their value.
 - Classify price fields in a shared catalogue module using source keys and structure subcategories; render one deduplicated grouped price form so category changes never alter rates or material links.
 - Derive visible price inputs from the current quote's material keys and selected metal dependencies; catalogue labels are presentation-only, and filtering must never delete stored prices.
