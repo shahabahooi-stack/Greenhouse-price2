@@ -38,7 +38,7 @@ export const workbookPrices = [
 export const extraPrices = [
   { key: '__excel_burner', title: 'مشعل گرمایش', unit: 'دستگاه' },
   { key: '__excel_furnace', title: 'کوره گرمایش', unit: 'دستگاه' },
-  { key: '__excel_mist_install', title: 'نصب مه‌پاش', unit: 'متر مربع' },
+  { key: '__excel_I14', title: 'نصب مه‌پاش (مبلغ ثابت اکسل)', unit: 'مجموع' },
   { key: '__excel_E19_cooling', title: 'زانو ۶۳ سرمایش', unit: 'عدد' },
 ];
 
@@ -55,15 +55,15 @@ export function calculateQuote(p: Inputs, selected: Selection, climate: Climate,
     for (const row of workbookPrices) put(PRICE, row.cell, prices[row.key] ?? 0);
     put(PRICE, 'J21', p.columnHeight); put(PRICE, 'K21', p.spans * p.width); put(PRICE, 'L21', p.length); put(PRICE, 'M21', p.width);
     put('سرمایش', 'L6', climate.effectiveHeight); put('سرمایش', 'L7', climate.altitude); put('سرمایش', 'L8', climate.light); put('سرمایش', 'L9', climate.temperatureRise);
-    // Close undefined equality/gap branches using the workbook's stated <=30 / >30 modes.
-    put('سرمایش', 'D10', '=IF(L2>30,1,1.04)'); put('سرمایش', 'I8', '=IF(L2>30,L19,L18)');
-    put('سرمایش', 'D8', '=IF(L8>=86,1.6,IF(L8>=80,1.5,IF(L8>=75,1.4,IF(L8>=70,1.3,IF(L8>=65,1.2,IF(L8>=60,1.1,IF(L8>=55,1,IF(L8>=50,0.9,0.8))))))))');
-    put('سرمایش', 'D9', '=IF(L9<=2,1.75,IF(L9<=2.8,1.4,IF(L9<=3.3,1.17,IF(L9<=3.9,1,IF(L9<=4.5,0.88,IF(L9<=5,0.78,IF(L9<=5.5,0.7,0.5)))))))');
     put('گرمایش', 'N7', climate.outsideTemperature); put('گرمایش', 'M11', climate.burnerPower);
     put('گرمایش', 'N5', climate.heatingCover === 'plastic' ? 'پلاستیک' : climate.heatingCover === 'polycarbonate' ? 'پلی کربنات' : 'شیشه');
-    if (!selected.cooling) { put('پوشش ', 'C3', 0); put('پوشش ', 'L19', 0); }
-    if (!selected.fan) put('پوشش ', 'L12', 0);
   });
+  if (selected.cooling || selected.fan || selected.rollup || selected.cover) {
+    if (p.length > 28 && p.length <= 30) issues.add('اکسل برای طول بیشتر از ۲۸ تا ۳۰ متر شاخه معتبر محاسبه فن ندارد؛ رابطه باید تأیید شود.');
+    if (climate.light > 45 && climate.light < 50) issues.add('ضریب نور بین ۴۵ و ۵۰ در اکسل تعریف نشده است.');
+    if (climate.temperatureRise > 5.5) issues.add('ضریب اختلاف دمای بیشتر از ۵٫۵ در اکسل تعریف نشده است.');
+    if (selected.cover && (!selected.cooling || !selected.fan)) issues.add('فرمول پوشش اکسل حتی بدون انتخاب سرمایش و تهویه، محل پد و فن را لحاظ می‌کند؛ این وابستگی نیازمند تأیید است.');
+  }
   const groups: QuoteGroup[] = [];
   const add = (id: QuoteId, build: (push: (title: string, qty: number, unit: string, key: string, source: string) => void) => void) => {
     if (!selected[id]) return;
@@ -126,7 +126,8 @@ export function calculateQuote(p: Inputs, selected: Selection, climate: Climate,
     push('فن تخلیه ۱×۱', read('سرمایش', 'I9'), 'عدد', '__excel_E10', 'تهویه!I9');
   });
   add('rollup', push => {
-    for (const [r, cell, title, unit, factor] of [[15, 'E16', 'موتور رول آپ', 'عدد', 1], [17, 'E20', 'لوله ۳۲ ضخامت ۲', 'کیلو', read(STRUCTURE, 'S19')], [18, 'E21', 'لوله ۳۲ ضخامت ۱٫۵', 'کیلو', read(STRUCTURE, 'S24')], [19, 'E18', 'بست پلاستیک کش', 'عدد', 1], [20, 'E22', 'پلاستیک رول آپ', 'کیلو', 1]] as const) push(title, read('سرمایش', `I${r}`) * factor, unit, `__excel_${cell}`, `سرمایش!I${r}`);
+    for (const [r, cell, title, unit] of [[15, 'E16', 'موتور رول آپ', 'عدد'], [17, 'E18', 'شاخه لوله ۳۲ ضخامت ۲', 'شاخه'], [18, 'E20', 'شاخه لوله ۳۲ ضخامت ۱٫۵', 'شاخه'], [19, 'E21', 'بست پلاستیک کش', 'عدد'], [20, 'E22', 'پلاستیک رول آپ', 'کیلو']] as const) push(title, read('سرمایش', `I${r}`), unit, `__excel_${cell}`, `سرمایش!I${r}`);
+    issues.add('ارجاع نرخ لوله‌ها و بست رول آپ در اکسل با واحد و نام اجناس همخوان نیست؛ تأیید لازم است.');
   });
   add('heating', push => {
     const qty = read('گرمایش', climate.heatingMode === 'standard' ? 'J3' : 'H11');
@@ -138,11 +139,13 @@ export function calculateQuote(p: Inputs, selected: Selection, climate: Climate,
       const def = workbookPrices.find(i => i.cell === `I${r - 1}`);
       push(String(data['مه پاش']?.[r - 1]?.[13] ?? ''), read('مه پاش', `M${r}`), def?.unit ?? 'عدد', `__excel_I${r - 1}`, `مه پاش!M${r}`);
     }
-    push('نصب مه‌پاش', area(p), 'متر مربع', '__excel_mist_install', 'مه پاش!M15 × نرخ نصب');
+    push('نصب مه‌پاش (مبلغ ثابت)', 1, 'مجموع', '__excel_I14', 'مه پاش!K15');
   });
   add('installation', push => push('نصب اسکلت، پوشش و سرمایش', area(p), 'متر مربع', '__excel_I17', 'قیمت اجناس!I29'));
   add('transport', push => push('ساخت و حمل و نقل', area(p), 'متر مربع', '__excel_I18', 'قیمت اجناس!I30'));
-  const diagnostics = { padHeight: read('سرمایش', 'K20'), padArea: read('سرمایش', 'L22'), tankLitres: read('سرمایش', 'L24'), heatingWatts: read('گرمایش', 'M15') };
+  const diagnostics = { padHeight: 0, padArea: 0, tankLitres: 0, heatingWatts: 0 };
+  if (selected.cooling) { diagnostics.padHeight = read('سرمایش', 'K20'); diagnostics.padArea = read('سرمایش', 'L22'); diagnostics.tankLitres = read('سرمایش', 'L24'); }
+  if (selected.heating) diagnostics.heatingWatts = read('گرمایش', 'M15');
   engine.destroy();
   const missing = groups.flatMap(g => g.materials).filter(m => prices[m.priceKey] === undefined || prices[m.priceKey] < 0);
   return { groups, total: groups.reduce((sum, g) => sum + g.amount, 0), squareMetres: area(p), missing, issues: [...issues], diagnostics };
