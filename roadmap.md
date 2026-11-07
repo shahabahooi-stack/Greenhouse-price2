@@ -1,4 +1,6 @@
 # Excel metrage integration
+- [x] Add advisory AI review of entered dimensions, materials, prices and unresolved rules, with sign-in, streaming report and Stop.
+- [ ] Verify signed-in AI review end-to-end. Blocker: no existing app auth users; first sign-in required.
 - [x] Use one manufacturer kg rate for explicitly identified 2mm plated pipes/profiles; retain other thickness and material prices independently.
 - [x] Separate corridor materials and price into an independent quote/proforma item, automatically named by width and roof-window type.
 - [x] Make the prices tab follow factory metre / plated kilogram selection with separate stored rates and no duplicate original metal prices.

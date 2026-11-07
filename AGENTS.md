@@ -23,3 +23,4 @@
 - Emit only explicitly identified corridor roof-window workbook rows in the independent corridor quote group until owner replacement rules arrive; exclude full skeleton/cover and mixed rows, keep main groups doubled, and block issuance while corridor rules are incomplete.
 - Keep editable numeric drafts separate from valid dimension state and normalize Persian/Arabic digits so intermediate keystrokes do not clamp or corrupt lengths.
 - Derive drawing slope endpoints from shared gutter runs, and use one reusable dimension-arrow primitive for rotated site plans and orthographic elevations to keep corridor edges and lengths consistent.
+- AI metrage review is advisory and explicitly user-triggered: authenticate each streaming request server-side, validate bounded snapshots, keep secrets/prompts server-only, preserve all prices and formulas, and persist gateway denial state without storing user snapshots.
