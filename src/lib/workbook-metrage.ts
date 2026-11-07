@@ -147,7 +147,7 @@ export function calculateQuote(p: Inputs, selected: Selection, climate: Climate,
   if (selected.cooling) { diagnostics.padHeight = read('سرمایش', 'K20'); diagnostics.padArea = read('سرمایش', 'L22'); diagnostics.tankLitres = read('سرمایش', 'L24'); }
   if (selected.heating) diagnostics.heatingWatts = read('گرمایش', 'M15');
   engine.destroy();
-  const missing = groups.flatMap(g => g.materials).filter(m => prices[m.priceKey] === undefined || prices[m.priceKey] < 0);
+  const missing = groups.flatMap(g => g.materials).filter(m => prices[m.priceKey] === undefined || (prices[m.priceKey] ?? 0) < 0);
   return { groups, total: groups.reduce((sum, g) => sum + g.amount, 0), squareMetres: area(p), missing, issues: [...issues], diagnostics };
 }
 export type QuoteResult = ReturnType<typeof calculateQuote>;
