@@ -69,7 +69,7 @@ function buildModel(p: Inputs, slope: number) {
 import { Quaternion, PerspectiveCamera } from 'three';
 function Scene({ p, slope, palette, shell, rotate, controls, view }: { p: Inputs; slope: number; palette: Palette; shell: boolean; rotate: boolean; controls: React.RefObject<OrbitType | null>; view: number }) {
   const model = useMemo(() => buildModel(p, slope), [p, slope]);
-  const { camera, gl } = useThree();
+  const { camera, gl, size } = useThree();
   const extent = Math.max(model.W, model.L, 15);
   useEffect(() => {
     const aspect = camera instanceof PerspectiveCamera ? camera.aspect : 1;
@@ -77,7 +77,7 @@ function Scene({ p, slope, palette, shell, rotate, controls, view }: { p: Inputs
     camera.position.set(distance * .7, distance * .58, distance * .85);
     controls.current?.target.set(0, p.columnHeight / 2, 0);
     controls.current?.update();
-  }, [camera, controls, extent, p.columnHeight, view]);
+  }, [camera, controls, extent, p.columnHeight, view, size.width, size.height]);
   useEffect(() => () => { model.frames?.dispose(); model.cover?.dispose(); }, [model]);
   useFrame(() => { gl.domElement.parentElement?.setAttribute('data-scene-ready', 'true'); });
   const texture = useMemo(() => {
