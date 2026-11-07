@@ -1,4 +1,5 @@
 # Excel metrage integration
+- [x] Make the prices tab follow factory metre / plated kilogram selection with separate stored rates and no duplicate original metal prices.
 - [x] Set all greenhouse/gutter slope defaults to 1 percent.
 - [x] Add separate segment/corridor/total dimensions and inward slope arrows to both overhead plans.
 - [x] Add side elevation with known dimensions, columns, foundations and gutter slopes; verify desktop/mobile.

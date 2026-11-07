@@ -8,3 +8,19 @@ export function metalQuantity(metres: number, kgPerMetre: number | undefined, ty
 }
 export const metalPriceKey = (base: string, type: MetalType) => `${base}__${type}`;
 export const metalWeightKey = (base: string) => `${base}__kg_per_metre`;
+
+export interface PriceField { key: string; title: string; unit: string }
+export function selectedPriceFields(catalogue: PriceField[], metals: PriceField[], type: MetalType): PriceField[] {
+  const metalBases = new Set(metals.filter(f => /__(factory|plated)$/.test(f.key)).map(f => f.key.replace(/__(factory|plated)$/, '')));
+  const catalogueFields = catalogue.map(f => {
+    const rollupBase = f.key === '__excel_E20' ? '__rollup_pipe_2' : f.key === '__excel_E21' ? '__rollup_pipe_15' : undefined;
+    const isSteel = /^__excel_A([3-9]|10|11|14)$/.test(f.key) || rollupBase !== undefined;
+    if (!isSteel) return f;
+    const base = rollupBase ?? f.key;
+    return { key: metalPriceKey(base, type), title: `${f.title} — ${metalLabels[type]}`, unit: type === 'factory' ? 'متر' : 'کیلو' };
+  });
+  return [...metals, ...catalogueFields.filter(f => !metalBases.has(f.key))]
+    .filter(f => !/__(factory|plated)$/.test(f.key) || f.key.endsWith(`__${type}`))
+    .filter(f => type === 'plated' || !f.key.endsWith('__kg_per_metre'))
+    .filter((f, i, fields) => fields.findIndex(other => other.key === f.key) === i);
+}

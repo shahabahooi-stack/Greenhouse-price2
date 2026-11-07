@@ -5,7 +5,7 @@ import { SitePlan } from "@/components/SitePlan";
 import { Proforma } from "@/components/Proforma";
 import { calculateQuote, defaultSelection, defaultClimate, workbookPrices, extraPrices, type Selection } from "@/lib/workbook-metrage";
 import { QuoteControls } from "@/components/QuoteControls";
-import { metalLabels, type MetalType } from "@/lib/metal-material";
+import { metalLabels, metalPriceKey, selectedPriceFields, type MetalType } from "@/lib/metal-material";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { DimensionInput as Num } from "@/components/DimensionInput";
@@ -47,10 +47,13 @@ function Index() {
   const m2 = area(p);
   const total = quote.total;
   const missing = quote.missing.length;
-  const priceFields = [...workbookPrices, ...extraPrices, ...quote.metalFields];
+  const priceFields = selectedPriceFields([...workbookPrices, ...extraPrices], quote.metalFields, metalType);
   for (const m of quote.groups.flatMap(g => g.materials)) {
     if (!priceFields.some(field => field.key === m.priceKey)) priceFields.push({ key: m.priceKey, title: m.title, unit: m.unit });
   }
+  const initialPriceFields = allItems.map(i => i.unit === 'متر'
+    ? { key: metalPriceKey(i.id, metalType), title: `${i.title} — ${metalLabels[metalType]}`, unit: metalType === 'factory' ? 'متر' : 'کیلو' }
+    : { key: i.id, title: i.title, unit: i.unit }).filter(i => !priceFields.some(f => f.key === i.key));
   const set = <K extends keyof Inputs>(k: K, v: Inputs[K]) => setP((o) => ({ ...o, [k]: v, ...(k === 'length' && typeof v === 'number' && !corridorAvailable(v) ? { reverseCorridor: false } : {}) }));
 
   return (
@@ -140,13 +143,14 @@ function Index() {
         <main className="mx-auto max-w-3xl space-y-4 px-4 py-6">
           <p className="text-sm text-muted-foreground">قیمت واحد هر قلم را به تومان وارد کنید. ذخیره خودکار است.</p>
           <h2 className="font-display text-lg font-bold">قیمت مصالح اکسل (تومان)</h2>
+          <div className="flex flex-wrap gap-2">{(['factory', 'plated'] as const).map(type => <Button key={type} variant={metalType === type ? 'default' : 'outline'} aria-pressed={metalType === type} onClick={() => setMetalType(type)}>{metalLabels[type]}</Button>)}</div>
           <div className="divide-y divide-border rounded-lg border border-border bg-card">{priceFields.map(field => <label key={field.key} className="flex flex-wrap items-center justify-between gap-3 px-5 py-3"><span className="text-sm font-semibold">{field.title} <span className="text-muted-foreground">(هر {field.unit})</span></span><input aria-label={`قیمت ${field.title}`} type="number" min={0} value={prices[field.key] ?? ""} placeholder="ثبت نشده" onChange={e => { const next = { ...prices }; if (e.target.value === "") delete next[field.key]; else next[field.key] = Math.max(0, Number(e.target.value)); savePrices(next); }} className="w-40 max-w-full rounded-md border border-input bg-background px-3 py-2 text-left" /></label>)}</div>
           <h2 className="font-display text-lg font-bold">قیمت مصالح متره اولیه سازه ایرانی</h2>
           <div className="divide-y divide-border rounded-2xl border border-border bg-card">
-            {allItems.map((i) => (
-              <label key={i.id} className="flex items-center justify-between gap-3 px-5 py-3">
+            {initialPriceFields.map((i) => (
+              <label key={i.key} className="flex flex-wrap items-center justify-between gap-3 px-5 py-3">
                 <span><span className="font-semibold">{i.title}</span> <span className="text-xs text-muted-foreground">(هر {i.unit})</span></span>
-                <input type="number" min={0} value={prices[i.id] || ""} placeholder="۰" onChange={(e) => savePrices({ ...prices, [i.id]: Number(e.target.value) })} className="w-40 rounded-lg border border-input bg-background px-3 py-2 text-left" />
+                <input aria-label={`قیمت ${i.title}`} type="number" min={0} value={prices[i.key] ?? ""} placeholder="ثبت نشده" onChange={(e) => { const next = { ...prices }; if (e.target.value === '') delete next[i.key]; else next[i.key] = Math.max(0, Number(e.target.value)); savePrices(next); }} className="w-40 max-w-full rounded-lg border border-input bg-background px-3 py-2 text-left" />
               </label>
             ))}
           </div>
