@@ -1,6 +1,6 @@
 import { useMemo, useEffect, useRef, useState } from 'react';
 import { Canvas, useFrame, useThree } from '@react-three/fiber';
-import { OrbitControls, Environment, Lightformer, Html } from '@react-three/drei';
+import { OrbitControls, Environment, Lightformer } from '@react-three/drei';
 import { BufferGeometry, Float32BufferAttribute, Vector3, CylinderGeometry, TubeGeometry, CurvePath, QuadraticBezierCurve3, CanvasTexture, RepeatWrapping, SRGBColorSpace, DoubleSide } from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import type { OrbitControls as OrbitType } from 'three-stdlib';
@@ -33,7 +33,6 @@ function buildModel(p: Inputs, slope: number) {
     if (direction.length() === 0) return;
     const geo = new CylinderGeometry(radius, radius, direction.length(), 6);
     const axis = new Vector3(0, 1, 0);
-    const angle = axis.angleTo(direction);
     const rotationAxis = axis.clone().cross(direction).normalize();
     if (rotationAxis.length() > 0) {
       // Quaternion avoids Euler ambiguity for rotated corridor framing.
@@ -67,13 +66,15 @@ function buildModel(p: Inputs, slope: number) {
   return { frames, cover, W, L };
 }
 
-import { Quaternion } from 'three';
+import { Quaternion, PerspectiveCamera } from 'three';
 function Scene({ p, slope, palette, shell, rotate, controls, view }: { p: Inputs; slope: number; palette: Palette; shell: boolean; rotate: boolean; controls: React.RefObject<OrbitType | null>; view: number }) {
   const model = useMemo(() => buildModel(p, slope), [p, slope]);
   const { camera, gl } = useThree();
   const extent = Math.max(model.W, model.L, 15);
   useEffect(() => {
-    camera.position.set(extent * .95, extent * .8, extent * 1.15);
+    const aspect = camera instanceof PerspectiveCamera ? camera.aspect : 1;
+    const distance = extent * Math.max(1.7, 1.35 / aspect);
+    camera.position.set(distance * .7, distance * .58, distance * .85);
     controls.current?.target.set(0, p.columnHeight / 2, 0);
     controls.current?.update();
   }, [camera, controls, extent, p.columnHeight, view]);
@@ -99,8 +100,6 @@ function Scene({ p, slope, palette, shell, rotate, controls, view }: { p: Inputs
     <group position={[-model.W / 2, 0, -model.L / 2]}>
       {model.frames && <mesh geometry={model.frames}><meshStandardMaterial color={palette.steel} metalness={.78} roughness={.32} /></mesh>}
       {shell && model.cover && <mesh geometry={model.cover}><meshStandardMaterial color={palette.cover} transparent opacity={.2} side={DoubleSide} depthWrite={false} roughness={.22} metalness={.12} /></mesh>}
-      <Html position={[model.W / 2, .2, model.L + 1.6]} center><span className="whitespace-nowrap rounded bg-card/95 px-3 py-1 text-xs font-bold text-foreground">عرض کل {fa(model.W)} متر</span></Html>
-      <Html position={[model.W + 2, .2, model.L / 2]} center><span className="whitespace-nowrap rounded bg-card/95 px-3 py-1 text-xs font-bold text-foreground">طول کل {fa(model.L)} متر</span></Html>
       {hasCorridor(p) && <mesh position={[model.W / 2, -.03, p.length / 2 + corridorWidth(p) / 2]}><boxGeometry args={[model.W, .08, corridorWidth(p)]} /><meshStandardMaterial color={palette.cover} roughness={.7} /></mesh>}
     </group>
     <OrbitControls ref={controls} makeDefault autoRotate={rotate} autoRotateSpeed={.7} minDistance={extent * .25} maxDistance={extent * 3} maxPolarAngle={Math.PI / 2 - .02} enableDamping />
@@ -111,7 +110,7 @@ export default function GreenhouseModel({ p, slope }: { p: Inputs; slope: number
   const [shell, setShell] = useState(true), [rotate, setRotate] = useState(false), [view, setView] = useState(0);
   const controls = useRef<OrbitType>(null);
   useEffect(() => {
-    const ctx = document.createElement('canvas').getContext('2d');
+    const ctx = document.createElement('canvas').getContext('2d', { willReadFrequently: true });
     if (ctx) setPalette({ sky: cssColor('--scene-sky', ctx), ground: cssColor('--scene-ground', ctx), steel: cssColor('--scene-steel', ctx), cover: cssColor('--scene-cover', ctx), light: cssColor('--scene-light', ctx), leaf: cssColor('--scene-leaf', ctx) });
   }, []);
   return <div className="relative w-full" dir="rtl">
@@ -124,6 +123,7 @@ export default function GreenhouseModel({ p, slope }: { p: Inputs; slope: number
     <div className="h-[520px] w-full sm:h-[620px]" aria-label="مدل سه‌بعدی گلخانه">
       {palette && <Canvas dpr={[1, 1.5]} camera={{ fov: 38, near: .1, far: 10000 }} gl={{ antialias: true }}><Scene p={p} slope={slope} palette={palette} shell={shell} rotate={rotate} controls={controls} view={view} /></Canvas>}
     </div>
+    <div className="flex flex-wrap gap-4 border-t border-border px-3 py-2 text-xs font-semibold text-primary"><span>عرض کل {fa(p.width * p.spans)} متر</span><span>طول کل {fa(totalLength(p))} متر</span><span>ارتفاع تاج {fa(p.columnHeight + 2.4)} متر</span></div>
     <p className="px-3 py-3 text-xs text-muted-foreground">نمونه نمایشی؛ جزئیات اجرایی اتصالات، پنجره و کوریدور هنوز در این مدل کامل نشده‌اند.</p>
   </div>;
 }
