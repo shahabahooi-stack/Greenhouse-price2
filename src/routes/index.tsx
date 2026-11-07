@@ -16,6 +16,7 @@ import { iranianPriceFields, toThousandToman } from '@/lib/price-presentation';
 import { MaterialPrices } from '@/components/MaterialPrices';
 import { connectorPriceFields, sheetDensityKey, defaultSheetDensity, sheetRateKey } from '@/lib/sheet-connectors';
 import companyLogo from '@/assets/proforma/company-logo.png.asset.json';
+import { Calculator, Ruler, MapPinned, Tags, FileText } from 'lucide-react';
 
 export const Route = createFileRoute("/")({
   head: () => ({
@@ -63,19 +64,19 @@ function Index() {
 
   return (
     <div dir="rtl" className={`min-h-screen bg-background font-body text-foreground ${tab === "invoice" ? "invoice-active" : ""}`}>
-      <header className="border-b border-border bg-card/70 backdrop-blur print:hidden">
-        <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-3 px-4 py-4">
-          <div className="flex min-w-0 items-center gap-3">
+      <header className="border-t-4 border-t-primary border-b border-border bg-card shadow-soft print:hidden">
+        <div className="mx-auto max-w-6xl px-4">
+          <div className="flex min-w-0 items-center gap-5 py-4 sm:gap-7">
             <img src={companyLogo.url} alt="لوگوی کیان کشت یاران توس" width={370} height={181} className="h-16 w-32 shrink-0 object-contain sm:h-20 sm:w-40" />
-            <div className="min-w-0">
-              <h1 className="font-display text-lg font-extrabold text-primary sm:text-2xl">کیان کشت یاران توس</h1>
-              <p className="mt-1 text-sm text-muted-foreground">متره‌یار گلخانه</p>
+            <div className="min-w-0 border-r border-border pr-5 sm:pr-7">
+              <h1 className="font-display text-lg font-extrabold text-primary sm:text-2xl">متره‌یار گلخانه</h1>
             </div>
           </div>
-          <nav className="flex max-w-full flex-wrap gap-1 rounded-lg bg-secondary p-1 text-sm">
+          <nav aria-label="بخش‌های سامانه" className="grid grid-cols-5 gap-1 border-t border-border py-2 sm:flex sm:gap-2">
             {(["calc", "design", "site", "prices", "invoice"] as const).map((t) => (
-              <Button key={t} variant={tab === t ? "default" : "ghost"} size="sm" onClick={() => setTab(t)}>
-                {t === "calc" ? "محاسبه" : t === "design" ? "طراحی" : t === "site" ? "زمین" : t === "invoice" ? "صدور پیش‌فاکتور" : "قیمت"}
+              <Button key={t} variant={tab === t ? "default" : "ghost"} aria-current={tab === t ? 'page' : undefined} onClick={() => setTab(t)} className="h-16 min-w-0 flex-col gap-1 rounded-md px-1 text-xs transition-colors sm:h-11 sm:flex-row sm:gap-2 sm:px-5 sm:text-sm">
+                {t === 'calc' ? <Calculator className="size-4 shrink-0" /> : t === 'design' ? <Ruler className="size-4 shrink-0" /> : t === 'site' ? <MapPinned className="size-4 shrink-0" /> : t === 'prices' ? <Tags className="size-4 shrink-0" /> : <FileText className="size-4 shrink-0" />}
+                <span className="whitespace-normal text-center leading-5">{t === "calc" ? "محاسبه" : t === "design" ? "طراحی" : t === "site" ? "زمین" : t === "invoice" ? "صدور پیش‌فاکتور" : "قیمت"}</span>
               </Button>
             ))}
           </nav>
