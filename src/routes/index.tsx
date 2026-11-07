@@ -104,12 +104,12 @@ function Index() {
               <Seg value={String(p.width)} onChange={(v) => set("width", Number(v) as SpanWidth)} options={[["8", "۸ متر"], ["9", "۹ متر"], ["9.6", "۹٫۶ متر"]]} />
             </Field>
             <div className="grid grid-cols-2 gap-3">
-              <Field label="تعداد دهانه"><Num value={p.spans} min={1} integer error={errors.spans} onValidityChange={validity('spans')} onChange={(v) => set("spans", v)} /></Field>
-              <Field label="طول (متر)"><Num value={p.length} min={5} error={errors.length} onValidityChange={validity('length')} onChange={(v) => set("length", v)} /></Field>
+              <Field label="تعداد دهانه"><Num label="تعداد دهانه" value={p.spans} min={1} integer error={errors.spans} onValidityChange={validity('spans')} onChange={(v) => set("spans", v)} /></Field>
+              <Field label="طول (متر)"><Num label="طول (متر)" value={p.length} min={5} error={errors.length} onValidityChange={validity('length')} onChange={(v) => set("length", v)} /></Field>
             </div>
             {corridorAvailable(p.length) && <div className="space-y-3 border-y border-border py-3">
               <label className="flex cursor-pointer items-center gap-2 text-sm font-semibold"><Checkbox checked={hasCorridor(p)} onCheckedChange={value => set('reverseCorridor', value === true)} />وجود کوریدور معکوس</label>
-              {hasCorridor(p) && <><Field label="عرض کوریدور (متر)"><Num value={corridorWidth(p)} min={0} exclusiveMin error={errors.corridorWidth} onValidityChange={validity('corridorWidth')} onChange={value => set('corridorWidth', value)} /></Field>
+              {hasCorridor(p) && <><Field label="عرض کوریدور (متر)"><Num label="عرض کوریدور (متر)" value={corridorWidth(p)} min={0} exclusiveMin error={errors.corridorWidth} onValidityChange={validity('corridorWidth')} onChange={value => set('corridorWidth', value)} /></Field>
                 <p className="text-sm">دو سازهٔ {fa(p.length / 2, 2)} متری، هرکدام {fa(p.spans)} دهانه · طول کل با کوریدور: {fa(totalLength(p), 2)} متر</p>
                 <p className="text-sm" data-testid="corridor-specs">کوریدور تک‌دهانه: {fa(p.spans * p.width, 2)} × {fa(corridorWidth(p), 2)} متر · پنجره سقفی {corridorDoubleWindow(p.length) ? 'دوطرفه' : 'یک‌طرفه'}</p>
               </>}
@@ -127,7 +127,7 @@ function Index() {
             <Toggle label="پنجره سقفی" checked={p.skylight} onChange={(v) => set("skylight", v)} />
             {p.skylight && (
               <div className="space-y-3 border-r-2 border-primary pr-4">
-                <Field label="تعداد دهانه دارای پنجره"><Num value={p.skylightSpans} min={1} integer max={p.spans} error={errors.skylightSpans} onValidityChange={validity('skylightSpans')} onChange={(v) => set("skylightSpans", v)} /></Field>
+                <Field label="تعداد دهانه دارای پنجره"><Num label="تعداد دهانه دارای پنجره" value={p.skylightSpans} min={1} integer max={p.spans} error={errors.skylightSpans} onValidityChange={validity('skylightSpans')} onChange={(v) => set("skylightSpans", v)} /></Field>
                 <Field label="نوع"><Seg value={p.skylightButterfly ? "b" : "s"} onChange={(v) => set("skylightButterfly", v === "b")} options={[["b", "دوطرفه"], ["s", "یک‌طرفه"]]} /></Field>
               </div>
             )}
