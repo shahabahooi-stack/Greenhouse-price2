@@ -42,7 +42,7 @@ describe('owner corridor engineering rules', () => {
         expect(group.amount).toBeCloseTo(group.base * 1.15, 8);
       }
       const separate = combined.groups.find(g => g.id === 'corridor');
-      const windows = corridor.groups.flatMap(g => g.materials).filter(m => /^__excel_structure_window_4[0-6]$/.test(m.priceKey));
+      const windows = corridor.groups.flatMap(g => g.materials).filter(m => /!B4[0-6](?:\s|$)/.test(m.source));
       expect(separate?.materials.map(m => [m.qty, m.priceKey, m.unit])).toEqual(windows.map(m => [m.qty, m.priceKey, m.unit]));
       expect(separate?.materials).toHaveLength(7);
       expect(separate?.base).toBeCloseTo(windows.reduce((sum, m) => sum + m.amount, 0), 8);
@@ -61,7 +61,7 @@ describe('owner corridor engineering rules', () => {
       const q = calculateQuote(inputs, defaultSelection, defaultClimate, {}, 0, 'factory');
       const separate = q.groups.find(g => g.id === 'corridor');
       const standalone = calculateQuote(corridorInputs(inputs), defaultSelection, defaultClimate, {}, 0, 'factory');
-      expect(separate?.materials.map(m => m.qty)).toEqual(standalone.groups.flatMap(g => g.materials).filter(m => /^__excel_structure_window_4[0-6]$/.test(m.priceKey)).map(m => m.qty));
+      expect(separate?.materials.map(m => m.qty)).toEqual(standalone.groups.flatMap(g => g.materials).filter(m => /!B4[0-6](?:\s|$)/.test(m.source)).map(m => m.qty));
       expect(q.groups.filter(g => g.id !== 'corridor').flatMap(g => g.materials).some(m => m.id.startsWith('corridor-'))).toBe(false);
     }
   });
