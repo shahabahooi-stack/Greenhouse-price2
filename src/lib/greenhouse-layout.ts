@@ -1,4 +1,5 @@
 // Browser-safe geometry shared by metrage, drawings and official dimensions.
+export const DEFAULT_GUTTER_SLOPE = 1;
 export interface LayoutInputs { length: number; reverseCorridor?: boolean; corridorWidth?: number }
 export const corridorAvailable = (length: number) => length > 40;
 export const hasCorridor = (p: LayoutInputs) => corridorAvailable(p.length) && p.reverseCorridor === true;

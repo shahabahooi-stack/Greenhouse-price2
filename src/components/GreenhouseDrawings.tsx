@@ -1,6 +1,6 @@
 import { useState } from "react";
 import type { Inputs } from "@/lib/metrage";
-import { corridorWidth, greenhouseSegments, gutterRuns, hasCorridor, totalLength } from '@/lib/greenhouse-layout';
+import { corridorWidth, DEFAULT_GUTTER_SLOPE, greenhouseSegments, gutterRuns, hasCorridor, totalLength } from '@/lib/greenhouse-layout';
 import { DrawingDimension } from './DrawingDimension';
 import { GreenhouseSide } from './GreenhouseSide';
 import { Button } from '@/components/ui/button';
@@ -15,7 +15,7 @@ function positions(len: number, step: number) {
 
 export function GreenhouseDrawings({ p }: { p: Inputs }) {
   const [view, setView] = useState<"plan" | "front" | "side">("plan");
-  const [gutterSlope, setGutterSlope] = useState(0.3); // شیب طولی ناودان ٪
+  const [gutterSlope, setGutterSlope] = useState(DEFAULT_GUTTER_SLOPE); // شیب طولی ناودان ٪
   return (
     <div className="overflow-hidden rounded-2xl border border-border bg-card shadow-soft">
       <div className="flex flex-wrap gap-1 border-b border-border bg-secondary p-1.5">

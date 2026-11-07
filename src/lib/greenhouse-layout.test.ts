@@ -1,8 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import { corridorAvailable, greenhouseSegments, gutterRuns, totalLength } from './greenhouse-layout';
+import { corridorAvailable, DEFAULT_GUTTER_SLOPE, greenhouseSegments, gutterRuns, totalLength } from './greenhouse-layout';
 import { parseDimension } from './numeric-input';
 
 describe('owner length and corridor rules', () => {
+  it('defaults greenhouse and gutter slope to one percent', () => {
+    expect(DEFAULT_GUTTER_SLOPE).toBe(1);
+    expect(gutterRuns({ length: 50, reverseCorridor: true, corridorWidth: 4 }).map(run => run.length * DEFAULT_GUTTER_SLOPE / 100)).toEqual([0.25, 0.25]);
+  });
   it('directs both 25 metre gutter runs toward corridor without crossing its four metre gap', () => {
     const runs = gutterRuns({ length: 50, reverseCorridor: true, corridorWidth: 4 });
     expect(runs).toEqual([{ start: 0, length: 25, from: 0, to: 25 }, { start: 29, length: 25, from: 54, to: 29 }]);

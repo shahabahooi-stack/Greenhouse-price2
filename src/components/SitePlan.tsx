@@ -1,6 +1,6 @@
 import { useMemo, useState } from "react";
 import type { Inputs } from "@/lib/metrage";
-import { corridorWidth, gutterRuns, hasCorridor, totalLength } from '@/lib/greenhouse-layout';
+import { corridorWidth, DEFAULT_GUTTER_SLOPE, gutterRuns, hasCorridor, totalLength } from '@/lib/greenhouse-layout';
 import { DrawingDimension } from './DrawingDimension';
 
 type Pt = { e: number; n: number };
@@ -33,7 +33,7 @@ export function SitePlan({ p }: { p: Inputs }) {
   const [dx, setDx] = useState(0);
   const [dy, setDy] = useState(0);
   const [zone, setZone] = useState("39");
-  const [gSlope, setGSlope] = useState(0.3); // % شیب طولی گلخانه
+  const [gSlope, setGSlope] = useState(DEFAULT_GUTTER_SLOPE); // % شیب طولی گلخانه
 
   const valid = pts.length >= 3 && pts.every((q) => Number.isFinite(q.e) && Number.isFinite(q.n));
   const W = p.spans * p.width, L = totalLength(p);

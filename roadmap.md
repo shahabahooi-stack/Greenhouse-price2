@@ -1,4 +1,5 @@
 # Excel metrage integration
+- [ ] Set all greenhouse/gutter slope defaults to 1 percent.
 - [ ] Add separate segment/corridor/total dimensions and inward slope arrows to both overhead plans.
 - [ ] Add side elevation with known dimensions, columns, foundations and gutter slopes; verify desktop/mobile.
 - [x] Fix length entry including 40 metres and Persian digits.
