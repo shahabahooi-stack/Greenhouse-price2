@@ -1,5 +1,6 @@
 import { useState } from "react";
 import type { Inputs } from "@/lib/metrage";
+import { corridorWidth, greenhouseSegments, hasCorridor, totalLength } from '@/lib/greenhouse-layout';
 
 const fa = (n: number, d = 1) => new Intl.NumberFormat("fa-IR", { maximumFractionDigits: d }).format(n);
 const CROWN_RISE = 2.4;
@@ -33,9 +34,10 @@ export function GreenhouseDrawings({ p }: { p: Inputs }) {
 function Plan({ p, gutterSlope }: { p: Inputs; gutterSlope: number }) {
   const sp = p.structure === "spanish";
   const W = p.width * p.spans;
-  const L = p.length;
-  const side = positions(L, sp ? 2.5 : 3);
-  const mid = positions(L, sp ? 5 : 3);
+  const L = totalLength(p);
+  const segments = greenhouseSegments(p);
+  const side = segments.flatMap(segment => positions(segment.length, sp ? 2.5 : 3).map(y => y + segment.start));
+  const mid = segments.flatMap(segment => positions(segment.length, sp ? 5 : 3).map(y => y + segment.start));
   const pad = 110;
   const s = Math.min(700 / W, 900 / L);
   const w = W * s, h = L * s;
@@ -46,9 +48,15 @@ function Plan({ p, gutterSlope }: { p: Inputs; gutterSlope: number }) {
     <>
       <svg viewBox={`0 0 ${w + pad * 2} ${h + pad * 2}`} className="w-full" style={{ maxHeight: 640 }}>
         <rect x={pad} y={pad} width={w} height={h} className="fill-secondary stroke-primary" strokeWidth={2} />
-        {lines.map((x, i) => (
-          <line key={i} x1={pad + x * s} y1={pad} x2={pad + x * s} y2={pad + h} className="stroke-muted-foreground" strokeDasharray="6 4" />
-        ))}
+        {segments.map((segment, index) => <g key={index}>
+          <rect x={pad} y={pad + segment.start * s} width={w} height={segment.length * s} className="fill-secondary stroke-primary" strokeWidth={2} />
+          {lines.map((x, i) => <line key={i} x1={pad + x * s} y1={pad + segment.start * s} x2={pad + x * s} y2={pad + (segment.start + segment.length) * s} className="stroke-muted-foreground" strokeDasharray="6 4" />)}
+        </g>)}
+        {hasCorridor(p) && <g data-testid="foundation-corridor">
+          <rect x={pad} y={pad + p.length / 2 * s} width={w} height={corridorWidth(p) * s} className="fill-accent/40 stroke-accent-foreground" strokeWidth={2} />
+          <text x={pad + w / 2} y={pad + (p.length / 2 + corridorWidth(p) / 2) * s} textAnchor="middle" dominantBaseline="middle" fontSize={12 * k} className="fill-accent-foreground" direction="rtl" unicodeBidi="plaintext">کوریدور {fa(corridorWidth(p))} م</text>
+          {segments.map((segment, index) => <text key={index} x={pad + w / 2} y={pad + (segment.start + segment.length / 2) * s} textAnchor="middle" className="fill-foreground" fontSize={13 * k} direction="rtl" unicodeBidi="plaintext">سازهٔ {fa(segment.length)} متری</text>)}
+        </g>}
         {lines.map((x, i) => {
           const ys = i === 0 || i === p.spans ? side : mid;
           return ys.map((y, j) => (
