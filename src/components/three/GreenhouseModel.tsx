@@ -112,12 +112,12 @@ function buildModel(p: Inputs, slope: number) {
       }
     }
     for (let s = 0; s < p.spans; s++) {
-      const a = arch(s * p.width, p.width, h(run.start), run.start).getPoints(32);
-      const b = arch(s * p.width, p.width, h(run.start + run.length), run.start + run.length).getPoints(32);
+      const a = roofArch(s, h(run.start), run.start).getPoints(32);
+      const b = roofArch(s, h(run.start + run.length), run.start + run.length).getPoints(32);
       const verts: number[] = [];
       for (let i = 0; i < a.length - 1; i++) for (const v of [a[i], b[i], a[i + 1], b[i], b[i + 1], a[i + 1]]) if (v) verts.push(v.x, v.y, v.z);
       const roof = new BufferGeometry(); roof.setAttribute('position', new Float32BufferAttribute(verts, 3)); roof.computeVertexNormals(); roofs.push(roof);
-      for (const t of [.2, .5, .8]) bar(arch(s * p.width, p.width, h(run.start), run.start).getPoint(t), arch(s * p.width, p.width, h(run.start + run.length), run.start + run.length).getPoint(t), .035);
+      for (const t of [.2, .5, .8]) bar(roofArch(s, h(run.start), run.start).getPoint(t), roofArch(s, h(run.start + run.length), run.start + run.length).getPoint(t), .035);
     }
   }
   const frames = mergeGeometries(pieces);
