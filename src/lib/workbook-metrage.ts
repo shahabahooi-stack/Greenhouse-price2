@@ -15,13 +15,14 @@ export const quoteItems = [
   { id: 'rollup', title: 'رول آپ' },
   { id: 'heating', title: 'گرمایش' },
   { id: 'mist', title: 'مه‌پاش' },
+  { id: 'irrigation', title: 'سیستم آبیاری' },
   { id: 'construction', title: 'مصالح ساختمانی' },
   { id: 'installation', title: 'نصب' },
   { id: 'transport', title: 'ساخت و حمل' },
 ] as const;
 export type QuoteId = typeof quoteItems[number]['id'];
 export type Selection = Record<QuoteId, boolean>;
-export const defaultSelection: Selection = { structure: true, cover: true, fan: false, cooling: false, rollup: false, heating: false, mist: false, construction: false, installation: false, transport: false };
+export const defaultSelection: Selection = { structure: true, cover: true, fan: false, cooling: false, rollup: false, heating: false, mist: false, irrigation: false, construction: false, installation: false, transport: false };
 export const defaultClimate = { altitude: 550, light: 50, temperatureRise: 3.8, effectiveHeight: 3, outsideTemperature: -14, heatingMode: 'standard', heatingCover: 'plastic', burnerPower: 300000 };
 export type Climate = typeof defaultClimate;
 export interface Material { id: string; title: string; unit: string; qty: number; priceKey: string; source: string; rate: number; amount: number }
@@ -93,6 +94,7 @@ function calculateSingleQuote(p: Inputs, selected: Selection, climate: Climate, 
   const address = (sheet: string, cell: string) => { const a = engine.simpleCellAddressFromString(cell, sid(sheet)); if (!a) throw new Error('Invalid workbook address'); return a; };
   const put = (sheet: string, cell: string, value: string | number) => engine.setCellContents(address(sheet, cell), [[value]]);
   const issues = new Set<string>();
+  if (selected.irrigation) issues.add('متره سیستم آبیاری منتظر فرمول‌ها و اقلام تأییدشده شهاب است؛ هنوز مقدار یا قیمت آبیاری محاسبه نشده است.');
   const read = (sheet: string, cell: string) => { const v = engine.getCellValue(address(sheet, cell)); if (v instanceof CellError) { issues.add(`خطای رابطه در ${sheet}، ${cell}`); return 0; } return typeof v === 'number' ? v : 0; };
   engine.batch(() => {
     for (const row of workbookPrices) put(PRICE, row.cell, prices[row.key] ?? 0);
