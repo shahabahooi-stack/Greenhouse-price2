@@ -1,4 +1,5 @@
 // Greenhouse bill-of-materials engine, ported from the original "Metrage-Yar" file.
+import { hasCorridor, totalLength } from './greenhouse-layout';
 export type Structure = "spanish" | "iranian";
 export type SpanWidth = 8 | 9 | 9.6;
 
@@ -13,6 +14,8 @@ export interface Inputs {
   skylight: boolean;
   skylightSpans: number; // how many spans get a skylight
   skylightButterfly: boolean;
+  reverseCorridor?: boolean;
+  corridorWidth?: number;
 }
 
 export interface Item {
@@ -27,6 +30,7 @@ export interface Item {
 const fa = (n: number, d = 1) => new Intl.NumberFormat("fa-IR", { maximumFractionDigits: d }).format(n);
 
 export function computeBOM(p: Inputs): Item[] {
+  if (hasCorridor(p)) return computeBOM({ ...p, length: p.length / 2, reverseCorridor: false }).map(item => ({ ...item, qty: item.qty * 2, detail: `${item.detail} · مجموع دو سازهٔ ${fa(p.length / 2)} متری` }));
   const n = Math.max(1, Math.floor(p.spans));
   const W = p.width;
   const L = Math.max(1, p.length);
@@ -107,4 +111,4 @@ export function computeBOM(p: Inputs): Item[] {
   return items.map((i) => ({ ...i, qty: Math.round(i.qty * 10) / 10 }));
 }
 
-export const area = (p: Inputs) => p.spans * p.width * p.length;
+export const area = (p: Inputs) => p.spans * p.width * totalLength(p);

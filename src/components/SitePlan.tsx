@@ -1,5 +1,6 @@
 import { useMemo, useState } from "react";
 import type { Inputs } from "@/lib/metrage";
+import { corridorWidth, hasCorridor, totalLength } from '@/lib/greenhouse-layout';
 
 type Pt = { e: number; n: number };
 const fa = (n: number, d = 1) => new Intl.NumberFormat("fa-IR", { maximumFractionDigits: d }).format(n);
@@ -34,7 +35,7 @@ export function SitePlan({ p }: { p: Inputs }) {
   const [gSlope, setGSlope] = useState(0.3); // % شیب طولی گلخانه
 
   const valid = pts.length >= 3 && pts.every((q) => Number.isFinite(q.e) && Number.isFinite(q.n));
-  const W = p.spans * p.width, L = p.length;
+  const W = p.spans * p.width, L = totalLength(p);
 
   const g = useMemo(() => {
     if (!valid) return null;
@@ -63,6 +64,8 @@ export function SitePlan({ p }: { p: Inputs }) {
     const Y = (n: number) => g.maxN - n + pad;
     const vw = g.maxE - g.minE + pad * 2, vh = g.maxN - g.minN + pad * 2;
     const poly = (a: Pt[]) => a.map((q) => `${X(q.e)},${Y(q.n)}`).join(" ");
+    const point = (x: number, y: number) => ({ e: g.cx + x * Math.cos(g.r) - y * Math.sin(g.r), n: g.cy + x * Math.sin(g.r) + y * Math.cos(g.r) });
+    const corridorCorners = [point(-W / 2, -corridorWidth(p) / 2), point(W / 2, -corridorWidth(p) / 2), point(W / 2, corridorWidth(p) / 2), point(-W / 2, corridorWidth(p) / 2)];
     // span lines inside greenhouse
     const lines = [];
     for (let s = 1; s < p.spans; s++) {
@@ -87,6 +90,11 @@ export function SitePlan({ p }: { p: Inputs }) {
         })}
         <polygon points={poly(g.corners)} className={g.fits ? "fill-primary/30 stroke-primary" : "fill-destructive/30 stroke-destructive"} strokeWidth={span * 0.005} />
         {lines}
+        {hasCorridor(p) && <g data-testid="site-corridor">
+          <polygon points={poly(corridorCorners)} className="fill-accent stroke-accent-foreground" strokeWidth={span * 0.003} />
+          <text x={X(g.cx)} y={Y(g.cy)} fontSize={fs * 0.85} textAnchor="middle" dominantBaseline="middle" className="fill-accent-foreground font-bold" direction="rtl" unicodeBidi="plaintext" transform={`rotate(${-rot} ${X(g.cx)} ${Y(g.cy)})`}>کوریدور {fa(corridorWidth(p))} م</text>
+          {[-1, 1].map(sign => { const center = point(0, sign * (corridorWidth(p) / 2 + p.length / 4)); return <text key={sign} x={X(center.e)} y={Y(center.n)} fontSize={fs} textAnchor="middle" className="fill-foreground font-bold" direction="rtl" unicodeBidi="plaintext" transform={`rotate(${-rot} ${X(center.e)} ${Y(center.n)})`}>سازه {fa(W)}×{fa(p.length / 2)}</text>; })}
+        </g>}
         {/* land overall dimensions: width (E-W) bottom, length (N-S) left */}
         <line x1={X(g.minE)} y1={vh - pad * 0.35} x2={X(g.maxE)} y2={vh - pad * 0.35} className="stroke-primary" strokeWidth={span * 0.003} />
         <text x={X((g.minE + g.maxE) / 2)} y={vh - pad * 0.35 + fs * 1.3} fontSize={fs} textAnchor="middle" className="fill-primary font-bold" direction="rtl" unicodeBidi="plaintext">عرض زمین {fa(g.landW)} م</text>
@@ -113,7 +121,7 @@ export function SitePlan({ p }: { p: Inputs }) {
             <path d="M0 0 L6 3 L0 6Z" className="fill-accent-foreground" />
           </marker>
         </defs>
-        <text x={X(g.cx)} y={Y(g.cy)} fontSize={fs} textAnchor="middle" className="fill-foreground font-bold" direction="rtl" unicodeBidi="plaintext">گلخانه {fa(W)}×{fa(L)}</text>
+        {!hasCorridor(p) && <text x={X(g.cx)} y={Y(g.cy)} fontSize={fs} textAnchor="middle" className="fill-foreground font-bold" direction="rtl" unicodeBidi="plaintext">گلخانه {fa(W)}×{fa(L)}</text>}
         {/* north arrow */}
         <g transform={`translate(${vw - pad * 0.6} ${pad * 0.9})`}>
           <path d={`M0 ${-fs * 1.6} L${fs * 0.6} 0 L0 ${-fs * 0.5} L${-fs * 0.6} 0Z`} className="fill-foreground" />
@@ -169,6 +177,7 @@ export function SitePlan({ p }: { p: Inputs }) {
             <span>ابعاد زمین: <b>{fa(g.landW)} × {fa(g.landL)} م</b></span>
             <span>مساحت زمین: <b>{fa(polyArea(pts), 0)} م²</b></span>
             <span>مساحت گلخانه: <b>{fa(W * L, 0)} م²</b></span>
+            {hasCorridor(p) && <span>طول کل با کوریدور: <b>{fa(L)} م</b> · دو نیمهٔ {fa(p.length / 2)} متری</span>}
             {gSlope !== 0 && (
               <span>شیب گلخانه: <b>{fa(Math.abs(gSlope))}٪</b> در جهت طول</span>
             )}
