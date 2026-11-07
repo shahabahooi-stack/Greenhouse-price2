@@ -1,0 +1,17 @@
+{
+  "name": "متره‌یار گلخانه — کیان کشت یاران توس",
+  "short_name": "متره‌یار گلخانه",
+  "description": "برآورد متره و قیمت گلخانه، صدور پیش‌فاکتور و لیست خرید",
+  "lang": "fa",
+  "dir": "rtl",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#f7f5ee",
+  "theme_color": "#4a6b2a",
+  "icons": [
+    { "src": "/icons/icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "/icons/icon-512.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "/icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}
