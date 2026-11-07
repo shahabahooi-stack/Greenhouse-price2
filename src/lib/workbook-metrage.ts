@@ -1,6 +1,7 @@
 import { HyperFormula, CellError } from 'hyperformula';
 import workbook from './workbook-data.json';
 import { area, computeBOM, type Inputs } from './metrage';
+import { metalLabels, metalPriceKey, metalQuantity, metalWeightKey, type MetalType } from './metal-material';
 
 export const quoteItems = [
   { id: 'structure', title: 'اسکلت و اتصالات' },
@@ -43,7 +44,7 @@ export const extraPrices = [
   { key: '__excel_E19_cooling', title: 'زانو ۶۳ سرمایش', unit: 'عدد' },
 ];
 
-export function calculateQuote(p: Inputs, selected: Selection, climate: Climate, prices: Record<string, number>, profit: number) {
+export function calculateQuote(p: Inputs, selected: Selection, climate: Climate, prices: Record<string, number>, profit: number, metalType: MetalType = 'plated') {
   // Workbook prices are deliberately cleared: only admin-entered toman prices are used.
   const data = structuredClone(workbook) as Record<string, (string | number | null)[][]>;
   const engine = HyperFormula.buildFromSheets(data, { licenseKey: 'gpl-v3' });
@@ -66,6 +67,18 @@ export function calculateQuote(p: Inputs, selected: Selection, climate: Climate,
     if (selected.cover && (!selected.cooling || !selected.fan)) issues.add('فرمول پوشش اکسل حتی بدون انتخاب سرمایش و تهویه، محل پد و فن را لحاظ می‌کند؛ این وابستگی نیازمند تأیید است.');
   }
   const groups: QuoteGroup[] = [];
+  const metalFields: { key: string; title: string; unit: string }[] = [];
+  const pushMetal = (push: (title: string, qty: number, unit: string, key: string, source: string) => void, title: string, metres: number, key: string, source: string, knownWeight?: number) => {
+    const weight = prices[metalWeightKey(key)] ?? knownWeight;
+    for (const type of ['factory', 'plated'] as const) {
+      const fieldKey = metalPriceKey(key, type);
+      if (!metalFields.some(f => f.key === fieldKey)) metalFields.push({ key: fieldKey, title: `${title} — ${metalLabels[type]}`, unit: type === 'factory' ? 'متر' : 'کیلو' });
+    }
+    if (knownWeight === undefined && !metalFields.some(f => f.key === metalWeightKey(key))) metalFields.push({ key: metalWeightKey(key), title: `وزن هر متر ${title}`, unit: 'کیلو / متر' });
+    const converted = metalQuantity(metres, weight, metalType);
+    if (!converted.valid && metres > 0) issues.add(`وزن هر متر ${title} برای محاسبه آبکاری‌شده ثبت نشده است.`);
+    push(`${title} — ${metalLabels[metalType]}`, converted.qty, converted.unit, metalPriceKey(key, metalType), `${source} · طول ${metres} متر${metalType === 'plated' ? ` × ${weight ?? '—'} کیلو/متر` : ''}`);
+  };
   const add = (id: QuoteId, build: (push: (title: string, qty: number, unit: string, key: string, source: string) => void) => void) => {
     if (!selected[id]) return;
     const materials: Material[] = [];
@@ -82,7 +95,10 @@ export function calculateQuote(p: Inputs, selected: Selection, climate: Climate,
   };
   add('structure', push => {
     if (p.structure !== 'spanish') {
-      computeBOM({ ...p, covering: false }).filter(i => i.id !== 'concrete').forEach(i => push(i.title, i.qty, i.unit, i.id, 'متره اولیه سازه ایرانی'));
+      computeBOM({ ...p, covering: false }).filter(i => i.id !== 'concrete').forEach(i => {
+        if (i.unit === 'متر') pushMetal(push, i.title, i.qty, i.id, 'متره اولیه سازه ایرانی');
+        else push(i.title, i.qty, i.unit, i.id, 'متره اولیه سازه ایرانی');
+      });
       issues.add('اکسل فقط سازه اسپانیایی دارد؛ متره ایرانی هنوز از فرمول اولیه استفاده می‌کند.');
       return;
     }
@@ -98,12 +114,21 @@ export function calculateQuote(p: Inputs, selected: Selection, climate: Climate,
       const key = priceDef?.key ?? `__excel_structure_${p.skylight ? 'window' : 'closed'}_${r}`;
       let unit = priceDef?.unit ?? 'عدد';
       const weightCell = p.skylight ? ({ 3: 'Q22', 5: 'Q20', 6: 'Q20', 7: 'Q19', 9: 'Q15' } as Record<number, string>)[r] : ({ 3: 'S22', 6: 'S20', 7: 'S19', 9: 'S16', 10: 'S15', 11: 'S16' } as Record<number, string>)[r];
-      if (weightCell) { qty *= read(sheet, weightCell); unit = 'کیلو'; }
+      if (weightCell) {
+        const isColumn = !p.skylight && r === 9;
+        const metres = qty * (isColumn ? p.columnHeight + 0.7 : 6);
+        pushMetal(push, title, metres, key, `${sheet}!B${r} × ${isColumn ? 'طول پایه (ارتفاع + ۰٫۷)' : '۶ متر'}`, read(sheet, weightCell) / 6);
+        continue;
+      }
+      if ((p.skylight && (r === 11 || r === 12)) || (!p.skylight && r === 14)) {
+        const metres = qty * (r === 12 && p.skylight ? 1 : 5);
+        pushMetal(push, title, metres, key, `${sheet}!B${r} × طول شاخه`);
+        continue;
+      }
       if (p.skylight && (r === 10 || r === 12 || r === 13)) unit = r === 10 ? 'کیلو' : 'متر';
       if (!p.skylight && r === 13) unit = 'کیلو';
       push(title, qty, unit, key, `${sheet}!B${r}${weightCell ? ` × ${weightCell}` : ''}`);
     }
-    if (!p.skylight) issues.add('در اکسل، پایه ۸۰×۸۰ با تعداد پایه قیمت‌گذاری شده و طول پایه در مبلغ نیست؛ تأیید این رابطه لازم است.');
     if (p.skylight && p.skylightSpans !== p.spans) issues.add('فرمول پنجره‌دار اکسل برای تمام دهانه‌هاست؛ پنجره بخشی از دهانه‌ها هنوز رابطه تأییدشده ندارد.');
   });
   add('cover', push => {
@@ -127,8 +152,11 @@ export function calculateQuote(p: Inputs, selected: Selection, climate: Climate,
     push('فن تخلیه ۱×۱', read('سرمایش', 'I9'), 'عدد', '__excel_E10', 'تهویه!I9');
   });
   add('rollup', push => {
-    for (const [r, cell, title, unit] of [[15, 'E16', 'موتور رول آپ', 'عدد'], [17, 'E18', 'شاخه لوله ۳۲ ضخامت ۲', 'شاخه'], [18, 'E20', 'شاخه لوله ۳۲ ضخامت ۱٫۵', 'شاخه'], [19, 'E21', 'بست پلاستیک کش', 'عدد'], [20, 'E22', 'پلاستیک رول آپ', 'کیلو']] as const) push(title, read('سرمایش', `I${r}`), unit, `__excel_${cell}`, `سرمایش!I${r}`);
-    issues.add('ارجاع نرخ لوله‌ها و بست رول آپ در اکسل با واحد و نام اجناس همخوان نیست؛ تأیید لازم است.');
+    push('موتور رول آپ', read('سرمایش', 'I15'), 'عدد', '__excel_E16', 'سرمایش!I15');
+    pushMetal(push, 'لوله ۳۲ ضخامت ۲ رول آپ', read('سرمایش', 'I17') * 6, '__rollup_pipe_2', 'سرمایش!I17 × ۶', read(STRUCTURE, 'S19') / 6);
+    pushMetal(push, 'لوله ۳۲ ضخامت ۱٫۵ رول آپ', read('سرمایش', 'I18') * 6, '__rollup_pipe_15', 'سرمایش!I18 × ۶', read(STRUCTURE, 'S24') / 6);
+    push('بست پلاستیک کش', read('سرمایش', 'I19'), 'عدد', '__excel_E18', 'سرمایش!I19');
+    push('پلاستیک رول آپ', read('سرمایش', 'I20'), 'کیلو', '__excel_E22', 'سرمایش!I20');
   });
   add('heating', push => {
     const qty = read('گرمایش', climate.heatingMode === 'standard' ? 'J3' : 'H11');
@@ -154,6 +182,6 @@ export function calculateQuote(p: Inputs, selected: Selection, climate: Climate,
   if (selected.heating) diagnostics.heatingWatts = read('گرمایش', 'M15');
   engine.destroy();
   const missing = groups.flatMap(g => g.materials).filter(m => prices[m.priceKey] === undefined || (prices[m.priceKey] ?? 0) < 0);
-  return { groups, total: groups.reduce((sum, g) => sum + g.amount, 0), squareMetres: area(p), missing, issues: [...issues], diagnostics };
+  return { groups, total: groups.reduce((sum, g) => sum + g.amount, 0), squareMetres: area(p), missing, issues: [...issues], diagnostics, metalFields, metalType };
 }
 export type QuoteResult = ReturnType<typeof calculateQuote>;

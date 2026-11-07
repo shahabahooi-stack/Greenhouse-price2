@@ -16,3 +16,4 @@
 - Keep original workbook gaps and mismatched catalogue links visible and prevent final issuance for unresolved rules or missing prices, rather than inventing engineering relationships.
 - Separate fans and roll-up into selectable quote groups without duplicate charges; apply profit once per group in toman and convert only at the official rial document boundary.
 - Prebundle first-screen Radix controls and workbook dependencies alongside React in Vite to avoid mixed optimized React graphs during dependency discovery.
+- Normalize steel pipe/profile quantities to linear metres before factory/plated conversion; keep separate mode-specific admin rate keys and require a known or admin-entered kg-per-metre factor for plated rates. Never apply this conversion to PVC, plastic, hardware or construction materials.
