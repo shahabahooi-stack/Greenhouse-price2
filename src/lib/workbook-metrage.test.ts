@@ -6,6 +6,14 @@ import type { Inputs } from './metrage';
 const p: Inputs = { spans: 6, width: 9, length: 35, columnHeight: 4, structure: 'spanish', covering: true, plasticTube: true, skylight: false, skylightSpans: 6, skylightButterfly: true };
 const only = (...ids: (keyof Selection)[]): Selection => Object.fromEntries(Object.keys(defaultSelection).map(id => [id, ids.includes(id as keyof Selection)])) as Selection;
 describe('owner workbook metrage', () => {
+  it('keeps irrigation unpriced and unresolved until owner formulas arrive', () => {
+    const q = calculateQuote(p, only('irrigation'), defaultClimate, {}, 15, 'factory');
+    expect(defaultSelection.irrigation).toBe(false);
+    expect(q.groups).toEqual([]);
+    expect(q.total).toBe(0);
+    expect(q.issues.some(issue => issue.includes('متره سیستم آبیاری'))).toBe(true);
+    expect(calculateQuote(p, only(), defaultClimate, {}, 15).issues).toEqual([]);
+  });
   it('sums all selected materials from two 25m three-span structures for a 50m reverse corridor', () => {
     const inputs = { ...p, spans: 3, length: 50, reverseCorridor: true, corridorWidth: 4 };
     const selected = Object.fromEntries(Object.keys(defaultSelection).map(id => [id, true])) as Selection;
