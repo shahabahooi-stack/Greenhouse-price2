@@ -1,7 +1,7 @@
 # Excel metrage integration
-- [ ] Set all greenhouse/gutter slope defaults to 1 percent.
-- [ ] Add separate segment/corridor/total dimensions and inward slope arrows to both overhead plans.
-- [ ] Add side elevation with known dimensions, columns, foundations and gutter slopes; verify desktop/mobile.
+- [x] Set all greenhouse/gutter slope defaults to 1 percent.
+- [x] Add separate segment/corridor/total dimensions and inward slope arrows to both overhead plans.
+- [x] Add side elevation with known dimensions, columns, foundations and gutter slopes; verify desktop/mobile.
 - [x] Fix length entry including 40 metres and Persian digits.
 - [x] Add optional reverse corridor above 40 metres, summed two-half metrage, drawings and invoice dimensions; test the 50-metre/3-span example.
 - [ ] Add corridor-specific materials. Blocker: Shahab's material formulas.
