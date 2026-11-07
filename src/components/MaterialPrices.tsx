@@ -10,7 +10,7 @@ import { priceFreshness, formatPriceTime, STALE_PRICE_DAYS, type PriceTimestamps
 export function MaterialPrices({ fields, prices, updatedAt, onConfirm, onChange }: { fields: PriceField[]; prices: Record<string, number>; updatedAt: PriceTimestamps; onConfirm: (key: string) => void; onChange: (key: string, value: number | undefined) => void }) {
   const [search, setSearch] = useState('');
   const [now, setNow] = useState<number>();
-  useEffect(() => { setNow(Date.now()); const timer = setInterval(() => setNow(Date.now()), 60000); return () => clearInterval(timer); }, []);
+  useEffect(() => { setNow(Date.now()); const timer = setInterval(() => setNow(Date.now()), 60000); return () => clearInterval(timer); }, [updatedAt]);
   const fa = (n: number) => new Intl.NumberFormat('fa-IR').format(n);
   const sections = groupedPriceFields(fields.filter(field => field.title.includes(search.trim())));
   const staleCount = now === undefined ? 0 : fields.filter(field => isPriceValue(field.key) && prices[field.key] !== undefined && priceFreshness(updatedAt[field.key], now) === 'stale').length;
