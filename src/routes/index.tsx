@@ -68,8 +68,7 @@ function Index() {
           <div className="flex min-w-0 items-center gap-3">
             <img src={companyLogo.url} alt="لوگوی کیان کشت یاران توس" width={370} height={181} className="h-16 w-32 shrink-0 object-contain sm:h-20 sm:w-40" />
             <div className="min-w-0">
-              <h1 className="font-display text-lg font-extrabold text-primary sm:text-2xl">کیان کشت یاران توس</h1>
-              <p className="mt-1 text-sm text-muted-foreground">متره‌یار گلخانه</p>
+              <h1 className="font-display text-lg font-extrabold text-primary sm:text-2xl">متره‌یار گلخانه</h1>
             </div>
           </div>
           <nav className="flex max-w-full flex-wrap gap-1 rounded-lg bg-secondary p-1 text-sm">
