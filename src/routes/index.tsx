@@ -15,14 +15,15 @@ import { area, computeBOM, type Inputs, type SpanWidth } from "@/lib/metrage";
 import { iranianPriceFields, toThousandToman } from '@/lib/price-presentation';
 import { MaterialPrices } from '@/components/MaterialPrices';
 import { connectorPriceFields, sheetDensityKey, defaultSheetDensity, sheetRateKey } from '@/lib/sheet-connectors';
+import companyLogo from '@/assets/proforma/company-logo.png.asset.json';
 
 export const Route = createFileRoute("/")({
   head: () => ({
     meta: [
-      { title: "متره‌یار گلخانه | برآورد متره و قیمت" },
-      { name: "description", content: "ابعاد گلخانه را وارد کنید و ریزمتره مصالح و قیمت به‌روز را بگیرید." },
-      { property: "og:title", content: "متره‌یار گلخانه" },
-      { property: "og:description", content: "ریزمتره و پیش‌فاکتور گلخانه گوتیک چنددهانه" },
+      { title: "کیان کشت یاران توس | متره‌یار گلخانه" },
+      { name: "description", content: "سامانه متره، قیمت‌گذاری و پیش‌فاکتور گلخانه شرکت کیان کشت یاران توس." },
+      { property: "og:title", content: "کیان کشت یاران توس | متره‌یار گلخانه" },
+      { property: "og:description", content: "سامانه متره و پیش‌فاکتور گلخانه شرکت کیان کشت یاران توس" },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary_large_image" },
     ],
@@ -64,9 +65,12 @@ function Index() {
     <div dir="rtl" className={`min-h-screen bg-background font-body text-foreground ${tab === "invoice" ? "invoice-active" : ""}`}>
       <header className="border-b border-border bg-card/70 backdrop-blur print:hidden">
         <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-3 px-4 py-4">
-          <div>
-            <h1 className="font-display text-2xl font-extrabold text-primary">متره‌یار گلخانه</h1>
-            <p className="text-sm text-muted-foreground">ریزمتره و پیش‌فاکتور گلخانه گوتیک چنددهانه</p>
+          <div className="flex min-w-0 items-center gap-3">
+            <img src={companyLogo.url} alt="لوگوی کیان کشت یاران توس" width={370} height={181} className="h-16 w-32 shrink-0 object-contain sm:h-20 sm:w-40" />
+            <div className="min-w-0">
+              <h1 className="font-display text-lg font-extrabold text-primary sm:text-2xl">کیان کشت یاران توس</h1>
+              <p className="mt-1 text-sm text-muted-foreground">متره‌یار گلخانه</p>
+            </div>
           </div>
           <nav className="flex max-w-full flex-wrap gap-1 rounded-lg bg-secondary p-1 text-sm">
             {(["calc", "design", "site", "prices", "invoice"] as const).map((t) => (
