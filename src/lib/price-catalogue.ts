@@ -14,6 +14,7 @@ export const priceSections = [
 ] as const;
 
 function structureGroup(title: string): number {
+  title = title.replace(/\s*—\s*(ورق فابریک|آبکاری‌شده).*$/, '');
   if (/ورق|ناودان|آببند/.test(title)) return 1;
   if (/پیچ|مهره|واشر/.test(title)) return 5;
   if (/بست|کرپی|لوله‌گیر|یست/.test(title)) return 6;
