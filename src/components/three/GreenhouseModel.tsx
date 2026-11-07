@@ -84,6 +84,7 @@ function buildModel(p: Inputs, slope: number) {
     // Bracing: X braces in the first and last bays of both side walls and the roof.
     // Bracing in first and last bays only. Each pair is [outer (end) station, inner station].
     // Corner side walls: V whose tip points outward (to the end column). Middle 5 m lines: K brace.
+    const BRACE_DROP = .4; // V tip and K horizontal profile sit 0.4 m below gutter height
     const ends = (zs: number[]) => [[zs[0], zs[1]], [zs[zs.length - 1], zs[zs.length - 2]]];
     for (const [zo, zi] of ends(sideZ)) {
       if (zo === undefined || zi === undefined) continue;
