@@ -1,10 +1,17 @@
 import { describe, expect, it } from 'vitest';
-import { metalPriceKey, metalQuantity, selectedPriceFields } from './metal-material';
+import { metalPriceKey, metalQuantity, selectedPriceFields, metalRateKey } from './metal-material';
 import { calculateQuote, defaultClimate, defaultSelection } from './workbook-metrage';
 import type { Inputs } from './metrage';
 
 const p: Inputs = { spans: 6, width: 9, length: 35, columnHeight: 4, structure: 'spanish', covering: true, plasticTube: true, skylight: false, skylightSpans: 6, skylightButterfly: true };
 describe('factory and plated metal', () => {
+  it('shares only identified plated 2mm pipe/profile rates, not 1.5mm or PVC', () => {
+    expect(metalRateKey('pipe', 'لوله 60*2', 'plated')).toBe('__metal_plated_2mm');
+    expect(metalRateKey('profile', 'پروفیل 70*70*2', 'plated')).toBe('__metal_plated_2mm');
+    expect(metalRateKey('pipe', 'لوله 60*1.5', 'plated')).toBe('pipe__plated');
+    expect(metalRateKey('pipe', 'لوله 60*2', 'factory')).toBe('pipe__factory');
+    expect(selectedPriceFields([{ key: '__excel_A3', title: 'لوله 60*2', unit: 'کیلو' }, { key: '__excel_A9', title: 'پروفیل 80*80*2', unit: 'کیلو' }], [], 'plated').map(f => f.key)).toEqual(['__metal_plated_2mm']);
+  });
   const catalogue = [{ key: 'pipe', title: 'لوله', unit: 'کیلو' }, { key: 'pvc', title: 'لوله PVC', unit: 'متر' }];
   const metals = [{ key: 'pipe__factory', title: 'لوله فابریک', unit: 'متر' }, { key: 'pipe__plated', title: 'لوله آبکاری', unit: 'کیلو' }, { key: 'pipe__kg_per_metre', title: 'وزن لوله', unit: 'کیلو / متر' }];
   it('asks only for per-metre factory metal prices without changing PVC units', () => {
@@ -26,11 +33,14 @@ describe('factory and plated metal', () => {
   });
   it('prices plated metal by kilograms using the workbook weight per metre', () => {
     expect(metalQuantity(60, 2, 'plated')).toEqual({ qty: 120, unit: 'کیلو', valid: true });
-    const q = calculateQuote(p, { ...defaultSelection, cover: false }, defaultClimate, { __excel_A3__plated: 200 }, 0, 'plated');
+    const q = calculateQuote(p, { ...defaultSelection, cover: false }, defaultClimate, { __metal_plated_2mm: 200 }, 0, 'plated');
     const first = q.groups[0]?.materials[0];
     expect(first?.unit).toBe('کیلو');
     expect(first?.qty).toBeCloseTo(180 * (0.785 * 0.02 * 3.14 * 6 * 60 * 1.1), 6);
     expect(first?.amount).toBeCloseTo(702792.288, 6);
+    const twoMm = q.groups.flatMap(g => g.materials).filter(m => m.priceKey === '__metal_plated_2mm');
+    expect(twoMm.length).toBeGreaterThan(1);
+    expect(twoMm.every(m => m.rate === 200 && m.amount === m.qty * 200)).toBe(true);
   });
   it('never reuses rates between modes or invents missing weight factors', () => {
     expect(metalPriceKey('pipe', 'factory')).not.toBe(metalPriceKey('pipe', 'plated'));

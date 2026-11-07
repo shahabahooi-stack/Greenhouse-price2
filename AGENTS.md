@@ -18,6 +18,7 @@
 - Prebundle first-screen Radix controls and workbook dependencies alongside React in Vite to avoid mixed optimized React graphs during dependency discovery.
 - Normalize steel pipe/profile quantities to linear metres before factory/plated conversion; keep separate mode-specific admin rate keys and require a known or admin-entered kg-per-metre factor for plated rates. Never apply this conversion to PVC, plastic, hardware or construction materials.
 - Filter the price catalogue through the shared metal-mode selector and use mode-specific keys for legacy metal price fields too, so displayed units and quote rates stay aligned.
+- Route explicitly identified plated pipe/profile thicknesses through the shared rate-key resolver in both pricing fields and metrage; never infer unknown thickness or overwrite other thickness rates.
 - Share corridor geometry across drawings, BOM and proforma; aggregate two identical main halves and a perpendicular single-span corridor's selected skeleton/cover workbook groups with distinct provenance, preserving unresolved workbook relationships rather than fabricating quantities.
 - Emit only explicitly identified corridor roof-window workbook rows in the independent corridor quote group until owner replacement rules arrive; exclude full skeleton/cover and mixed rows, keep main groups doubled, and block issuance while corridor rules are incomplete.
 - Keep editable numeric drafts separate from valid dimension state and normalize Persian/Arabic digits so intermediate keystrokes do not clamp or corrupt lengths.

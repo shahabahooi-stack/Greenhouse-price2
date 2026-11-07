@@ -8,6 +8,13 @@ export function metalQuantity(metres: number, kgPerMetre: number | undefined, ty
 }
 export const metalPriceKey = (base: string, type: MetalType) => `${base}__${type}`;
 export const metalWeightKey = (base: string) => `${base}__kg_per_metre`;
+export const platedTwoMmKey = '__metal_plated_2mm';
+export const platedTwoMmField = { key: platedTwoMmKey, title: 'نرخ کارخانه لوله و پروفیل آبکاری‌شده ضخامت ۲ میل', unit: 'کیلو' };
+export function metalRateKey(base: string, title: string, type: MetalType): string {
+  const normalized = title.replace(/[۰-۹]/g, d => String('۰۱۲۳۴۵۶۷۸۹'.indexOf(d))).trim();
+  const twoMm = /(?:\*|×)\s*2(?:\s|$)/.test(normalized) || /ضخامت\s*2(?:\s|$)/.test(normalized);
+  return type === 'plated' && /لوله|پروفیل/.test(normalized) && twoMm ? platedTwoMmKey : metalPriceKey(base, type);
+}
 
 export interface PriceField { key: string; title: string; unit: string }
 export function selectedPriceFields(catalogue: PriceField[], metals: PriceField[], type: MetalType): PriceField[] {
@@ -22,5 +29,6 @@ export function selectedPriceFields(catalogue: PriceField[], metals: PriceField[
   return [...metals, ...catalogueFields.filter(f => !metalBases.has(f.key))]
     .filter(f => !/__(factory|plated)$/.test(f.key) || f.key.endsWith(`__${type}`))
     .filter(f => type === 'plated' || !f.key.endsWith('__kg_per_metre'))
+    .map(f => type === 'plated' && f.key.endsWith('__plated') && metalRateKey(f.key.replace(/__plated$/, ''), f.title, type) === platedTwoMmKey ? platedTwoMmField : f)
     .filter((f, i, fields) => fields.findIndex(other => other.key === f.key) === i);
 }
