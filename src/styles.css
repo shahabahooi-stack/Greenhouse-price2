@@ -181,7 +181,15 @@
 @media (max-width: 600px) { .invoice-page { zoom: 0.46; } }
 @media (max-width: 390px) { .invoice-page { zoom: 0.40; } }
 @page { size: A4; margin: 0; }
+.purchase-table thead { display: table-header-group; }
 @media print {
+  .purchase-active { background: var(--invoice-paper); color: var(--invoice-ink); }
+  .purchase-active .purchase-main { max-width: none; padding: 12mm; }
+  .purchase-active .purchase-document { font-size: 10pt; }
+  .purchase-active .purchase-table tr { break-inside: avoid; }
+  .purchase-active .purchase-section h4 { break-after: avoid; }
+  .purchase-active .purchase-table { font-size: 9pt; }
+  .purchase-active .purchase-document { print-color-adjust: exact; -webkit-print-color-adjust: exact; }
   .invoice-active { background: var(--invoice-paper); }
   .invoice-active .invoice-main { max-width: none; padding: 0; margin: 0; }
   .invoice-active .invoice-preview { display: block; padding: 0; overflow: visible; }

@@ -1,0 +1,85 @@
+import { useMemo, useState } from 'react';
+import { ClipboardCheck, Download, Printer, Share2 } from 'lucide-react';
+import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
+import { purchaseCsv, purchaseItems, purchaseText } from '@/lib/purchase-list';
+import type { QuoteResult } from '@/lib/workbook-metrage';
+import type { Inputs } from '@/lib/metrage';
+import { totalLength } from '@/lib/greenhouse-layout';
+import { metalLabels } from '@/lib/metal-material';
+import companyLogo from '@/assets/proforma/company-logo.png.asset.json';
+
+const fa = (n: number) => new Intl.NumberFormat('fa-IR', { maximumFractionDigits: 6 }).format(n);
+function download(blob: Blob, filename: string) {
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = filename;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 30_000);
+}
+
+export function PurchaseList({ p, quote }: { p: Inputs; quote: QuoteResult }) {
+  const [project, setProject] = useState('');
+  const [feedback, setFeedback] = useState('');
+  const items = useMemo(() => purchaseItems(quote), [quote]);
+  const sections = [...new Set(items.map(item => item.section))];
+  const specs = `${fa(p.spans)} دهانه × ${fa(p.width)} متر · طول کل ${fa(totalLength(p))} متر · ارتفاع ${fa(p.columnHeight)} متر · ${metalLabels[quote.metalType]}`;
+  const summary = [project.trim(), specs].filter(Boolean).join(' | ');
+  const text = purchaseText(items, summary, quote.issues);
+  const share = async () => {
+    setFeedback('');
+    try {
+      const file = new File([text], 'لیست-خرید-گلخانه.txt', { type: 'text/plain;charset=utf-8' });
+      if (navigator.canShare?.({ files: [file] })) {
+        await navigator.share({ files: [file], title: 'لیست خرید گلخانه' });
+      } else if (navigator.share) {
+        await navigator.share({ title: 'لیست خرید گلخانه', text });
+      } else {
+        await navigator.clipboard.writeText(text);
+        setFeedback('لیست خرید کپی شد؛ آماده ارسال برای کارپرداز است.');
+      }
+    } catch (error) {
+      if (error instanceof DOMException && error.name === 'AbortError') return;
+      download(new Blob([text], { type: 'text/plain;charset=utf-8' }), 'لیست-خرید-گلخانه.txt');
+      setFeedback('فایل متنی لیست خرید آماده ارسال است.');
+    }
+  };
+
+  return <section className="purchase-main mx-auto max-w-6xl px-4 py-6">
+    <div className="mb-6 flex flex-wrap items-end justify-between gap-4 print:hidden">
+      <div><h2 className="flex items-center gap-2 font-display text-xl font-bold text-primary"><ClipboardCheck className="size-6" />لیست خرید پروژه</h2>
+        <label className="mt-4 block text-sm font-semibold">نام پروژه / کارفرما<Input aria-label="نام پروژه / کارفرما" value={project} onChange={event => setProject(event.target.value)} className="mt-2 w-full sm:w-80" /></label>
+      </div>
+      <div className="flex flex-wrap gap-2">
+        <Button variant="outline" disabled={!items.length} onClick={() => window.print()}><Printer className="size-4" />چاپ / PDF</Button>
+        <Button variant="outline" disabled={!items.length} onClick={() => download(new Blob([purchaseCsv(items, summary, quote.issues)], { type: 'text/csv;charset=utf-8' }), 'لیست-خرید-گلخانه.csv')}><Download className="size-4" />دریافت جدول</Button>
+        <Button disabled={!items.length} onClick={share}><Share2 className="size-4" />ارسال به کارپرداز</Button>
+      </div>
+      {feedback && <p role="status" className="w-full text-sm text-primary">{feedback}</p>}
+    </div>
+    <div className="purchase-document space-y-5">
+      <div className="flex flex-wrap items-center justify-between gap-4 border-b-2 border-primary pb-4">
+        <div><h3 className="font-display text-xl font-bold">لیست خرید مصالح و تجهیزات</h3><p className="mt-2 font-semibold">{project.trim() || 'پروژه گلخانه'}</p><p className="mt-1 text-sm">{specs}</p></div>
+        <img src={companyLogo.url} alt="کیان کشت یاران توس" width={160} height={80} className="h-20 w-40 object-contain" />
+      </div>
+      <div className="flex flex-wrap gap-x-6 gap-y-2 text-sm"><span>تعداد اقلام خرید: <strong>{fa(items.length)}</strong></span><span>تاریخ تهیه: {new Intl.DateTimeFormat('fa-IR', { timeZone: 'Asia/Tehran', dateStyle: 'medium' }).format(new Date())}</span><span className={quote.issues.length ? 'font-bold text-destructive' : 'text-muted-foreground'}>{quote.issues.length ? 'پیش‌نویس — نیازمند بازبینی متره' : 'بر اساس متره فعلی'}</span></div>
+      {quote.issues.length > 0 && <div role="alert" className="border-r-4 border-destructive bg-card p-4 text-sm"><h4 className="font-bold text-destructive">این فهرست هنوز مبنای خرید نهایی نیست</h4><ul className="mt-2 list-inside list-disc space-y-1">{quote.issues.map(issue => <li key={issue}>{issue}</li>)}</ul></div>}
+      <p className="text-sm text-muted-foreground">مقادیر خالص متره، بدون سود و هزینه نصب و حمل؛ ورق اتصالات قبل از پانچ و بدون پرت برش است. تعداد شاخه و ورق کامل و گردکردن مقدار خرید لحاظ نشده است.</p>
+      {!items.length && <p className="py-12 text-center text-muted-foreground">مصالحی برای خرید انتخاب نشده است.</p>}
+      {sections.map(section => {
+        const rows = items.filter(item => item.section === section);
+        return <section key={section} className="purchase-section">
+          <h4 className="border-b border-border bg-secondary px-3 py-3 font-bold">{rows[0]?.sectionTitle}</h4>
+          <table className="purchase-table w-full table-fixed border-collapse text-sm">
+            <thead><tr className="border-b border-border text-muted-foreground"><th className="w-10 px-2 py-3 text-right">ردیف</th><th className="px-3 py-3 text-right">شرح کالا</th><th className="w-24 px-2 py-3 text-center sm:w-32">مقدار</th><th className="w-16 px-2 py-3 text-center sm:w-24">واحد</th></tr></thead>
+            <tbody>{rows.map(item => <tr key={item.id} className="border-b border-border align-top"><td className="px-2 py-3 tabular-nums">{fa(items.indexOf(item) + 1)}</td><td className="break-words px-3 py-3"><p className="font-semibold">{item.title}</p><p className="mt-1 text-xs text-muted-foreground">{item.uses.join('، ')}</p><details className="mt-1 text-xs text-muted-foreground print:hidden"><summary className="cursor-pointer">مراجع مقدار</summary>{item.sources.map(source => <p key={source} className="mt-1 break-words">{source}</p>)}</details></td><td dir="auto" className="break-words px-2 py-3 text-center font-bold tabular-nums">{fa(item.qty)}</td><td className="break-words px-2 py-3 text-center">{item.unit}</td></tr>)}</tbody>
+          </table>
+        </section>;
+      })}
+      {items.length > 0 && <div className="flex flex-wrap justify-between gap-6 border-t border-border pt-6 text-sm"><span>تهیه‌کننده: ………………………</span><span>کارپرداز: ………………………</span><span>تأیید خرید: ………………………</span></div>}
+    </div>
+  </section>;
+}

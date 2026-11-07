@@ -3,6 +3,7 @@ import { useEffect, useMemo, useState } from "react";
 import { GreenhouseDrawings } from "@/components/GreenhouseDrawings";
 import { SitePlan } from "@/components/SitePlan";
 import { Proforma } from "@/components/Proforma";
+import { PurchaseList } from '@/components/PurchaseList';
 import { calculateQuote, emptyQuote, defaultSelection, defaultClimate, workbookPrices, extraPrices, type Selection } from "@/lib/workbook-metrage";
 import { QuoteControls } from "@/components/QuoteControls";
 import { AiReview } from "@/components/AiReview";
@@ -16,7 +17,7 @@ import { toThousandToman } from '@/lib/price-presentation';
 import { MaterialPrices } from '@/components/MaterialPrices';
 import { sheetDensityKey, defaultSheetDensity, sheetRateKey } from '@/lib/sheet-connectors';
 import companyLogo from '@/assets/proforma/company-logo.png.asset.json';
-import { Calculator, Ruler, MapPinned, Tags, FileText, Layers, PanelsTopLeft } from 'lucide-react';
+import { Calculator, Ruler, MapPinned, Tags, FileText, Layers, PanelsTopLeft, ClipboardCheck } from 'lucide-react';
 import { dimensionErrors, type DimensionKey } from '@/lib/dimension-validation';
 import { quotePriceFields } from '@/lib/quote-price-fields';
 import { PRICE_TIMESTAMPS_KEY, priceTimestampsSchema, recordPriceUpdate, type PriceTimestamps } from '@/lib/price-freshness';
@@ -47,7 +48,7 @@ function Index() {
   const [selected, setSelected] = useState<Selection>(defaultSelection);
   const [climate, setClimate] = useState(defaultClimate);
   const [metalType, setMetalType] = useState<MetalType>('factory');
-  const [tab, setTab] = useState<"calc" | "design" | "site" | "prices" | "invoice">("calc");
+  const [tab, setTab] = useState<"calc" | "design" | "site" | "prices" | "purchase" | "invoice">("calc");
   useEffect(() => {
     try { const s = localStorage.getItem(KEY); if (s) setPrices({ [sheetDensityKey]: defaultSheetDensity, ...JSON.parse(s) }); } catch { /* ignore */ }
     try { const s = localStorage.getItem(PRICE_TIMESTAMPS_KEY); if (s) { const parsed = priceTimestampsSchema.safeParse(JSON.parse(s)); if (parsed.success) setPriceUpdatedAt(parsed.data); } } catch { /* Legacy prices retain unknown dates. */ }
@@ -67,7 +68,7 @@ function Index() {
   const set = <K extends keyof Inputs>(k: K, v: Inputs[K]) => setP((o) => ({ ...o, [k]: v, ...(k === 'length' && typeof v === 'number' && !corridorAvailable(v) ? { reverseCorridor: false } : {}) }));
 
   return (
-    <div dir="rtl" className={`min-h-screen bg-background font-body text-foreground ${tab === "invoice" ? "invoice-active" : ""}`}>
+    <div dir="rtl" className={`min-h-screen bg-background font-body text-foreground ${tab === "invoice" ? "invoice-active" : tab === 'purchase' ? 'purchase-active' : ""}`}>
       <header className="border-t-4 border-t-primary border-b border-border bg-card shadow-soft print:hidden">
         <div className="mx-auto max-w-6xl px-4">
           <div className="flex min-w-0 items-center gap-5 py-4 sm:gap-7">
@@ -76,18 +77,18 @@ function Index() {
               <h1 className="font-display text-lg font-extrabold text-primary sm:text-2xl">متره‌یار گلخانه</h1>
             </div>
           </div>
-          <nav aria-label="بخش‌های سامانه" className="grid grid-cols-5 gap-1 border-t border-border py-2 sm:flex sm:gap-2">
-            {(["calc", "design", "site", "prices", "invoice"] as const).map((t) => (
+          <nav aria-label="بخش‌های سامانه" className="grid grid-cols-3 gap-1 border-t border-border py-2 sm:flex sm:flex-wrap sm:gap-2">
+            {(["calc", "design", "site", "prices", "purchase", "invoice"] as const).map((t) => (
               <Button key={t} variant={tab === t ? "default" : "ghost"} aria-current={tab === t ? 'page' : undefined} onClick={() => setTab(t)} className="h-16 min-w-0 flex-col gap-1 rounded-md px-1 text-xs transition-colors sm:h-11 sm:flex-row sm:gap-2 sm:px-5 sm:text-sm">
-                {t === 'calc' ? <Calculator className="size-4 shrink-0" /> : t === 'design' ? <Ruler className="size-4 shrink-0" /> : t === 'site' ? <MapPinned className="size-4 shrink-0" /> : t === 'prices' ? <Tags className="size-4 shrink-0" /> : <FileText className="size-4 shrink-0" />}
-                <span className="whitespace-normal text-center leading-5">{t === "calc" ? "محاسبه" : t === "design" ? "طراحی" : t === "site" ? "زمین" : t === "invoice" ? "صدور پیش‌فاکتور" : "قیمت"}</span>
+                {t === 'calc' ? <Calculator className="size-4 shrink-0" /> : t === 'design' ? <Ruler className="size-4 shrink-0" /> : t === 'site' ? <MapPinned className="size-4 shrink-0" /> : t === 'prices' ? <Tags className="size-4 shrink-0" /> : t === 'purchase' ? <ClipboardCheck className="size-4 shrink-0" /> : <FileText className="size-4 shrink-0" />}
+                <span className="whitespace-normal text-center leading-5">{t === "calc" ? "محاسبه" : t === "design" ? "طراحی" : t === "site" ? "زمین" : t === "invoice" ? "صدور پیش‌فاکتور" : t === 'purchase' ? 'لیست خرید' : "قیمت"}</span>
               </Button>
             ))}
           </nav>
         </div>
       </header>
 
-      {tab === "invoice" ? <main className="invoice-main mx-auto max-w-6xl px-4 py-6">{invalidDimensions ? <p role="alert" className="border-r-4 border-destructive bg-card p-5 text-destructive">صدور پیش‌فاکتور متوقف است؛ ابعاد نامعتبر را در تب محاسبه اصلاح کنید.</p> : <Proforma p={p} quote={quote} />}</main> : tab !== "prices" ? (
+      {tab === 'purchase' ? <main>{invalidDimensions ? <p role="alert" className="mx-auto max-w-6xl p-6 text-destructive">ابتدا ابعاد نامعتبر را در تب محاسبه اصلاح کنید.</p> : <PurchaseList p={p} quote={quote} />}</main> : tab === "invoice" ? <main className="invoice-main mx-auto max-w-6xl px-4 py-6">{invalidDimensions ? <p role="alert" className="border-r-4 border-destructive bg-card p-5 text-destructive">صدور پیش‌فاکتور متوقف است؛ ابعاد نامعتبر را در تب محاسبه اصلاح کنید.</p> : <Proforma p={p} quote={quote} />}</main> : tab !== "prices" ? (
         <main className="mx-auto grid max-w-6xl gap-6 px-4 py-6 lg:grid-cols-[340px_1fr]">
           <aside className="min-w-0 space-y-6 lg:self-start print:hidden">
             <div className="space-y-4 border-b border-border pb-6">
