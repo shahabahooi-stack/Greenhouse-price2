@@ -70,21 +70,29 @@ function buildModel(p: Inputs, slope: number) {
       bar(new Vector3(0, h(z), z), new Vector3(p.width * p.spans, h(z), z), .05);
       for (let s = 0; s < p.spans; s++) {
         const a = arch(s * p.width, p.width, h(z), z);
-        for (const t of [.2, .4, .5, .6, .8]) { const pt = a.getPoint(t); bar(new Vector3(pt.x, 0, z), pt, .045); }
+        // Facade profiles: 2 per span up to 8 m wide, 3 for wider spans (9, 9.6 m).
+        const n = p.width <= 8 ? 2 : 3;
+        for (let i = 1; i <= n; i++) { const pt = a.getPoint(i / (n + 1)); bar(new Vector3(pt.x, 0, z), pt, .045); }
       }
     }
     // Bracing: X braces in the first and last bays of both side walls and the roof.
-    const bays = [[sideZ[0], sideZ[1]], [sideZ[sideZ.length - 2], sideZ[sideZ.length - 1]]];
-    for (const [za, zb] of bays) {
-      if (za === undefined || zb === undefined) continue;
+    // Bracing in first and last bays only. Each pair is [outer (end) station, inner station].
+    // Corner side walls: V whose tip points outward (to the end column). Middle 5 m lines: K brace.
+    const ends = (zs: number[]) => [[zs[0], zs[1]], [zs[zs.length - 1], zs[zs.length - 2]]];
+    for (const [zo, zi] of ends(sideZ)) {
+      if (zo === undefined || zi === undefined) continue;
       for (const s of [0, p.spans]) {
-        const x = s * p.width;
-        bar(new Vector3(x, .2, za), new Vector3(x, h(zb), zb), .03);
-        bar(new Vector3(x, .2, zb), new Vector3(x, h(za), za), .03);
+        const x = s * p.width, tip = new Vector3(x, h(zo) / 2, zo);
+        bar(tip, new Vector3(x, .2, zi), .03);
+        bar(tip, new Vector3(x, h(zi), zi), .03);
       }
-      for (let s = 0; s < p.spans; s++) {
-        const A = arch(s * p.width, p.width, h(za), za), B = arch(s * p.width, p.width, h(zb), zb);
-        for (const [ta, tb] of [[.1, .45], [.45, .1], [.55, .9], [.9, .55]] as const) bar(A.getPoint(ta), B.getPoint(tb), .028);
+    }
+    for (const [zo, zi] of ends(midZ)) {
+      if (zo === undefined || zi === undefined) continue;
+      for (let s = 1; s < p.spans; s++) {
+        const x = s * p.width, mid = new Vector3(x, h(zi) / 2, zi);
+        bar(mid, new Vector3(x, .2, zo), .03);
+        bar(mid, new Vector3(x, h(zo), zo), .03);
       }
     }
     for (let s = 0; s < p.spans; s++) {
