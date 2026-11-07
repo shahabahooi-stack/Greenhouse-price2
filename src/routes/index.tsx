@@ -78,7 +78,7 @@ function Index() {
             </div>
           </div>
           <nav aria-label="بخش‌های سامانه" className="grid grid-cols-3 gap-1 border-t border-border py-2 sm:flex sm:flex-wrap sm:gap-2">
-            {(["calc", "design", "site", "prices", "purchase", "invoice"] as const).map((t) => (
+            {(["calc", "design", "site", "prices", "invoice", "purchase"] as const).map((t) => (
               <Button key={t} variant={tab === t ? "default" : "ghost"} aria-current={tab === t ? 'page' : undefined} onClick={() => setTab(t)} className="h-16 min-w-0 flex-col gap-1 rounded-md px-1 text-xs transition-colors sm:h-11 sm:flex-row sm:gap-2 sm:px-5 sm:text-sm">
                 {t === 'calc' ? <Calculator className="size-4 shrink-0" /> : t === 'design' ? <Ruler className="size-4 shrink-0" /> : t === 'site' ? <MapPinned className="size-4 shrink-0" /> : t === 'prices' ? <Tags className="size-4 shrink-0" /> : t === 'purchase' ? <ClipboardCheck className="size-4 shrink-0" /> : <FileText className="size-4 shrink-0" />}
                 <span className="whitespace-normal text-center leading-5">{t === "calc" ? "محاسبه" : t === "design" ? "طراحی" : t === "site" ? "زمین" : t === "invoice" ? "صدور پیش‌فاکتور" : t === 'purchase' ? 'لیست خرید' : "قیمت"}</span>
