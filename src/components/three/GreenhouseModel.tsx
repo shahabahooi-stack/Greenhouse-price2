@@ -28,10 +28,12 @@ function buildModel(p: Inputs, slope: number) {
   const roofs: BufferGeometry[] = [];
   const W = p.width * p.spans, L = totalLength(p);
   // Cylinders are oriented between exact endpoints rather than guessed angles.
-  const bar = (a: Vector3, b: Vector3, radius = .055) => {
+  // square=true draws an 80x80 box profile (4-sided prism, rotated so faces align).
+  const bar = (a: Vector3, b: Vector3, radius = .055, square = false) => {
     const direction = b.clone().sub(a);
     if (direction.length() === 0) return;
-    const geo = new CylinderGeometry(radius, radius, direction.length(), 6);
+    const geo = square ? new CylinderGeometry(.04 * Math.SQRT2, .04 * Math.SQRT2, direction.length(), 4) : new CylinderGeometry(radius, radius, direction.length(), 6);
+    if (square) geo.rotateY(Math.PI / 4);
     const axis = new Vector3(0, 1, 0);
     const rotationAxis = axis.clone().cross(direction).normalize();
     if (rotationAxis.length() > 0) {
