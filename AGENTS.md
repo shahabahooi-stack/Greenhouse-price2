@@ -17,6 +17,6 @@
 - Separate fans and roll-up into selectable quote groups without duplicate charges; apply profit once per group in toman and convert only at the official rial document boundary.
 - Prebundle first-screen Radix controls and workbook dependencies alongside React in Vite to avoid mixed optimized React graphs during dependency discovery.
 - Normalize steel pipe/profile quantities to linear metres before factory/plated conversion; keep separate mode-specific admin rate keys and require a known or admin-entered kg-per-metre factor for plated rates. Never apply this conversion to PVC, plastic, hardware or construction materials.
-- Share corridor geometry across drawings, BOM and proforma; evaluate existing formulas on one equal half and aggregate two identical halves with provenance, keeping corridor-specific materials unresolved to avoid fabricated engineering quantities.
+- Share corridor geometry across drawings, BOM and proforma; aggregate two identical main halves and a perpendicular single-span corridor's selected skeleton/cover workbook groups with distinct provenance, preserving unresolved workbook relationships rather than fabricating quantities.
 - Keep editable numeric drafts separate from valid dimension state and normalize Persian/Arabic digits so intermediate keystrokes do not clamp or corrupt lengths.
 - Derive drawing slope endpoints from shared gutter runs, and use one reusable dimension-arrow primitive for rotated site plans and orthographic elevations to keep corridor edges and lengths consistent.

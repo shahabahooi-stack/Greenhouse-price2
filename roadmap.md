@@ -4,7 +4,8 @@
 - [x] Add side elevation with known dimensions, columns, foundations and gutter slopes; verify desktop/mobile.
 - [x] Fix length entry including 40 metres and Persian digits.
 - [x] Add optional reverse corridor above 40 metres, summed two-half metrage, drawings and invoice dimensions; test the 50-metre/3-span example.
-- [ ] Add corridor-specific materials. Blocker: Shahab's material formulas.
+- [x] Add corridor skeleton and cover via single-span workbook calculation, default 5m width, mandatory roof window based on original 70m threshold; test totals and invoice.
+- [ ] Confirm workbook fixed window arch length L4=11.2m and J2's 9.6m divisor for corridor width; exact 70m defaults to one-sided pending owner correction. Blocker: owner-approved relationships.
 - [x] Extract and verify workbook formulas and equipment/material dependencies.
 - [x] Add first-tab item selection and faithful detailed BOM calculations.
 - [x] Transfer selected calculated items with profit to the company proforma.

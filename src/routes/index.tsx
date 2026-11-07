@@ -9,7 +9,7 @@ import { metalLabels, type MetalType } from "@/lib/metal-material";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { DimensionInput as Num } from "@/components/DimensionInput";
-import { corridorAvailable, hasCorridor, totalLength } from "@/lib/greenhouse-layout";
+import { corridorAvailable, corridorDoubleWindow, corridorWidth, DEFAULT_CORRIDOR_WIDTH, hasCorridor, totalLength } from "@/lib/greenhouse-layout";
 import { area, computeBOM, type Inputs, type SpanWidth } from "@/lib/metrage";
 
 export const Route = createFileRoute("/")({
@@ -31,7 +31,7 @@ type Prices = Record<string, number> & { __profit: number; __labor: number };
 const KEY = "metrage-prices-v1";
 
 function Index() {
-  const [p, setP] = useState<Inputs>({ spans: 3, width: 9, length: 30, columnHeight: 4, structure: "spanish", covering: true, plasticTube: true, skylight: false, skylightSpans: 1, skylightButterfly: true, reverseCorridor: false, corridorWidth: 0 });
+  const [p, setP] = useState<Inputs>({ spans: 3, width: 9, length: 30, columnHeight: 4, structure: "spanish", covering: true, plasticTube: true, skylight: false, skylightSpans: 1, skylightButterfly: true, reverseCorridor: false, corridorWidth: DEFAULT_CORRIDOR_WIDTH });
   const [prices, setPrices] = useState<Prices>({ __profit: 15, __labor: 0 } as Prices);
   const [selected, setSelected] = useState<Selection>(defaultSelection);
   const [climate, setClimate] = useState(defaultClimate);
@@ -88,8 +88,9 @@ function Index() {
             </div>
             {corridorAvailable(p.length) && <div className="space-y-3 border-y border-border py-3">
               <label className="flex cursor-pointer items-center gap-2 text-sm font-semibold"><Checkbox checked={hasCorridor(p)} onCheckedChange={value => set('reverseCorridor', value === true)} />وجود کوریدور معکوس</label>
-              {hasCorridor(p) && <><Field label="عرض کوریدور (متر)"><Num value={p.corridorWidth ?? 0} min={0} onChange={value => set('corridorWidth', value)} /></Field>
+              {hasCorridor(p) && <><Field label="عرض کوریدور (متر)"><Num value={corridorWidth(p)} min={0} onChange={value => set('corridorWidth', value)} /></Field>
                 <p className="text-sm">دو سازهٔ {fa(p.length / 2, 2)} متری، هرکدام {fa(p.spans)} دهانه · طول کل با کوریدور: {fa(totalLength(p), 2)} متر</p>
+                <p className="text-sm" data-testid="corridor-specs">کوریدور تک‌دهانه: {fa(p.spans * p.width, 2)} × {fa(corridorWidth(p), 2)} متر · پنجره سقفی {corridorDoubleWindow(p.length) ? 'دوطرفه' : 'یک‌طرفه'}</p>
               </>}
             </div>}
             <Field label="ارتفاع زیر ناودان">

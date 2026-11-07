@@ -18,16 +18,17 @@ describe('owner workbook metrage', () => {
       expect(combined.groups.map(g => g.id)).toEqual(half.groups.map(g => g.id));
       for (const group of combined.groups) {
         const original = half.groups.find(g => g.id === group.id);
-        expect(group.materials.map(m => [m.priceKey, m.qty, m.amount])).toEqual(original?.materials.map(m => [m.priceKey, m.qty * 2, m.amount * 2]));
-        expect(group.base).toBe((original?.base ?? 0) * 2);
-        expect(group.amount).toBe((original?.amount ?? 0) * 2);
+        expect(group.materials.filter(m => !m.id.startsWith('corridor-')).map(m => [m.priceKey, m.qty, m.amount])).toEqual(original?.materials.map(m => [m.priceKey, m.qty * 2, m.amount * 2]));
+        const extra = group.materials.filter(m => m.id.startsWith('corridor-')).reduce((sum, m) => sum + m.amount, 0);
+        expect(group.base).toBeCloseTo((original?.base ?? 0) * 2 + extra, 8);
+        expect(group.amount).toBeCloseTo(group.base * 1.2, 8);
       }
-      expect(combined.total).toBe(half.total * 2);
+      expect(combined.total).toBeCloseTo(combined.groups.reduce((sum, group) => sum + group.amount, 0), 8);
       expect(combined.squareMetres).toBe(1458);
       expect(combined.groups.find(g => g.id === 'construction')?.materials.find(m => m.priceKey === 'concrete')?.qty).toBe(19.6);
       expect(combined.groups.find(g => g.id === 'construction')?.materials.find(m => m.priceKey === 'blocks')?.qty).toBe(2882);
-      expect(quoteProformaAmounts(combined).total).toBe(half.groups.reduce((sum, group) => sum + Math.round(group.amount * 20), 0));
-      expect(combined.issues.some(issue => issue.includes('مصالح اختصاصی کوریدور'))).toBe(true);
+      expect(quoteProformaAmounts(combined).total).toBe(combined.groups.reduce((sum, group) => sum + Math.round(group.amount * 10), 0));
+      expect(combined.issues.some(issue => issue.includes('مصالح اختصاصی کوریدور'))).toBe(false);
       expect(calculateQuote({ ...inputs, corridorWidth: 0 }, selected, defaultClimate, prices, 20, type).issues.some(issue => issue.includes('بیشتر از صفر'))).toBe(true);
     }
   });

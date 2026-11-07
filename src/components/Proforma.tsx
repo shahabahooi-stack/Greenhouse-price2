@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { Download, Printer, LoaderCircle } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import type { Inputs } from '@/lib/metrage';
-import { hasCorridor, totalLength, corridorWidth } from '@/lib/greenhouse-layout';
+import { hasCorridor, totalLength, corridorWidth, corridorDoubleWindow } from '@/lib/greenhouse-layout';
 import { quoteProformaAmounts } from '@/lib/proforma';
 import type { QuoteResult } from '@/lib/workbook-metrage';
 import { companyConditions, companyDescriptions } from '@/lib/proforma-content';
@@ -80,7 +80,7 @@ export function Proforma({ p, quote }: { p: Inputs; quote: QuoteResult }) {
             <h3 className="invoice-title">پیشنهاد قیمت سازه {p.structure === 'spanish' ? 'گاتیک اسپانیا' : 'ایرانی'}</h3>
             <div className="invoice-customer">نام کارفرما: {customer || '—'}</div>
             <table className="invoice-specs"><thead><tr><th>متراژ (متر مربع)</th><th>تا ناودان (متر)</th><th>عرض دهانه (متر)</th><th>تعداد دهانه</th><th>طول کل (متر)</th><th>عرض کل (متر)</th></tr></thead><tbody><tr>{[amounts.squareMetres, p.columnHeight, p.width, p.spans, totalLength(p), p.spans * p.width].map((v, i) => <td key={i}>{fa(v, 1)}</td>)}</tr></tbody></table>
-            {hasCorridor(p) && <p className="invoice-payment">کوریدور معکوس: {fa(corridorWidth(p), 2)} متر · دو سازهٔ {fa(p.length / 2, 2)} متری، هرکدام {fa(p.spans)} دهانه · مصالح اختصاصی کوریدور: در انتظار تکمیل</p>}
+            {hasCorridor(p) && <p className="invoice-payment">کوریدور تک‌دهانه: {fa(p.spans * p.width, 2)} × {fa(corridorWidth(p), 2)} متر · پنجره سقفی {corridorDoubleWindow(p.length) ? 'دوطرفه' : 'یک‌طرفه'} · دو سازهٔ {fa(p.length / 2, 2)} متری، هرکدام {fa(p.spans)} دهانه</p>}
             <p className="invoice-payment">سازه و متعلقات اعلام نیاز شده · پرداخت: {payment} · واحد پول: ریال</p>
             {incomplete && <p className="text-center font-bold">پیش‌نویس — غیرقابل صدور تا رفع موارد محاسبه</p>}
             {renderTable(0, 1, amounts.rows.length <= 1)}</> : page === 1 ? renderTable(1, amounts.rows.length, true) : <><ul className="invoice-conditions">{companyConditions.map(text => <li key={text}>{text}</li>)}</ul><div className="invoice-signature"><p>با تشکر: شهاب الدین آهوئی</p><img src={signature.url} alt="امضای شهاب الدین آهوئی" /></div></>}

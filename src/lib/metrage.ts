@@ -5,7 +5,7 @@ export type SpanWidth = 8 | 9 | 9.6;
 
 export interface Inputs {
   spans: number;
-  width: SpanWidth;
+  width: number;
   length: number;
   columnHeight: number; // 2.5..5
   structure: Structure;
