@@ -2,7 +2,7 @@ import { useEffect, useId, useState } from 'react';
 import { parseDimension } from '@/lib/numeric-input';
 import { validateDimensionDraft } from '@/lib/dimension-validation';
 
-export function DimensionInput({ value, onChange, min, integer = false, max, exclusiveMin = false, onValidityChange, error }: { value: number; onChange: (value: number) => void; min: number; integer?: boolean; max?: number; exclusiveMin?: boolean; onValidityChange?: (error: string | undefined) => void; error?: string }) {
+export function DimensionInput({ value, onChange, min, integer = false, max, exclusiveMin = false, onValidityChange, error }: { value: number; onChange: (value: number) => void; min: number; integer?: boolean; max?: number; exclusiveMin?: boolean; onValidityChange?: (error: string | undefined) => void; error?: string | undefined }) {
   const [draft, setDraft] = useState(String(value));
   const [draftError, setDraftError] = useState<string>();
   const id = useId();
