@@ -1,0 +1,18 @@
+import { Checkbox } from '@/components/ui/checkbox';
+import { quoteItems, type Selection, type Climate } from '@/lib/workbook-metrage';
+
+export function QuoteControls({ selected, onSelect, climate, onClimate, profit, onProfit }: { selected: Selection; onSelect: (s: Selection) => void; climate: Climate; onClimate: (c: Climate) => void; profit: number; onProfit: (n: number) => void }) {
+  const numberField = (label: string, key: 'altitude' | 'light' | 'temperatureRise' | 'effectiveHeight') => <label className="block space-y-1 text-sm"><span>{label}</span><input type="number" step="any" value={climate[key]} min={0} onChange={e => onClimate({ ...climate, [key]: Math.max(0, Number(e.target.value)) })} className="w-full rounded-md border border-input bg-background px-3 py-2" /></label>;
+  return <div className="space-y-4 border-t border-border pt-4">
+    <h2 className="font-display font-bold">اقلام پیش‌فاکتور</h2>
+    <div className="grid grid-cols-2 gap-3">{quoteItems.map(item => <label key={item.id} className="flex items-center gap-2 text-sm"><Checkbox checked={selected[item.id]} onCheckedChange={v => onSelect({ ...selected, [item.id]: v === true })} aria-label={`انتخاب ${item.title}`} />{item.title}</label>)}</div>
+    <label className="block space-y-1 text-sm"><span>درصد سود همه اقلام</span><input aria-label="درصد سود همه اقلام" type="number" min={0} step="0.1" value={profit} onChange={e => onProfit(Math.max(0, Number(e.target.value)))} className="w-full rounded-md border border-input bg-background px-3 py-2" /></label>
+    {(selected.cooling || selected.fan || selected.rollup || selected.cover) && <details className="border-y border-border py-2"><summary className="cursor-pointer text-sm font-semibold">مشخصات محاسبه پد و فن</summary><div className="mt-3 grid grid-cols-2 gap-3">{numberField('ارتفاع از دریا (متر)', 'altitude')}{numberField('نور منطقه (کیلو لوکس)', 'light')}{numberField('اختلاف دمای پد تا فن', 'temperatureRise')}{numberField('ارتفاع مؤثر هوا (متر)', 'effectiveHeight')}</div></details>}
+    {selected.heating && <div className="space-y-3">
+      <label className="block space-y-1 text-sm"><span>روش گرمایش</span><select className="w-full rounded-md border border-input bg-background p-2" value={climate.heatingMode} onChange={e => onClimate({ ...climate, heatingMode: e.target.value })}><option value="standard">محاسبه استاندارد اکسل</option><option value="ordinary">معمولی؛ هر ۸۰۰ متر مربع</option></select></label>
+      <label className="block space-y-1 text-sm"><span>پوشش مبنای گرمایش</span><select className="w-full rounded-md border border-input bg-background p-2" value={climate.heatingCover} onChange={e => onClimate({ ...climate, heatingCover: e.target.value })}><option value="plastic">پلاستیک</option><option value="polycarbonate">پلی کربنات</option><option value="glass">شیشه</option></select></label>
+      <label className="block space-y-1 text-sm"><span>حداقل دمای بیرون</span><select className="w-full rounded-md border border-input bg-background p-2" value={climate.outsideTemperature} onChange={e => onClimate({ ...climate, outsideTemperature: Number(e.target.value) })}>{[-14,-16,-18,-20].map(v => <option key={v} value={v}>{v}</option>)}</select></label>
+      <label className="block space-y-1 text-sm"><span>توان مشعل (کیلوکالری)</span><select className="w-full rounded-md border border-input bg-background p-2" value={climate.burnerPower} onChange={e => onClimate({ ...climate, burnerPower: Number(e.target.value) })}>{[300000,250000,150000].map(v => <option key={v} value={v}>{v}</option>)}</select></label>
+    </div>}
+  </div>;
+}
