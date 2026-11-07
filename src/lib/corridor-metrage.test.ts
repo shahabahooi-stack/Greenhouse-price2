@@ -27,7 +27,7 @@ describe('owner corridor engineering rules', () => {
     expect(corridorInputs({ ...p, length: 70.1 }).skylightButterfly).toBe(true);
     expect(corridorInputs({ ...p, length: 80, skylight: false }).skylightButterfly).toBe(true);
   });
-  it('adds exactly the workbook corridor skeleton and cover, profit once and invoice rial once', () => {
+  it('retains only seven explicit roof-window rows with profit and rial conversion once', () => {
     for (const length of [50, 80]) {
       const inputs = { ...p, length };
       const standaloneInputs = corridorInputs(inputs);
@@ -42,15 +42,17 @@ describe('owner corridor engineering rules', () => {
         expect(group.amount).toBeCloseTo(group.base * 1.15, 8);
       }
       const separate = combined.groups.find(g => g.id === 'corridor');
-      expect(separate?.materials.map(m => [m.qty, m.priceKey, m.unit])).toEqual(corridor.groups.flatMap(g => g.materials).map(m => [m.qty, m.priceKey, m.unit]));
-      expect(separate?.base).toBeCloseTo(corridor.groups.reduce((sum, g) => sum + g.base, 0), 8);
+      const windows = corridor.groups.flatMap(g => g.materials).filter(m => /^__excel_structure_window_4[0-6]$/.test(m.priceKey));
+      expect(separate?.materials.map(m => [m.qty, m.priceKey, m.unit])).toEqual(windows.map(m => [m.qty, m.priceKey, m.unit]));
+      expect(separate?.materials).toHaveLength(7);
+      expect(separate?.base).toBeCloseTo(windows.reduce((sum, m) => sum + m.amount, 0), 8);
       expect(separate?.amount).toBeCloseTo((separate?.base ?? 0) * 1.15, 8);
       expect(quoteProformaAmounts(combined).rows.find(r => r.id === 'corridor')?.amount).toBe(Math.round((separate?.amount ?? 0) * 10));
       expect(combined.squareMetres).toBe(27 * (length + 5));
       expect(quoteProformaAmounts(combined).total).toBe(combined.groups.reduce((sum, g) => sum + Math.round(g.amount * 10), 0));
       expect(separate?.materials.some(m => m.source.includes(length > 70 ? 'سازه با پنجره دوطرفه' : 'سازه با پنجره یکطرفه'))).toBe(true);
       expect(combined.issues.some(issue => issue.includes('مصالح اختصاصی کوریدور'))).toBe(false);
-      expect(combined.issues.some(issue => issue.includes('۱۱٫۲ متر (L4)'))).toBe(true);
+      expect(combined.issues.some(issue => issue.includes('منتظر تعریف آیتم‌به‌آیتم'))).toBe(true);
     }
   });
   it('keeps corridor quantities separate when width changes from 5 to 6 metres', () => {
@@ -59,7 +61,7 @@ describe('owner corridor engineering rules', () => {
       const q = calculateQuote(inputs, defaultSelection, defaultClimate, {}, 0, 'factory');
       const separate = q.groups.find(g => g.id === 'corridor');
       const standalone = calculateQuote(corridorInputs(inputs), defaultSelection, defaultClimate, {}, 0, 'factory');
-      expect(separate?.materials.map(m => m.qty)).toEqual(standalone.groups.flatMap(g => g.materials).map(m => m.qty));
+      expect(separate?.materials.map(m => m.qty)).toEqual(standalone.groups.flatMap(g => g.materials).filter(m => /^__excel_structure_window_4[0-6]$/.test(m.priceKey)).map(m => m.qty));
       expect(q.groups.filter(g => g.id !== 'corridor').flatMap(g => g.materials).some(m => m.id.startsWith('corridor-'))).toBe(false);
     }
   });

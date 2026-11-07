@@ -49,7 +49,7 @@ export const extraPrices = [
 export function calculateQuote(p: Inputs, selected: Selection, climate: Climate, prices: Record<string, number>, profit: number, metalType: MetalType = 'plated') {
   if (!hasCorridor(p)) return calculateSingleQuote(p, selected, climate, prices, profit, metalType);
   const half = calculateSingleQuote({ ...p, length: p.length / 2, reverseCorridor: false }, selected, climate, prices, profit, metalType);
-  const corridor = corridorWidth(p) > 0 ? calculateSingleQuote(corridorInputs(p), { ...defaultSelection, structure: selected.structure, cover: selected.cover }, climate, prices, profit, metalType) : undefined;
+  const corridor = corridorWidth(p) > 0 ? calculateSingleQuote({ ...corridorInputs(p), structure: 'spanish' }, { ...defaultSelection, structure: selected.structure, cover: false }, climate, prices, profit, metalType, true) : undefined;
   const squareMetres = area(p);
   const groups: QuoteGroup[] = half.groups.map(group => {
     const materials = [
@@ -62,14 +62,14 @@ export function calculateQuote(p: Inputs, selected: Selection, climate: Climate,
   });
   if (corridor && corridor.groups.length > 0) {
     const materials = corridor.groups.flatMap(group => group.materials.map(material => ({ ...material,
-      id: `corridor-${material.id}`, title: `${group.title} · ${material.title}`,
+      id: `corridor-${material.id}`, title: `پنجره سقفی · ${material.title}`,
       source: `${material.source} · ${corridorTitle(p)} · طول ${p.spans * p.width} متر` })));
     const base = materials.reduce((sum, material) => sum + material.amount, 0);
     const amount = base * (1 + Math.max(0, profit) / 100);
     groups.push({ id: 'corridor', title: corridorTitle(p), materials, base, amount, rate: squareMetres > 0 ? amount / squareMetres : 0 });
   }
   const issues = [...half.issues, ...(corridor?.issues ?? []).map(issue => `کوریدور معکوس: ${issue}`)];
-  if (selected.structure && corridor && p.structure === 'spanish') issues.push('کوریدور معکوس: فرمول پنجره‌دار اکسل طول کمان را ثابت ۱۱٫۲ متر (L4) و بخشی از شمارش دهانه‌ها را با ۹٫۶ متر (J2) محاسبه می‌کند؛ انطباق این روابط با عرض کوریدور نیازمند تأیید است.');
+  if (selected.structure || selected.cover) issues.push('متره کوریدور معکوس فعلاً فقط شامل اقلام مشخص پنجره سقفی است؛ سایر مصالح و سهم پنجره از ردیف‌های مشترک، منتظر تعریف آیتم‌به‌آیتم هستند.');
   if (corridorWidth(p) <= 0) issues.push('عرض کوریدور معکوس را بیشتر از صفر وارد کنید.');
   return { ...half, groups, total: groups.reduce((sum, group) => sum + group.amount, 0), squareMetres,
     metalFields: [...half.metalFields, ...(corridor?.metalFields ?? [])].filter((field, index, fields) => fields.findIndex(item => item.key === field.key) === index),
@@ -78,7 +78,7 @@ export function calculateQuote(p: Inputs, selected: Selection, climate: Climate,
   };
 }
 
-function calculateSingleQuote(p: Inputs, selected: Selection, climate: Climate, prices: Record<string, number>, profit: number, metalType: MetalType) {
+function calculateSingleQuote(p: Inputs, selected: Selection, climate: Climate, prices: Record<string, number>, profit: number, metalType: MetalType, corridorWindowOnly = false) {
   // Workbook prices are deliberately cleared: only admin-entered toman prices are used.
   const data = structuredClone(workbook) as Record<string, (string | number | null)[][]>;
   const engine = HyperFormula.buildFromSheets(data, { licenseKey: 'gpl-v3' });
@@ -141,6 +141,9 @@ function calculateSingleQuote(p: Inputs, selected: Selection, climate: Climate, 
     if (p.skylight) issues.add('ارجاع قیمت‌های سازه پنجره‌دار با نام اجناس همخوان نیست؛ قیمت این اقلام باید جداگانه تأیید و ثبت شود.');
     const end = p.skylight ? 46 : 43;
     for (let r = 3; r <= end; r++) {
+      // Only explicitly window-specific rows survive the owner's corridor reset.
+      // Mixed pipe/hardware rows need owner-approved window quantities before inclusion.
+      if (corridorWindowOnly && r < 40) continue;
       const title = String(data[sheet]?.[r - 1]?.[0] ?? '');
       if (!title) continue;
       let qty = read(sheet, `B${r}`);
