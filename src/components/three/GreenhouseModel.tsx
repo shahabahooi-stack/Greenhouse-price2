@@ -9,7 +9,7 @@ import { totalLength, hasCorridor, corridorWidth, gutterRuns } from '@/lib/green
 import { Button } from '@/components/ui/button';
 import { RotateCcw, Layers, Orbit} from 'lucide-react';
 
-type Palette = { sky: string; ground: string; steel: string; cover: string; light: string; leaf: string };
+type Palette = { sky: string; ground: string; steel: string; cover: string; light: string; leaf: string; block: string; concrete: string };
 const fa = (n: number) => new Intl.NumberFormat('fa-IR', { maximumFractionDigits: 1 }).format(n);
 function cssColor(name: string, ctx: CanvasRenderingContext2D) {
   ctx.fillStyle = getComputedStyle(document.documentElement).getPropertyValue(name).trim();
@@ -27,6 +27,11 @@ function buildModel(p: Inputs, slope: number) {
   const pieces: BufferGeometry[] = [];
   const roofs: BufferGeometry[] = [];
   const W = p.width * p.spans, L = totalLength(p);
+  // Masonry: 1 m perimeter block wall (20 cm thick) and a concrete pad footing under every column.
+  const walls: BufferGeometry[] = [], footings: BufferGeometry[] = [];
+  const WALL_H = 1, WALL_T = .2, FOOT = .6;
+  const box = (out: BufferGeometry[], w: number, hgt: number, d: number, x: number, y: number, z: number) => { const g = new BoxGeometry(w, hgt, d); g.translate(x, y, z); out.push(g); };
+  const footing = (x: number, z: number) => box(footings, FOOT, .25, FOOT, x, .05, z);
   // Cylinders are oriented between exact endpoints rather than guessed angles.
   // square=true draws an 80x80 box profile (4-sided prism, rotated so faces align).
   const bar = (a: Vector3, b: Vector3, radius = .055, square = false) => {
@@ -58,10 +63,10 @@ function buildModel(p: Inputs, slope: number) {
     const sideZ = stations(sp ? 2.5 : 3), midZ = stations(sp ? 5 : 3);
     const z0 = run.start, z1 = run.start + run.length;
     for (const z of sideZ) {
-      for (const s of [0, p.spans]) bar(new Vector3(s * p.width, 0, z), new Vector3(s * p.width, h(z), z), .07);
+      for (const s of [0, p.spans]) { bar(new Vector3(s * p.width, 0, z), new Vector3(s * p.width, h(z), z), .07); footing(s * p.width, z); }
       for (let s = 0; s < p.spans; s++) pieces.push(new TubeGeometry(roofArch(s, h(z), z), 24, .05, 5, false));
     }
-    for (const z of midZ) for (let s = 1; s < p.spans; s++) bar(new Vector3(s * p.width, 0, z), new Vector3(s * p.width, h(z), z), .07);
+    for (const z of midZ) for (let s = 1; s < p.spans; s++) { bar(new Vector3(s * p.width, 0, z), new Vector3(s * p.width, h(z), z), .07); footing(s * p.width, z); }
     // Gutters along every column line, with a downpipe at the low end and an end cap at the high end.
     const low = run.to, high = run.from;
     for (let s = 0; s <= p.spans; s++) {
@@ -75,6 +80,10 @@ function buildModel(p: Inputs, slope: number) {
       bar(new Vector3(x - .15, h(high) + .1, high), new Vector3(x + .15, h(high) + .1, high), .05);
     }
     // Gable facade profiles and a tie beam at gutter height, on both ends.
+    // Block walls: both long sides of this run and both gable ends.
+    box(walls, WALL_T, WALL_H, run.length, -WALL_T / 2 - .05, WALL_H / 2, z0 + run.length / 2);
+    box(walls, WALL_T, WALL_H, run.length, W + WALL_T / 2 + .05, WALL_H / 2, z0 + run.length / 2);
+    for (const z of [z0, z1]) box(walls, W + 2 * WALL_T + .1, WALL_H, WALL_T, W / 2, WALL_H / 2, z + (z === z0 ? -1 : 1) * (WALL_T / 2 + .05));
     for (const z of [z0, z1]) {
       bar(new Vector3(0, h(z), z), new Vector3(p.width * p.spans, h(z), z), .05);
       for (let s = 0; s < p.spans; s++) {
@@ -122,8 +131,9 @@ function buildModel(p: Inputs, slope: number) {
   }
   const frames = mergeGeometries(pieces);
   const cover = mergeGeometries(roofs);
-  pieces.forEach(g => g.dispose()); roofs.forEach(g => g.dispose());
-  return { frames, cover, W, L };
+  const wall = mergeGeometries(walls), foot = mergeGeometries(footings);
+  [...pieces, ...roofs, ...walls, ...footings].forEach(g => g.dispose());
+  return { frames, cover, wall, foot, W, L };
 }
 
 import { Quaternion, PerspectiveCamera } from 'three';
@@ -138,7 +148,7 @@ function Scene({ p, slope, palette, shell, rotate, controls, view }: { p: Inputs
     controls.current?.target.set(0, p.columnHeight / 2, 0);
     controls.current?.update();
   }, [camera, controls, extent, p.columnHeight, view, size.width, size.height]);
-  useEffect(() => () => { model.frames?.dispose(); model.cover?.dispose(); }, [model]);
+  useEffect(() => () => { model.frames?.dispose(); model.cover?.dispose(); model.wall?.dispose(); model.foot?.dispose(); }, [model]);
   useFrame(() => { gl.domElement.parentElement?.setAttribute('data-scene-ready', 'true'); });
   const texture = useMemo(() => {
     const c = document.createElement('canvas'); c.width = c.height = 128;
@@ -151,6 +161,18 @@ function Scene({ p, slope, palette, shell, rotate, controls, view }: { p: Inputs
     const tex = new CanvasTexture(c); tex.wrapS = tex.wrapT = RepeatWrapping; tex.repeat.set(25, 25); tex.colorSpace = SRGBColorSpace; return tex;
   }, [palette]);
   useEffect(() => () => texture.dispose(), [texture]);
+  // Block coursing texture: 40x20 cm blocks with mortar joints.
+  const blockTex = useMemo(() => {
+    const c = document.createElement('canvas'); c.width = 128; c.height = 64;
+    const ctx = c.getContext('2d');
+    if (ctx) {
+      ctx.fillStyle = palette.concrete; ctx.fillRect(0, 0, 128, 64);
+      ctx.fillStyle = palette.block;
+      for (let r = 0; r < 2; r++) for (let i = -1; i < 2; i++) ctx.fillRect(i * 64 + (r ? 32 : 0) + 2, r * 32 + 2, 60, 28);
+    }
+    const tex = new CanvasTexture(c); tex.wrapS = tex.wrapT = RepeatWrapping; tex.repeat.set(Math.max(model.W, model.L) / .8, 2.5); tex.colorSpace = SRGBColorSpace; return tex;
+  }, [palette, model]);
+  useEffect(() => () => blockTex.dispose(), [blockTex]);
   return <>
     <color attach="background" args={[palette.sky]} />
     <ambientLight intensity={.8} />
@@ -159,6 +181,8 @@ function Scene({ p, slope, palette, shell, rotate, controls, view }: { p: Inputs
     <mesh rotation-x={-Math.PI / 2} position={[0, -.12, 0]}><planeGeometry args={[extent * 8, extent * 8]} /><meshStandardMaterial map={texture} roughness={1} /></mesh>
     <group position={[-model.W / 2, 0, -model.L / 2]}>
       {model.frames && <mesh geometry={model.frames}><meshStandardMaterial color={palette.steel} metalness={.78} roughness={.32} /></mesh>}
+      {model.wall && <mesh geometry={model.wall}><meshStandardMaterial map={blockTex} roughness={.95} /></mesh>}
+      {model.foot && <mesh geometry={model.foot}><meshStandardMaterial color={palette.concrete} roughness={.9} /></mesh>}
       {shell && model.cover && <mesh geometry={model.cover}><meshStandardMaterial color={palette.cover} transparent opacity={.2} side={DoubleSide} depthWrite={false} roughness={.22} metalness={.12} /></mesh>}
       {hasCorridor(p) && <mesh position={[model.W / 2, -.03, p.length / 2 + corridorWidth(p) / 2]}><boxGeometry args={[model.W, .08, corridorWidth(p)]} /><meshStandardMaterial color={palette.cover} roughness={.7} /></mesh>}
     </group>
@@ -171,7 +195,7 @@ export default function GreenhouseModel({ p, slope }: { p: Inputs; slope: number
   const controls = useRef<OrbitType>(null);
   useEffect(() => {
     const ctx = document.createElement('canvas').getContext('2d', { willReadFrequently: true });
-    if (ctx) setPalette({ sky: cssColor('--scene-sky', ctx), ground: cssColor('--scene-ground', ctx), steel: cssColor('--scene-steel', ctx), cover: cssColor('--scene-cover', ctx), light: cssColor('--scene-light', ctx), leaf: cssColor('--scene-leaf', ctx) });
+    if (ctx) setPalette({ sky: cssColor('--scene-sky', ctx), ground: cssColor('--scene-ground', ctx), steel: cssColor('--scene-steel', ctx), cover: cssColor('--scene-cover', ctx), light: cssColor('--scene-light', ctx), leaf: cssColor('--scene-leaf', ctx), block: cssColor('--scene-block', ctx), concrete: cssColor('--scene-concrete', ctx) });
   }, []);
   return <div className="relative w-full" dir="rtl">
     <div className="flex flex-wrap items-center gap-2 px-3 py-3">
