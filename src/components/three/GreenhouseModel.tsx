@@ -44,13 +44,49 @@ function buildModel(p: Inputs, slope: number) {
   };
   for (const run of gutterRuns(p)) {
     const h = (z: number) => p.columnHeight - (slope / 100) * (run.to > run.from ? z - run.start : run.start + run.length - z);
-    const count = Math.min(100, Math.ceil(run.length / 2.5));
-    for (let i = 0; i <= count; i++) {
-      const z = run.start + run.length * i / count;
-      for (let s = 0; s <= p.spans; s++) bar(new Vector3(s * p.width, 0, z), new Vector3(s * p.width, h(z), z), .07);
+    // Column spacing: Iranian 3 m on every line; Spanish 2.5 m on side lines, 5 m on middle lines.
+    const sp = p.structure === 'spanish';
+    const stations = (step: number) => {
+      const n = Math.max(1, Math.min(100, Math.ceil(run.length / step)));
+      return Array.from({ length: n + 1 }, (_, i) => run.start + run.length * i / n);
+    };
+    const sideZ = stations(sp ? 2.5 : 3), midZ = stations(sp ? 5 : 3);
+    const z0 = run.start, z1 = run.start + run.length;
+    for (const z of sideZ) {
+      for (const s of [0, p.spans]) bar(new Vector3(s * p.width, 0, z), new Vector3(s * p.width, h(z), z), .07);
       for (let s = 0; s < p.spans; s++) pieces.push(new TubeGeometry(arch(s * p.width, p.width, h(z), z), 24, .05, 5, false));
     }
-    for (let s = 0; s <= p.spans; s++) bar(new Vector3(s * p.width, h(run.start), run.start), new Vector3(s * p.width, h(run.start + run.length), run.start + run.length), .09);
+    for (const z of midZ) for (let s = 1; s < p.spans; s++) bar(new Vector3(s * p.width, 0, z), new Vector3(s * p.width, h(z), z), .07);
+    // Gutters along every column line, with a downpipe at the low end and an end cap at the high end.
+    const low = run.to, high = run.from;
+    for (let s = 0; s <= p.spans; s++) {
+      const x = s * p.width;
+      bar(new Vector3(x, h(z0), z0), new Vector3(x, h(z1), z1), .12);
+      bar(new Vector3(x, h(low), low), new Vector3(x, 0, low), .06);
+      bar(new Vector3(x - .15, h(high) + .1, high), new Vector3(x + .15, h(high) + .1, high), .05);
+    }
+    // Gable facade profiles and a tie beam at gutter height, on both ends.
+    for (const z of [z0, z1]) {
+      bar(new Vector3(0, h(z), z), new Vector3(p.width * p.spans, h(z), z), .05);
+      for (let s = 0; s < p.spans; s++) {
+        const a = arch(s * p.width, p.width, h(z), z);
+        for (const t of [.2, .4, .5, .6, .8]) { const pt = a.getPoint(t); bar(new Vector3(pt.x, 0, z), pt, .045); }
+      }
+    }
+    // Bracing: X braces in the first and last bays of both side walls and the roof.
+    const bays = [[sideZ[0], sideZ[1]], [sideZ[sideZ.length - 2], sideZ[sideZ.length - 1]]];
+    for (const [za, zb] of bays) {
+      if (za === undefined || zb === undefined) continue;
+      for (const s of [0, p.spans]) {
+        const x = s * p.width;
+        bar(new Vector3(x, .2, za), new Vector3(x, h(zb), zb), .03);
+        bar(new Vector3(x, .2, zb), new Vector3(x, h(za), za), .03);
+      }
+      for (let s = 0; s < p.spans; s++) {
+        const A = arch(s * p.width, p.width, h(za), za), B = arch(s * p.width, p.width, h(zb), zb);
+        for (const [ta, tb] of [[.1, .45], [.45, .1], [.55, .9], [.9, .55]] as const) bar(A.getPoint(ta), B.getPoint(tb), .028);
+      }
+    }
     for (let s = 0; s < p.spans; s++) {
       const a = arch(s * p.width, p.width, h(run.start), run.start).getPoints(32);
       const b = arch(s * p.width, p.width, h(run.start + run.length), run.start + run.length).getPoints(32);
