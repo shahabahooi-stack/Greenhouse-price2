@@ -1,5 +1,5 @@
 # Excel metrage integration
-- [ ] Redesign dimensions and quote selection to match the company header; verify input, item selection and mobile layout without changing formulas.
+- [x] Redesign dimensions and quote selection to match the company header; verify Persian-number input, corridor, window, item selection, profit and desktop/mobile layout; 16 calculation tests pass.
 - [x] Polish the company header and tab navigation while preserving the logo and existing calculations; verify desktop/mobile and tab switching.
 - [x] Import owner connector blanks, shared thickness pricing and project sheet totals; test dimensions and separate pipe pricing.
 - [x] Show Iranian-only price fields by selected structure; use thousand toman for entry/displays while preserving final rial amounts; test conversions and UI flow.
