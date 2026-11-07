@@ -1,6 +1,9 @@
 import { useState } from "react";
 import type { Inputs } from "@/lib/metrage";
-import { corridorWidth, greenhouseSegments, hasCorridor, totalLength } from '@/lib/greenhouse-layout';
+import { corridorWidth, greenhouseSegments, gutterRuns, hasCorridor, totalLength } from '@/lib/greenhouse-layout';
+import { DrawingDimension } from './DrawingDimension';
+import { GreenhouseSide } from './GreenhouseSide';
+import { Button } from '@/components/ui/button';
 
 const fa = (n: number, d = 1) => new Intl.NumberFormat("fa-IR", { maximumFractionDigits: d }).format(n);
 const CROWN_RISE = 2.4;
@@ -11,22 +14,22 @@ function positions(len: number, step: number) {
 }
 
 export function GreenhouseDrawings({ p }: { p: Inputs }) {
-  const [view, setView] = useState<"plan" | "front">("plan");
+  const [view, setView] = useState<"plan" | "front" | "side">("plan");
   const [gutterSlope, setGutterSlope] = useState(0.3); // شیب طولی ناودان ٪
   return (
     <div className="overflow-hidden rounded-2xl border border-border bg-card shadow-soft">
-      <div className="flex gap-1 border-b border-border bg-secondary p-1.5">
-        {([["plan", "پلان فونداسیون (بالا)"], ["front", "نمای روبرو"]] as const).map(([v, l]) => (
-          <button key={v} onClick={() => setView(v)} className={`flex-1 rounded-lg px-3 py-2 text-sm font-semibold transition ${view === v ? "bg-card text-primary shadow" : "text-muted-foreground"}`}>{l}</button>
+      <div className="flex flex-wrap gap-1 border-b border-border bg-secondary p-1.5">
+        {([["plan", "پلان فونداسیون (بالا)"], ["front", "نمای روبرو"], ["side", "نمای کنار"]] as const).map(([v, l]) => (
+          <Button key={v} variant={view === v ? 'default' : 'ghost'} onClick={() => setView(v)} className="flex-1" size="sm">{l}</Button>
         ))}
       </div>
       <div className="border-b border-border bg-muted/40 px-3 py-2" dir="rtl">
-        <label className="flex items-center gap-2 text-sm">شیب طولی ناودان (٪)
+        <label className="flex flex-wrap items-center gap-2 text-sm">شیب طولی ناودان (٪)
           <input type="number" step="0.1" min={0} className="w-20 rounded-lg border border-input bg-background px-2 py-1 text-sm tabular-nums" value={gutterSlope} onChange={(e) => setGutterSlope(Number(e.target.value))} />
-          <span className="text-xs text-muted-foreground">اختلاف تراز دو سر ناودان: {fa((gutterSlope * p.length) / 100, 2)} متر</span>
+          <span className="text-xs text-muted-foreground">اختلاف تراز {hasCorridor(p) ? 'هر سازه تا کوریدور' : 'دو سر ناودان'}: {fa((gutterSlope * p.length / (hasCorridor(p) ? 2 : 1)) / 100, 2)} متر</span>
         </label>
       </div>
-      <div className="p-3" dir="ltr">{view === "plan" ? <Plan p={p} gutterSlope={gutterSlope} /> : <Front p={p} />}</div>
+      <div className="p-3" dir="ltr">{view === "plan" ? <Plan p={p} gutterSlope={gutterSlope} /> : view === 'side' ? <GreenhouseSide p={p} slope={gutterSlope} /> : <Front p={p} />}</div>
     </div>
   );
 }
@@ -38,7 +41,7 @@ function Plan({ p, gutterSlope }: { p: Inputs; gutterSlope: number }) {
   const segments = greenhouseSegments(p);
   const side = segments.flatMap(segment => positions(segment.length, sp ? 2.5 : 3).map(y => y + segment.start));
   const mid = segments.flatMap(segment => positions(segment.length, sp ? 5 : 3).map(y => y + segment.start));
-  const pad = 110;
+  const pad = 190;
   const s = Math.min(700 / W, 900 / L);
   const w = W * s, h = L * s;
   const lines = Array.from({ length: p.spans + 1 }, (_, i) => i * p.width);
@@ -67,12 +70,18 @@ function Plan({ p, gutterSlope }: { p: Inputs; gutterSlope: number }) {
           <text direction="rtl" unicodeBidi="plaintext" key={i} x={pad + (i + 0.5) * p.width * s} y={pad - 25} textAnchor="middle" className="fill-foreground" fontSize={13 * k}>{fa(p.width)} m</text>
         ))}
         <text direction="rtl" unicodeBidi="plaintext" x={pad + w / 2} y={pad + h + 70} textAnchor="middle" className="fill-primary" fontSize={15 * k} fontWeight={700}>{fa(W)} m</text>
-        <text direction="rtl" unicodeBidi="plaintext" x={pad - 55} y={pad + h / 2} textAnchor="middle" className="fill-primary" fontSize={15 * k} fontWeight={700} transform={`rotate(-90 ${pad - 55} ${pad + h / 2})`}>{fa(L)} m</text>
+        <DrawingDimension x1={pad - 130} y1={pad + h} x2={pad - 130} y2={pad} label={`طول کل ${fa(L)} م`} fontSize={15 * k} offset={-35} />
+        {hasCorridor(p) && <>
+          {segments.map((segment, index) => <DrawingDimension key={index} x1={pad - 40} y1={pad + (segment.start + segment.length) * s} x2={pad - 40} y2={pad + segment.start * s} label={`سازه ${fa(segment.length)} م`} fontSize={13 * k} offset={-25} />)}
+          <DrawingDimension x1={pad - 40} y1={pad + (p.length / 2 + corridorWidth(p)) * s} x2={pad - 40} y2={pad + p.length / 2 * s} label={`${fa(corridorWidth(p))} م`} fontSize={12 * k} offset={-25} />
+        </>}
         {/* gutter slope arrow along length */}
         {gutterSlope > 0 && (
           <g>
-            <line x1={pad + w + 30} y1={pad} x2={pad + w + 30} y2={pad + h} className="stroke-accent-foreground" strokeWidth={2.5} markerEnd="url(#garr)" />
-            <text direction="rtl" unicodeBidi="plaintext" x={pad + w + 48} y={pad + h / 2} textAnchor="middle" className="fill-accent-foreground" fontSize={12 * k} fontWeight={700} transform={`rotate(-90 ${pad + w + 48} ${pad + h / 2})`}>شیب ناودان {fa(gutterSlope)}٪</text>
+            {gutterRuns(p).map((run, index) => <g key={index} data-testid={`plan-slope-${index}`}>
+              <line x1={pad + w + 30} y1={pad + run.from * s} x2={pad + w + 30} y2={pad + run.to * s} className="stroke-accent-foreground" strokeWidth={2.5} markerEnd="url(#garr)" />
+              <text direction="rtl" unicodeBidi="plaintext" x={pad + w + 65} y={pad + (run.start + run.length / 2) * s} textAnchor="middle" className="fill-accent-foreground" fontSize={12 * k} fontWeight={700} transform={`rotate(-90 ${pad + w + 65} ${pad + (run.start + run.length / 2) * s})`}>شیب ناودان {fa(gutterSlope)}٪</text>
+            </g>)}
             <defs>
               <marker id="garr" markerWidth="8" markerHeight="8" refX="4" refY="4" orient="auto">
                 <path d="M0 0 L8 4 L0 8Z" className="fill-accent-foreground" />
@@ -82,7 +91,7 @@ function Plan({ p, gutterSlope }: { p: Inputs; gutterSlope: number }) {
         )}
       </svg>
       <p className="mt-2 text-center text-sm text-muted-foreground" dir="rtl">
-        {fa(count, 0)} پایه · کناری هر {fa(sp ? 2.5 : 3)} متر · میانی هر {fa(sp ? 5 : 3)} متر · فونداسیون ۶۰×۶۰×۸۰ سانت{gutterSlope > 0 ? ` · شیب طولی ناودان ${fa(gutterSlope)}٪ (اختلاف تراز ${fa((gutterSlope * L) / 100, 2)} متر)` : ""}
+        {fa(count, 0)} پایه · کناری هر {fa(sp ? 2.5 : 3)} متر · میانی هر {fa(sp ? 5 : 3)} متر · فونداسیون ۶۰×۶۰×۸۰ سانت{gutterSlope > 0 ? ` · شیب طولی ناودان ${fa(gutterSlope)}٪ (اختلاف تراز ${hasCorridor(p) ? 'هر سازه ' : ''}${fa((gutterSlope * p.length / (hasCorridor(p) ? 2 : 1)) / 100, 2)} متر)` : ""}
       </p>
     </>
   );

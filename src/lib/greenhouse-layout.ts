@@ -8,3 +8,9 @@ export function greenhouseSegments(p: LayoutInputs) {
   if (!hasCorridor(p)) return [{ start: 0, length: p.length }];
   return [{ start: 0, length: p.length / 2 }, { start: p.length / 2 + corridorWidth(p), length: p.length / 2 }];
 }
+export function gutterRuns(p: LayoutInputs) {
+  return greenhouseSegments(p).map((segment, index) => {
+    const end = segment.start + segment.length;
+    return { ...segment, from: hasCorridor(p) && index === 1 ? end : segment.start, to: hasCorridor(p) && index === 1 ? segment.start : end };
+  });
+}
