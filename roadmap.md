@@ -1,4 +1,5 @@
 # Excel metrage integration
+- [x] Show per-rate update dates in Tehran time, unknown legacy dates and advisory warnings after seven days; 9 tests pass; verify edit, confirmation, mobile display and reload persistence.
 - [x] Show only selected quote price dependencies, retaining shared sheet rates and missing metal factors; 14 tests pass; verify empty selection, construction/heating filtering and saved rate retention in mobile UI.
 - [x] Validate numeric drafts and shared dimensions; block price calculation, AI review and issuance until corrected; verify Persian input, field errors and recovery on mobile; validate dimensions in the existing server review schema.
 - [x] Redesign dimensions and quote selection to match the company header; verify Persian-number input, corridor, window, item selection, profit and desktop/mobile layout; 16 calculation tests pass.
