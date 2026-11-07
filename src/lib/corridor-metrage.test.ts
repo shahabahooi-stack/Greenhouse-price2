@@ -46,6 +46,7 @@ describe('owner corridor engineering rules', () => {
       expect(quoteProformaAmounts(combined).total).toBe(combined.groups.reduce((sum, g) => sum + Math.round(g.amount * 10), 0));
       expect(combined.groups[0]?.materials.some(m => m.source.includes(length > 70 ? 'سازه با پنجره دوطرفه' : 'سازه با پنجره یکطرفه'))).toBe(true);
       expect(combined.issues.some(issue => issue.includes('مصالح اختصاصی کوریدور'))).toBe(false);
+      expect(combined.issues.some(issue => issue.includes('۱۱٫۲ متر (L4)'))).toBe(true);
     }
   });
   it('does not quote corridor equipment or unselected skeleton/cover', () => {

@@ -64,6 +64,7 @@ export function calculateQuote(p: Inputs, selected: Selection, climate: Climate,
     return { ...group, materials, base, amount, rate: squareMetres > 0 ? amount / squareMetres : 0 };
   });
   const issues = [...half.issues, ...(corridor?.issues ?? []).map(issue => `کوریدور معکوس: ${issue}`)];
+  if (selected.structure && corridor && p.structure === 'spanish') issues.push('کوریدور معکوس: فرمول پنجره‌دار اکسل طول کمان را ثابت ۱۱٫۲ متر (L4) و بخشی از شمارش دهانه‌ها را با ۹٫۶ متر (J2) محاسبه می‌کند؛ انطباق این روابط با عرض کوریدور نیازمند تأیید است.');
   if (corridorWidth(p) <= 0) issues.push('عرض کوریدور معکوس را بیشتر از صفر وارد کنید.');
   return { ...half, groups, total: groups.reduce((sum, group) => sum + group.amount, 0), squareMetres,
     metalFields: [...half.metalFields, ...(corridor?.metalFields ?? [])].filter((field, index, fields) => fields.findIndex(item => item.key === field.key) === index),
