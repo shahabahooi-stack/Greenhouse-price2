@@ -187,7 +187,7 @@ function Scene({ p, slope, palette, shell, rotate, controls, view }: { p: Inputs
       const tones = [1.06, .97, 1.12, .92];
       for (let r = 0; r < 2; r++) for (let i = -1; i < 2; i++) {
         const x = i * BW + (r ? BW / 2 : 0) + 3, y = r * BH + 3, w = BW - 6, h = BH - 6;
-        const t = tones[(r * 2 + i + 4) % tones.length];
+        const t = tones[(r * 2 + i + 4) % tones.length] ?? 1;
         // Face gradient: bright at the top edge, falling into shadow at the bottom.
         const g = ctx.createLinearGradient(0, y, 0, y + h);
         g.addColorStop(0, shade(palette.block, 1.22 * t));
