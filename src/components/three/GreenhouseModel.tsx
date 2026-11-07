@@ -11,16 +11,21 @@ import { RotateCcw, Layers, Orbit} from 'lucide-react';
 
 type Palette = { sky: string; ground: string; steel: string; cover: string; light: string; leaf: string; block: string; concrete: string };
 const fa = (n: number) => new Intl.NumberFormat('fa-IR', { maximumFractionDigits: 1 }).format(n);
+// Last-resort colour when a theme token cannot be read at all; never a design colour of its own.
+const FALLBACK = 'rgb(128,128,128)';
 function cssColor(name: string, ctx: CanvasRenderingContext2D) {
-  ctx.fillStyle = getComputedStyle(document.documentElement).getPropertyValue(name).trim();
+  const token = getComputedStyle(document.documentElement).getPropertyValue(name).trim();
+  if (!token) return FALLBACK;
+  ctx.fillStyle = token;
   ctx.fillRect(0, 0, 1, 1);
   const [r, g, b] = ctx.getImageData(0, 0, 1, 1).data;
   return `rgb(${r},${g},${b})`;
 }
 // Lighten (k>1) or darken (k<1) an "rgb(r,g,b)" string, clamped to the display range.
-const shade = (rgb: string, k: number) => {
-  const m = rgb.match(/\d+/g)?.map(Number) ?? [128, 128, 128];
-  return `rgb(${m.slice(0, 3).map(v => Math.max(0, Math.min(255, Math.round(v * k)))).join(',')})`;
+const shade = (rgb: string | undefined, k: number) => {
+  const parts = rgb?.match(/\d+/g)?.map(Number) ?? [];
+  if (parts.length < 3) return FALLBACK;
+  return `rgb(${parts.slice(0, 3).map(v => Math.max(0, Math.min(255, Math.round(v * k)))).join(',')})`;
 };
 function arch(x: number, width: number, height: number, z: number) {
   const curve = new CurvePath<Vector3>();
@@ -152,7 +157,18 @@ function buildModel(p: Inputs, slope: number) {
 }
 
 import { Quaternion, PerspectiveCamera } from 'three';
-function Scene({ p, slope, palette, shell, rotate, controls, view }: { p: Inputs; slope: number; palette: Palette; shell: boolean; rotate: boolean; controls: React.RefObject<OrbitType | null>; view: number }) {
+function Scene({ p, slope, palette: raw, shell, rotate, controls, view }: { p: Inputs; slope: number; palette: Palette; shell: boolean; rotate: boolean; controls: React.RefObject<OrbitType | null>; view: number }) {
+  // A palette entry can be missing (e.g. state kept from an earlier module version), so every entry falls back to a sibling token instead of crashing the scene.
+  const palette = useMemo<Palette>(() => ({
+    sky: raw.sky || raw.cover || FALLBACK,
+    ground: raw.ground || raw.leaf || FALLBACK,
+    steel: raw.steel || FALLBACK,
+    cover: raw.cover || raw.sky || FALLBACK,
+    light: raw.light || FALLBACK,
+    leaf: raw.leaf || raw.ground || FALLBACK,
+    block: raw.block || raw.ground || FALLBACK,
+    concrete: raw.concrete || raw.block || raw.ground || FALLBACK,
+  }), [raw]);
   const model = useMemo(() => buildModel(p, slope), [p, slope]);
   const { camera, gl, size } = useThree();
   const extent = Math.max(model.W, model.L, 15);
