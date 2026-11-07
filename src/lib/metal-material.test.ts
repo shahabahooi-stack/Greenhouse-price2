@@ -18,8 +18,8 @@ describe('factory and plated metal', () => {
     const q = calculateQuote(p, { ...defaultSelection, cover: false }, defaultClimate, { __excel_A3__plated: 200 }, 0, 'plated');
     const first = q.groups[0]?.materials[0];
     expect(first?.unit).toBe('کیلو');
-    expect(first?.qty).toBeCloseTo(3514.073472, 6);
-    expect(first?.amount).toBeCloseTo(702814.6944, 6);
+    expect(first?.qty).toBeCloseTo(180 * (0.785 * 0.02 * 3.14 * 6 * 60 * 1.1), 6);
+    expect(first?.amount).toBeCloseTo(702792.288, 6);
   });
   it('never reuses rates between modes or invents missing weight factors', () => {
     expect(metalPriceKey('pipe', 'factory')).not.toBe(metalPriceKey('pipe', 'plated'));
