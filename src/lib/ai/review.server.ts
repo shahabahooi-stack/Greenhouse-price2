@@ -22,7 +22,7 @@ export async function handleReview(request: Request) {
   const parsed = reviewSchema.safeParse(await request.json().catch(() => null));
   if (!parsed.success) return Response.json({ error: 'مشخصات یا یادداشت ارسال‌شده معتبر نیست.' }, { status: 400 });
   const { supabaseAdmin } = await import('@/integrations/supabase/client.server');
-  const stateKey = 'openai/gpt-6-astra:responses';
+  const stateKey = 'greenhouse-review-responses';
   const { data: state, error: stateError } = await supabaseAdmin.from('ai_review_gateway_state').select('blocked,status,message').eq('id', stateKey).maybeSingle();
   if (stateError) return Response.json({ error: 'وضعیت اتصال هوشمند قابل بررسی نیست.' }, { status: 503 });
   if (state?.blocked) return Response.json({ error: state.message }, { status: state.status });
@@ -67,7 +67,7 @@ export async function handleReview(request: Request) {
       if (!text) emit({ error: 'مدل گزارشی ارائه نکرد؛ بازبینی انجام نشده است.' });
       emit({ done: true }); controller.close();
     } catch { emit({ error: 'بازبینی متوقف شد؛ گزارش ناقص است.' }); controller.close(); }
-  }, cancel: () => iterator.return?.() });
+  }, cancel: async () => { await iterator.return?.(); } });
   const headers = new Headers({ 'Content-Type': 'application/x-ndjson', 'Cache-Control': 'no-store, no-transform' });
   const id = run.getRunId(); if (id) headers.set('X-Lovable-AIG-Run-ID', id);
   return new Response(body, { headers });
