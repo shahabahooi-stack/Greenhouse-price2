@@ -8,10 +8,13 @@ describe('factory and plated metal', () => {
   const catalogue = [{ key: 'pipe', title: 'لوله', unit: 'کیلو' }, { key: 'pvc', title: 'لوله PVC', unit: 'متر' }];
   const metals = [{ key: 'pipe__factory', title: 'لوله فابریک', unit: 'متر' }, { key: 'pipe__plated', title: 'لوله آبکاری', unit: 'کیلو' }, { key: 'pipe__kg_per_metre', title: 'وزن لوله', unit: 'کیلو / متر' }];
   it('asks only for per-metre factory metal prices without changing PVC units', () => {
-    expect(selectedPriceFields(catalogue, metals, 'factory')).toEqual([catalogue[1], metals[0]]);
+    expect(selectedPriceFields(catalogue, metals, 'factory')).toEqual([metals[0], catalogue[1]]);
   });
   it('asks for kilogram plated prices and their weight factor without factory rates', () => {
-    expect(selectedPriceFields(catalogue, metals, 'plated')).toEqual([catalogue[1], metals[1], metals[2]]);
+    expect(selectedPriceFields(catalogue, metals, 'plated')).toEqual([metals[1], metals[2], catalogue[1]]);
+  });
+  it('uses metre prices for inactive catalogue steel pipes and profiles too', () => {
+    expect(selectedPriceFields([{ key: '__excel_A4', title: 'لوله 60*1.5', unit: 'کیلو' }], [], 'factory')).toEqual([{ key: '__excel_A4__factory', title: 'لوله 60*1.5 — ورق فابریک', unit: 'متر' }]);
   });
   it('prices factory metal by linear metres', () => {
     expect(metalQuantity(60, 2, 'factory')).toEqual({ qty: 60, unit: 'متر', valid: true });
