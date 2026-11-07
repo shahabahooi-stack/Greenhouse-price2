@@ -2,6 +2,7 @@ import { HyperFormula, CellError } from 'hyperformula';
 import workbook from './workbook-data.json';
 import { area, computeBOM, type Inputs } from './metrage';
 import { metalLabels, metalPriceKey, metalQuantity, metalWeightKey, type MetalType } from './metal-material';
+import { hasCorridor, corridorWidth } from './greenhouse-layout';
 
 export const quoteItems = [
   { id: 'structure', title: 'اسکلت و اتصالات' },
@@ -45,6 +46,23 @@ export const extraPrices = [
 ];
 
 export function calculateQuote(p: Inputs, selected: Selection, climate: Climate, prices: Record<string, number>, profit: number, metalType: MetalType = 'plated') {
+  if (!hasCorridor(p)) return calculateSingleQuote(p, selected, climate, prices, profit, metalType);
+  const half = calculateSingleQuote({ ...p, length: p.length / 2, reverseCorridor: false }, selected, climate, prices, profit, metalType);
+  const squareMetres = area(p);
+  const groups = half.groups.map(group => ({ ...group,
+    materials: group.materials.map(material => ({ ...material, qty: material.qty * 2, amount: material.amount * 2,
+      source: `${material.source} · ۲ × متره سازهٔ ${p.length / 2} متری، هرکدام ${p.spans} دهانه` })),
+    base: group.base * 2, amount: group.amount * 2, rate: squareMetres > 0 ? group.amount * 2 / squareMetres : 0,
+  }));
+  const issues = [...half.issues, 'مصالح اختصاصی کوریدور معکوس هنوز تعریف نشده‌اند؛ مبلغ فعلی فقط مجموع دو نیمهٔ سازه است و صدور نهایی نیازمند تکمیل متره کوریدور است.'];
+  if (corridorWidth(p) <= 0) issues.push('عرض کوریدور معکوس را بیشتر از صفر وارد کنید.');
+  return { ...half, groups, total: groups.reduce((sum, group) => sum + group.amount, 0), squareMetres,
+    missing: groups.flatMap(group => group.materials).filter(material => prices[material.priceKey] === undefined || (prices[material.priceKey] ?? 0) < 0), issues,
+    diagnostics: { ...half.diagnostics, padArea: half.diagnostics.padArea * 2, tankLitres: half.diagnostics.tankLitres * 2, heatingWatts: half.diagnostics.heatingWatts * 2 },
+  };
+}
+
+function calculateSingleQuote(p: Inputs, selected: Selection, climate: Climate, prices: Record<string, number>, profit: number, metalType: MetalType) {
   // Workbook prices are deliberately cleared: only admin-entered toman prices are used.
   const data = structuredClone(workbook) as Record<string, (string | number | null)[][]>;
   const engine = HyperFormula.buildFromSheets(data, { licenseKey: 'gpl-v3' });

@@ -1,0 +1,10 @@
+// Browser-safe geometry shared by metrage, drawings and official dimensions.
+export interface LayoutInputs { length: number; reverseCorridor?: boolean; corridorWidth?: number }
+export const corridorAvailable = (length: number) => length > 40;
+export const hasCorridor = (p: LayoutInputs) => corridorAvailable(p.length) && p.reverseCorridor === true;
+export const corridorWidth = (p: LayoutInputs) => hasCorridor(p) && Number.isFinite(p.corridorWidth) ? Math.max(0, p.corridorWidth ?? 0) : 0;
+export const totalLength = (p: LayoutInputs) => p.length + corridorWidth(p);
+export function greenhouseSegments(p: LayoutInputs) {
+  if (!hasCorridor(p)) return [{ start: 0, length: p.length }];
+  return [{ start: 0, length: p.length / 2 }, { start: p.length / 2 + corridorWidth(p), length: p.length / 2 }];
+}

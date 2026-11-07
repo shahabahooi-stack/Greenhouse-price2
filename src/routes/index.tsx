@@ -7,6 +7,9 @@ import { calculateQuote, defaultSelection, defaultClimate, workbookPrices, extra
 import { QuoteControls } from "@/components/QuoteControls";
 import { metalLabels, type MetalType } from "@/lib/metal-material";
 import { Button } from "@/components/ui/button";
+import { Checkbox } from "@/components/ui/checkbox";
+import { DimensionInput as Num } from "@/components/DimensionInput";
+import { corridorAvailable, hasCorridor, totalLength } from "@/lib/greenhouse-layout";
 import { area, computeBOM, type Inputs, type SpanWidth } from "@/lib/metrage";
 
 export const Route = createFileRoute("/")({
@@ -28,7 +31,7 @@ type Prices = Record<string, number> & { __profit: number; __labor: number };
 const KEY = "metrage-prices-v1";
 
 function Index() {
-  const [p, setP] = useState<Inputs>({ spans: 3, width: 9, length: 30, columnHeight: 4, structure: "spanish", covering: true, plasticTube: true, skylight: false, skylightSpans: 1, skylightButterfly: true });
+  const [p, setP] = useState<Inputs>({ spans: 3, width: 9, length: 30, columnHeight: 4, structure: "spanish", covering: true, plasticTube: true, skylight: false, skylightSpans: 1, skylightButterfly: true, reverseCorridor: false, corridorWidth: 0 });
   const [prices, setPrices] = useState<Prices>({ __profit: 15, __labor: 0 } as Prices);
   const [selected, setSelected] = useState<Selection>(defaultSelection);
   const [climate, setClimate] = useState(defaultClimate);
@@ -48,7 +51,7 @@ function Index() {
   for (const m of quote.groups.flatMap(g => g.materials)) {
     if (!priceFields.some(field => field.key === m.priceKey)) priceFields.push({ key: m.priceKey, title: m.title, unit: m.unit });
   }
-  const set = <K extends keyof Inputs>(k: K, v: Inputs[K]) => setP((o) => ({ ...o, [k]: v }));
+  const set = <K extends keyof Inputs>(k: K, v: Inputs[K]) => setP((o) => ({ ...o, [k]: v, ...(k === 'length' && typeof v === 'number' && !corridorAvailable(v) ? { reverseCorridor: false } : {}) }));
 
   return (
     <div dir="rtl" className={`min-h-screen bg-background font-body text-foreground ${tab === "invoice" ? "invoice-active" : ""}`}>
@@ -83,6 +86,12 @@ function Index() {
               <Field label="تعداد دهانه"><Num value={p.spans} min={1} onChange={(v) => set("spans", v)} /></Field>
               <Field label="طول (متر)"><Num value={p.length} min={5} onChange={(v) => set("length", v)} /></Field>
             </div>
+            {corridorAvailable(p.length) && <div className="space-y-3 border-y border-border py-3">
+              <label className="flex cursor-pointer items-center gap-2 text-sm font-semibold"><Checkbox checked={hasCorridor(p)} onCheckedChange={value => set('reverseCorridor', value === true)} />وجود کوریدور معکوس</label>
+              {hasCorridor(p) && <><Field label="عرض کوریدور (متر)"><Num value={p.corridorWidth ?? 0} min={0} onChange={value => set('corridorWidth', value)} /></Field>
+                <p className="text-sm">دو سازهٔ {fa(p.length / 2, 2)} متری، هرکدام {fa(p.spans)} دهانه · طول کل با کوریدور: {fa(totalLength(p), 2)} متر</p>
+              </>}
+            </div>}
             <Field label="ارتفاع زیر ناودان">
               <select value={p.columnHeight} onChange={(e) => set("columnHeight", Number(e.target.value))} className="w-full rounded-lg border border-input bg-background px-3 py-2">
                 {[2.5, 3, 3.5, 4, 4.5, 5].map((h) => <option key={h} value={h}>{fa(h, 1)} متر</option>)}
@@ -103,7 +112,7 @@ function Index() {
           {tab === "site" ? <section><SitePlan p={p} /></section> : tab === "design" ? <section><GreenhouseDrawings p={p} /></section> : <section className="space-y-5">
             <div className="grid gap-3 sm:grid-cols-3">
               <Stat label="مساحت" value={`${fa(m2)} م²`} />
-              <Stat label="ابعاد کل" value={`${fa(p.spans * p.width, 1)} × ${fa(p.length)} متر`} />
+              <Stat label="ابعاد کل" value={`${fa(p.spans * p.width, 1)} × ${fa(totalLength(p), 2)} متر`} />
               <Stat label="قیمت هر متر مربع" value={total ? `${fa(total / m2)} ت` : "—"} />
             </div>
             <div className="rounded-2xl bg-primary p-6 text-primary-foreground shadow-elegant">
@@ -148,9 +157,6 @@ function Index() {
 
 function Field({ label, children }: { label: string; children: React.ReactNode }) {
   return <label className="block space-y-1.5"><span className="text-sm font-medium text-muted-foreground">{label}</span>{children}</label>;
-}
-function Num({ value, onChange, min }: { value: number; onChange: (v: number) => void; min: number }) {
-  return <input type="number" min={min} value={value} onChange={(e) => onChange(Math.max(min, Number(e.target.value) || min))} className="w-full rounded-lg border border-input bg-background px-3 py-2" />;
 }
 function Seg<T extends string>({ value, onChange, options }: { value: T; onChange: (v: T) => void; options: [T, string][] }) {
   return (
