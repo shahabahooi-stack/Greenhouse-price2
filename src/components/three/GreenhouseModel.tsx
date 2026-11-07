@@ -1,7 +1,7 @@
 import { useMemo, useEffect, useRef, useState } from 'react';
 import { Canvas, useFrame, useThree } from '@react-three/fiber';
 import { OrbitControls, Environment, Lightformer } from '@react-three/drei';
-import { BufferGeometry, Float32BufferAttribute, Vector3, CylinderGeometry, TubeGeometry, CurvePath, QuadraticBezierCurve3, CanvasTexture, RepeatWrapping, SRGBColorSpace, DoubleSide } from 'three';
+import { BufferGeometry, Float32BufferAttribute, Vector3, CylinderGeometry, BoxGeometry, TubeGeometry, CurvePath, QuadraticBezierCurve3, CanvasTexture, RepeatWrapping, SRGBColorSpace, DoubleSide } from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import type { OrbitControls as OrbitType } from 'three-stdlib';
 import type { Inputs } from '@/lib/metrage';
@@ -19,8 +19,8 @@ function cssColor(name: string, ctx: CanvasRenderingContext2D) {
 }
 function arch(x: number, width: number, height: number, z: number) {
   const curve = new CurvePath<Vector3>();
-  curve.add(new QuadraticBezierCurve3(new Vector3(x, height, z), new Vector3(x + width * .08, height + 2.1, z), new Vector3(x + width / 2, height + 2.4, z)));
-  curve.add(new QuadraticBezierCurve3(new Vector3(x + width / 2, height + 2.4, z), new Vector3(x + width * .92, height + 2.1, z), new Vector3(x + width, height, z)));
+  curve.add(new QuadraticBezierCurve3(new Vector3(x, height, z), new Vector3(x + width * .04, height + 1.7, z), new Vector3(x + width / 2, height + 2.4, z)));
+  curve.add(new QuadraticBezierCurve3(new Vector3(x + width / 2, height + 2.4, z), new Vector3(x + width * .96, height + 1.7, z), new Vector3(x + width, height, z)));
   return curve;
 }
 function buildModel(p: Inputs, slope: number) {
@@ -63,7 +63,11 @@ function buildModel(p: Inputs, slope: number) {
     const low = run.to, high = run.from;
     for (let s = 0; s <= p.spans; s++) {
       const x = s * p.width;
-      bar(new Vector3(x, h(z0), z0), new Vector3(x, h(z1), z1), .12);
+      // Gutter: open U channel (bottom + two walls) that collects water, sloped along its run.
+      const len = Math.hypot(z1 - z0, h(z1) - h(z0)), tilt = Math.atan2(h(z1) - h(z0), z1 - z0), zm = (z0 + z1) / 2, ym = (h(z0) + h(z1)) / 2;
+      for (const [dx, dy, gw, gh] of [[0, -.02, .4, .03], [-.2, .1, .03, .24], [.2, .1, .03, .24]] as const) {
+        const g = new BoxGeometry(gw, gh, len); g.translate(0, dy, 0); g.rotateX(-tilt); g.translate(x + dx, ym, zm); pieces.push(g);
+      }
       bar(new Vector3(x, h(low), low), new Vector3(x, 0, low), .06);
       bar(new Vector3(x - .15, h(high) + .1, high), new Vector3(x + .15, h(high) + .1, high), .05);
     }
