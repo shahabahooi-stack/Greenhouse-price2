@@ -5,6 +5,7 @@ import { SitePlan } from "@/components/SitePlan";
 import { Proforma } from "@/components/Proforma";
 import { calculateQuote, defaultSelection, defaultClimate, workbookPrices, extraPrices, type Selection } from "@/lib/workbook-metrage";
 import { QuoteControls } from "@/components/QuoteControls";
+import { AiReview } from "@/components/AiReview";
 import { metalLabels, metalRateKey, platedTwoMmKey, platedTwoMmField, selectedPriceFields, type MetalType } from "@/lib/metal-material";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -114,6 +115,7 @@ function Index() {
           </aside>
 
           {tab === "site" ? <section><SitePlan p={p} /></section> : tab === "design" ? <section><GreenhouseDrawings p={p} /></section> : <section className="space-y-5">
+            <AiReview p={p} prices={prices} quote={quote} />
             <div className="grid gap-3 sm:grid-cols-3">
               <Stat label="مساحت" value={`${fa(m2)} م²`} />
               <Stat label="ابعاد کل" value={`${fa(p.spans * p.width, 1)} × ${fa(totalLength(p), 2)} متر`} />
