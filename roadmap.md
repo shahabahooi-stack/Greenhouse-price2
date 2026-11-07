@@ -1,5 +1,6 @@
 # Excel metrage integration
 - [ ] Show Iranian-only price fields by selected structure; use thousand toman for entry/displays while preserving final rial amounts; test conversions and UI flow.
+- [ ] Organize all material price inputs by clear equipment sections and structure subcategories (galvanized sheet, pipes, profiles, screws, clamps and connections).
 - [x] Add advisory AI review of entered dimensions, materials, prices and unresolved rules, with sign-in, streaming report and Stop.
 - [ ] Verify signed-in AI review end-to-end. Blocker: no existing app auth users; first sign-in required.
 - [x] Use one manufacturer kg rate for explicitly identified 2mm plated pipes/profiles; retain other thickness and material prices independently.
