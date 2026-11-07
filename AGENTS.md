@@ -10,6 +10,7 @@
 <!-- LOVABLE:END -->
 
 - Keep official proforma calculations in a pure shared module, and convert calculator/admin toman values to rial at the document boundary to prevent unit mismatches.
+- Keep stored prices and formula inputs in toman; use the shared price-presentation boundary for thousand-toman UI and review snapshots, excluding percentages and weight factors, so existing saved prices retain their value.
 - Render company proformas as fixed A4 pages reused by print and browser-only dynamically imported PDF export, preserving Persian fonts and uploaded stationery.
 - Derive per-square-metre proforma rates from selected BOM groups and the existing admin pricing state, rather than separate manual invoice rates, so metrage and issuance cannot diverge.
 - Evaluate the owner's archived workbook relationships in a pure shared HyperFormula module; retain fractional quantities and source-cell provenance to make formula audits reproducible. HyperFormula is used under GPL-v3.
