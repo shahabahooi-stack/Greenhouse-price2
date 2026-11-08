@@ -8,7 +8,7 @@ import companyLogo from '@/assets/proforma/company-logo.png.asset.json';
 import '@lovable.dev/cloud-auth-js/styles.css';
 
 export const Route = createFileRoute('/login')({
-  validateSearch: (s: Record<string, unknown>) => ({ next: oauthReturnPath(s.next) }),
+  validateSearch: (s: Record<string, unknown>) => ({ next: oauthReturnPath(s['next']) }),
   head: () => ({ meta: [
     { title: 'ورود برای اتصال دستیار | متره‌یار کیان کشت' },
     { name: 'description', content: 'ورود امن به حساب متره‌یار برای تأیید اتصال دستیار.' },

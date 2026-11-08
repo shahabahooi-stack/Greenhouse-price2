@@ -6,7 +6,7 @@ import companyLogo from '@/assets/proforma/company-logo.png.asset.json';
 
 export const Route = createFileRoute('/.lovable/oauth/consent')({
   ssr: false,
-  validateSearch: (s: Record<string, unknown>) => ({ authorization_id: typeof s.authorization_id === 'string' ? s.authorization_id : '' }),
+  validateSearch: (s: Record<string, unknown>) => ({ authorization_id: typeof s['authorization_id'] === 'string' ? s['authorization_id'] : '' }),
   beforeLoad: async ({ search, location }) => {
     if (!search.authorization_id) throw new Error('شناسه درخواست اتصال موجود نیست. اتصال را دوباره از دستیار شروع کنید.');
     const { data, error } = await supabase.auth.getSession();
@@ -29,7 +29,7 @@ export const Route = createFileRoute('/.lovable/oauth/consent')({
     { property: 'og:type', content: 'website' }, { name: 'twitter:card', content: 'summary' },
   ] }),
   pendingComponent: () => <main className="p-8" role="status">در حال بررسی درخواست اتصال…</main>,
-  errorComponent: ({ error }) => <main className="mx-auto max-w-lg space-y-4 p-8"><img src={companyLogo.url} alt="کیان کشت یاران توس" className="h-20 w-40 object-contain" /><h1 className="font-bold text-primary">اتصال انجام نشد</h1><p role="alert" className="text-destructive">{error.message}</p><Button variant="outline" onClick={() => window.location.reload()}>تلاش دوباره</Button></main>,
+  errorComponent: ({ error }) => <main className="mx-auto max-w-lg space-y-4 p-8"><img src={companyLogo.url} alt="کیان کشت یاران توس" className="h-20 w-40 object-contain" /><h1 className="font-bold text-primary">اتصال انجام نشد</h1><p role="alert" className="text-destructive">{error instanceof Error ? error.message : 'درخواست اتصال قابل بررسی نیست.'}</p><Button variant="outline" onClick={() => window.location.reload()}>تلاش دوباره</Button></main>,
   component: Consent,
 });
 function Consent() {

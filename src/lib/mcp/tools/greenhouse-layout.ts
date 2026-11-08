@@ -11,7 +11,7 @@ export default defineTool({
   handler: input => {
     const checked = dimensionSchema.safeParse(input);
     if (!checked.success) throw new ToolError(checked.error.issues.map(issue => issue.message).join('\n'));
-    const p = checked.data;
+    const p = { ...checked.data, reverseCorridor: checked.data.reverseCorridor ?? false, ...(checked.data.corridorWidth === undefined ? { corridorWidth: 5 } : { corridorWidth: checked.data.corridorWidth }) };
     const width = p.spans * p.width;
     const length = totalLength(p);
     return {
