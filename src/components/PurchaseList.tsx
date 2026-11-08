@@ -35,7 +35,9 @@ export function PurchaseList({ p, quote }: { p: Inputs; quote: QuoteResult }) {
     name: 'read_purchase_list',
     description: 'Read the aggregated goods and their uses currently shown in the purchase list, including unresolved metrage warnings; does not send or export anything.',
     annotations: { readOnlyHint: true, untrustedContentHint: true },
-    execute: () => runWebMCPTool('read_purchase_list', () => text),
+    execute: () => runWebMCPTool('read_purchase_list', () => [summary,
+      ...items.map(item => `${item.id}: ${item.title} — ${item.qty} ${item.unit}؛ محل مصرف: ${item.uses.join('؛ ')}`),
+      ...quote.issues.map(issue => `هشدار: ${issue}`), 'مقادیر خالص و بدون پرت؛ مجوز خرید نهایی نیست.'].join('\n')),
   });
   const share = async () => {
     setFeedback('');
