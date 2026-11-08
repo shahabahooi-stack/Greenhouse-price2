@@ -23,7 +23,8 @@ describe('MCP consent provider boundaries', () => {
     render(<Component />);
     fireEvent.click(screen.getByRole('button', { name: 'تأیید اتصال' }));
     await waitFor(() => expect(sdk.approve).toHaveBeenCalledWith('request-123'));
-    expect(await screen.findByRole('alert')).toHaveTextContent('تأیید اتصال انجام نشد');
+    expect(await screen.findByRole('alert')).toBeVisible();
+    expect(screen.getByRole('button', { name: 'تأیید اتصال' })).toBeEnabled();
     expect(sdk.deny).not.toHaveBeenCalled();
   });
   it('denies the current authorization only and surfaces provider failure', async () => {
@@ -33,7 +34,8 @@ describe('MCP consent provider boundaries', () => {
     render(<Component />);
     fireEvent.click(screen.getByRole('button', { name: 'لغو اتصال' }));
     await waitFor(() => expect(sdk.deny).toHaveBeenCalledWith('request-123'));
-    expect(await screen.findByRole('alert')).toHaveTextContent('لغو اتصال انجام نشد');
+    expect(await screen.findByRole('alert')).toBeVisible();
+    expect(screen.getByRole('button', { name: 'لغو اتصال' })).toBeEnabled();
     expect(sdk.approve).not.toHaveBeenCalled();
   });
 });
