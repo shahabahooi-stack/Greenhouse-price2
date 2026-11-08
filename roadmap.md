@@ -1,4 +1,6 @@
 # Excel metrage integration
+- [x] Configure OAuth-protected dimension/layout MCP and browser-local quote/purchase reads; preserve local prices and formulas; verify unsigned denial, login return path, missing authorization, and existing calculation tests.
+- [ ] Verify real signed-in MCP approve/deny and external client connection. Blocker: no app auth users yet and app not published; do not publish until Shahab confirms rollout.
 - [x] Add initial interactive 3D greenhouse drawing from current dimensions with orbit, transparent-cover toggle and camera reset; retain existing engineering calculations.
 - [x] Add selectable irrigation item with pending-formula warning and no invented amounts; test selection and existing issuance guard.
 - [ ] Calculate irrigation materials and quantities. Blocker: Shahab's dimension-based rules and material specifications.
