@@ -6,12 +6,14 @@
 // You can pass additional config via defineConfig({ vite: { ... }, etc... }) if needed.
 import { defineConfig } from "@lovable.dev/vite-tanstack-config";
 import { VitePWA } from "vite-plugin-pwa";
+import { mcpPlugin } from '@lovable.dev/mcp-js/stacks/tanstack/vite';
 
 export default defineConfig({
   vite: {
     // Dev-only source tagging adds data-tsd-source to every JSX element; three.js scene
     // objects reject unknown attributes and blank the 3D view, so strip it from that folder.
     plugins: [
+      mcpPlugin(),
       // Offline support for the published app. Registration happens only from
       // src/lib/pwa-register.ts, which refuses dev/preview hosts — so injectRegister
       // stays null and devOptions stay disabled.
@@ -24,11 +26,11 @@ export default defineConfig({
         workbox: {
           globPatterns: ["**/*.{js,css,html,png,jpg,svg,woff2,webmanifest}"],
           navigateFallback: "/",
-          navigateFallbackDenylist: [/^\/~oauth/, /^\/api\//],
+          navigateFallbackDenylist: [/^\/~oauth/, /^\/api\//, /^\/mcp(?:\/|$)/, /^\/\.well-known\//, /^\/\.lovable\/oauth\//, /^\/login(?:\/|$)/],
           runtimeCaching: [
             {
               // HTML navigations: network first, fall back to cache offline.
-              urlPattern: ({ request }: { request: Request }) => request.mode === "navigate",
+              urlPattern: ({ request, url }: { request: Request; url: URL }) => request.mode === "navigate" && !/^\/(?:mcp(?:\/|$)|\.well-known\/|\.lovable\/oauth\/|login(?:\/|$)|api\/)/.test(url.pathname),
               handler: "NetworkFirst",
               options: { cacheName: "html-pages", networkTimeoutSeconds: 5 },
             },

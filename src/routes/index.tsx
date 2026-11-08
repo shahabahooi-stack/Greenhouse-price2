@@ -22,6 +22,8 @@ import { dimensionErrors, type DimensionKey } from '@/lib/dimension-validation';
 import { quotePriceFields } from '@/lib/quote-price-fields';
 import { PRICE_TIMESTAMPS_KEY, priceTimestampsSchema, recordPriceUpdate, type PriceTimestamps } from '@/lib/price-freshness';
 import { isPriceValue } from '@/lib/price-presentation';
+import { useWebMCP } from 'use-webmcp-tool';
+import { runWebMCPTool } from '@/lib/webmcp-telemetry';
 
 export const Route = createFileRoute("/")({
   head: () => ({
@@ -66,6 +68,20 @@ function Index() {
   const missing = quote.missing.length;
   const priceFields = quotePriceFields(quote, [...workbookPrices, ...extraPrices]);
   const set = <K extends keyof Inputs>(k: K, v: Inputs[K]) => setP((o) => ({ ...o, [k]: v, ...(k === 'length' && typeof v === 'number' && !corridorAvailable(v) ? { reverseCorridor: false } : {}) }));
+
+  useWebMCP({
+    name: 'read_current_quote',
+    description: 'Read the quote groups, totals and unresolved warnings currently visible on the calculation screen; amounts are thousand toman, not an issuance approval.',
+    annotations: { readOnlyHint: true, untrustedContentHint: true },
+    enabled: tab === 'calc',
+    execute: () => runWebMCPTool('read_current_quote', () => {
+      if (invalidDimensions) throw new Error('ابعاد نامعتبر هستند؛ محاسبه متوقف است.');
+      return [`${p.spans} دهانه × ${p.width} متر؛ طول کل ${totalLength(p)} متر؛ مساحت ${quote.squareMetres} متر مربع`,
+        `مبلغ کل ${toThousandToman(quote.total)} هزار تومان؛ قیمت ثبت‌نشده: ${quote.missing.length}`,
+        ...quote.groups.map(g => `${g.id}: ${g.title} — ${toThousandToman(g.amount)} هزار تومان`),
+        ...quote.issues.map(issue => `هشدار: ${issue}`), 'این نتیجه مجوز صدور یا تأیید نهایی مهندسی نیست.'].join('\n');
+    }),
+  });
 
   return (
     <div dir="rtl" className={`min-h-screen bg-background font-body text-foreground ${tab === "invoice" ? "invoice-active" : tab === 'purchase' ? 'purchase-active' : ""}`}>

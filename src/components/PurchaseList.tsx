@@ -8,6 +8,8 @@ import type { Inputs } from '@/lib/metrage';
 import { totalLength } from '@/lib/greenhouse-layout';
 import { metalLabels } from '@/lib/metal-material';
 import companyLogo from '@/assets/proforma/company-logo.png.asset.json';
+import { useWebMCP } from 'use-webmcp-tool';
+import { runWebMCPTool } from '@/lib/webmcp-telemetry';
 
 const fa = (n: number) => new Intl.NumberFormat('fa-IR', { maximumFractionDigits: 6 }).format(n);
 function download(blob: Blob, filename: string) {
@@ -29,6 +31,12 @@ export function PurchaseList({ p, quote }: { p: Inputs; quote: QuoteResult }) {
   const specs = `${fa(p.spans)} دهانه × ${fa(p.width)} متر · طول کل ${fa(totalLength(p))} متر · ارتفاع ${fa(p.columnHeight)} متر · ${metalLabels[quote.metalType]}`;
   const summary = [project.trim(), specs].filter(Boolean).join(' | ');
   const text = purchaseText(items, summary, quote.issues);
+  useWebMCP({
+    name: 'read_purchase_list',
+    description: 'Read the aggregated goods and their uses currently shown in the purchase list, including unresolved metrage warnings; does not send or export anything.',
+    annotations: { readOnlyHint: true, untrustedContentHint: true },
+    execute: () => runWebMCPTool('read_purchase_list', () => text),
+  });
   const share = async () => {
     setFeedback('');
     try {
