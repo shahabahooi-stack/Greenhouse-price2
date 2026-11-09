@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import type { Inputs } from "@/lib/metrage";
 import { corridorWidth, DEFAULT_GUTTER_SLOPE, gutterRuns, hasCorridor, totalLength } from '@/lib/greenhouse-layout';
 import { DrawingDimension } from './DrawingDimension';
@@ -27,7 +27,7 @@ function inside(x: number, y: number, p: Pt[]) {
   return c;
 }
 
-export function SitePlan({ p }: { p: Inputs }) {
+export function SitePlan({ p, svgOnly = false }: { p: Inputs; svgOnly?: boolean }) {
   const [pts, setPts] = useState<Pt[]>(DEFAULT);
   const [rot, setRot] = useState(0);
   const [dx, setDx] = useState(0);
@@ -35,6 +35,12 @@ export function SitePlan({ p }: { p: Inputs }) {
   const [zone, setZone] = useState("39");
   const [gSlope, setGSlope] = useState(DEFAULT_GUTTER_SLOPE); // % شیب طولی گلخانه
 
+  const [loaded, setLoaded] = useState(false);
+  useEffect(() => {
+    try { const v = JSON.parse(localStorage.getItem('site-plan') || 'null'); if (v) { if (Array.isArray(v.pts)) setPts(v.pts); setRot(v.rot ?? 0); setDx(v.dx ?? 0); setDy(v.dy ?? 0); setZone(v.zone ?? '39'); setGSlope(v.gSlope ?? DEFAULT_GUTTER_SLOPE); } } catch { /* ignore */ }
+    setLoaded(true);
+  }, []);
+  useEffect(() => { if (loaded && !svgOnly) localStorage.setItem('site-plan', JSON.stringify({ pts, rot, dx, dy, zone, gSlope })); }, [loaded, svgOnly, pts, rot, dx, dy, zone, gSlope]);
   const valid = pts.length >= 3 && pts.every((q) => Number.isFinite(q.e) && Number.isFinite(q.n));
   const W = p.spans * p.width, L = totalLength(p);
 
@@ -144,6 +150,7 @@ export function SitePlan({ p }: { p: Inputs }) {
   }
 
   const inp = "w-full rounded-lg border border-input bg-background px-2 py-1.5 text-sm tabular-nums";
+  if (svgOnly) return svg;
   return (
     <div className="space-y-4">
       <div className="rounded-2xl border bg-card p-4 shadow-sm">

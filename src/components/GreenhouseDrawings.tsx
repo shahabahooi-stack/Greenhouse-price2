@@ -36,7 +36,7 @@ export function GreenhouseDrawings({ p }: { p: Inputs }) {
   );
 }
 
-function Plan({ p, gutterSlope }: { p: Inputs; gutterSlope: number }) {
+export function Plan({ p, gutterSlope }: { p: Inputs; gutterSlope: number }) {
   const sp = p.structure === "spanish";
   const W = p.width * p.spans;
   const L = totalLength(p);
@@ -119,7 +119,7 @@ function skyArc(x0: number, x1: number, W: number, H: number, top: number, side:
   return pts;
 }
 
-function Front({ p }: { p: Inputs }) {
+export function Front({ p }: { p: Inputs }) {
   const W = p.width, n = p.spans, H = p.columnHeight, top = H + CROWN_RISE;
   const total = W * n;
   const s = Math.min(800 / total, 320 / top);
