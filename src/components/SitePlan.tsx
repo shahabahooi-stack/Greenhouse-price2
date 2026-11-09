@@ -150,6 +150,7 @@ export function SitePlan({ p, svgOnly = false }: { p: Inputs; svgOnly?: boolean 
   }
 
   const inp = "w-full rounded-lg border border-input bg-background px-2 py-1.5 text-sm tabular-nums";
+  if (svgOnly) return svg;
   return (
     <div className="space-y-4">
       <div className="rounded-2xl border bg-card p-4 shadow-sm">

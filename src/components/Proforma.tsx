@@ -10,6 +10,10 @@ import letterhead from '@/assets/proforma/letterhead.png.asset.json';
 import footer from '@/assets/proforma/footer.png.asset.json';
 import signature from '@/assets/proforma/signature.png.asset.json';
 import watermark from '@/assets/proforma/watermark.jpg.asset.json';
+import { Plan, Front } from './GreenhouseDrawings';
+import { GreenhouseSide } from './GreenhouseSide';
+import { SitePlan } from './SitePlan';
+import { DEFAULT_GUTTER_SLOPE } from '@/lib/greenhouse-layout';
 
 const fa = (n: number, digits = 0) => new Intl.NumberFormat('fa-IR', { maximumFractionDigits: digits }).format(n);
 
@@ -43,7 +47,8 @@ export function Proforma({ p, quote }: { p: Inputs; quote: QuoteResult }) {
         if (index > 0) pdf.addPage();
         pdf.addImage(png, 'PNG', 0, 0, 210, 297, undefined, 'FAST');
       }
-      pdf.save(`پیش‌فاکتور-${number.replace(/[^\p{L}\p{N}-]/gu, '-')}.pdf`);
+      const safe = (t: string) => t.trim().replace(/[^\p{L}\p{N}]+/gu, '-');
+      pdf.save(`پیشنهاد-قیمت-${safe(customer)}-${safe(number)}.pdf`);
     } catch { setError('دریافت PDF انجام نشد؛ دوباره تلاش کنید یا از چاپ، گزینهٔ ذخیره PDF را انتخاب کنید.'); }
     finally { setBusy(false); }
   };
@@ -60,7 +65,7 @@ export function Proforma({ p, quote }: { p: Inputs; quote: QuoteResult }) {
     <div className="invoice-controls space-y-4 print:hidden">
       <div className="flex flex-wrap items-center justify-between gap-3"><h2 className="font-display text-xl font-bold">صدور پیش‌فاکتور</h2><div className="flex flex-wrap gap-2">
         <Button variant="outline" disabled={!ready || busy} onClick={() => window.print()}><Printer />چاپ</Button>
-        <Button disabled={!ready || busy} onClick={exportPDF}>{busy ? <LoaderCircle className="animate-spin" /> : <Download />}{busy ? 'آماده‌سازی PDF' : 'دریافت PDF'}</Button>
+        <Button disabled={!ready || busy} onClick={exportPDF}>{busy ? <LoaderCircle className="animate-spin" /> : <Download />}{busy ? 'آماده‌سازی PDF' : 'دریافت PDF کامل کارفرما'}</Button>
       </div></div>
       <div className="grid gap-3 sm:grid-cols-2">{[
         { label: 'نام کارفرما', value: customer, update: setCustomer }, { label: 'شماره پیش‌فاکتور', value: number, update: setNumber },
@@ -86,6 +91,15 @@ export function Proforma({ p, quote }: { p: Inputs; quote: QuoteResult }) {
             {renderTable(0, 1, amounts.rows.length <= 1)}</> : page === 1 ? renderTable(1, amounts.rows.length, true) : <><ul className="invoice-conditions">{companyConditions.map(text => <li key={text}>{text}</li>)}</ul><div className="invoice-signature"><p>با تشکر: شهاب الدین آهوئی</p><img src={signature.url} alt="امضای شهاب الدین آهوئی" /></div></>}
         </div>
         <img className="invoice-footer" src={footer.url} alt="نشانی، تلفن و اطلاعات تماس شرکت کیان کشت یاران توس" />
+      </article>)}
+      {([['پلان فونداسیون (نمای بالا)', <Plan p={p} gutterSlope={DEFAULT_GUTTER_SLOPE} />], ['نمای روبرو', <Front p={p} />], ['نمای کنار', <GreenhouseSide p={p} slope={DEFAULT_GUTTER_SLOPE} />], ['جانمایی گلخانه در زمین کارفرما', <SitePlan p={p} svgOnly />]] as const).map(([title, drawing]) => <article className="invoice-page" key={title} aria-label={title}>
+        <img className="invoice-letterhead" src={letterhead.url} alt="کیان کشت یاران توس" />
+        <div className="invoice-body">
+          <h3 className="invoice-title">{title}</h3>
+          <div className="invoice-customer">نام کارفرما: {customer || '—'} · شماره: {number || '—'}</div>
+          <div dir="ltr" style={{ marginTop: 12 }}>{drawing}</div>
+        </div>
+        <img className="invoice-footer" src={footer.url} alt="اطلاعات تماس شرکت" />
       </article>)}
     </div>
   </section>;
