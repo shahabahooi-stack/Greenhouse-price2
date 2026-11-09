@@ -38,6 +38,27 @@ export type Database = {
         }
         Relationships: []
       }
+      shared_prices: {
+        Row: {
+          id: string
+          prices: Json
+          timestamps: Json
+          updated_at: string
+        }
+        Insert: {
+          id: string
+          prices?: Json
+          timestamps?: Json
+          updated_at?: string
+        }
+        Update: {
+          id?: string
+          prices?: Json
+          timestamps?: Json
+          updated_at?: string
+        }
+        Relationships: []
+      }
     }
     Views: {
       [_ in never]: never
