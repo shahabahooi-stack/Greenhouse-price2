@@ -6,6 +6,8 @@ import { hasCorridor, corridorWidth } from './greenhouse-layout';
 import { corridorInputs, corridorTitle } from './corridor-metrage';
 import { connectorWeights, isPipeConnector, sheetRateKey, sheetDensityKey, defaultSheetDensity } from './sheet-connectors';
 import { dimensionErrors } from './dimension-validation';
+import { createFormulaSheet } from './formulas/formula-engine';
+import { MILDEST_TEMPERATURE, COLDEST_TEMPERATURE } from './formulas/heating-model';
 
 export const quoteItems = [
   { id: 'structure', title: 'اسکلت و اتصالات' },
@@ -47,6 +49,7 @@ export const extraPrices = [
   { key: '__excel_furnace', title: 'کوره گرمایش', unit: 'دستگاه' },
   { key: '__excel_I14', title: 'نصب مه‌پاش (مبلغ ثابت اکسل)', unit: 'مجموع' },
   { key: '__excel_E19_cooling', title: 'زانو ۶۳ سرمایش', unit: 'عدد' },
+  { key: '__fan_circulation_60', title: 'فن سیرکوله ۶۰', unit: 'عدد' },
 ];
 
 export function emptyQuote(issues: string[], metalType: MetalType): QuoteResult {
@@ -95,7 +98,15 @@ function calculateSingleQuote(p: Inputs, selected: Selection, climate: Climate, 
   const put = (sheet: string, cell: string, value: string | number) => engine.setCellContents(address(sheet, cell), [[value]]);
   const issues = new Set<string>();
   if (selected.irrigation) issues.add('متره سیستم آبیاری منتظر فرمول‌ها و اقلام تأییدشده شهاب است؛ هنوز مقدار یا قیمت آبیاری محاسبه نشده است.');
-  const read = (sheet: string, cell: string) => { const v = engine.getCellValue(address(sheet, cell)); if (v instanceof CellError) { issues.add(`خطای رابطه در ${sheet}، ${cell}`); return 0; } return typeof v === 'number' ? v : 0; };
+  // محاسبهٔ کمیت‌ها با مدل‌های تمیز فرمول (src/lib/formulas)؛ HyperFormula فقط برای شیت‌هایی که هنوز منتقل نشده‌اند می‌ماند.
+  const formulaSheetIds: Record<string, string> = { [STRUCTURE]: 'closed', 'سازه با پنجره یکطرفه': 'win1', 'سازه با پنجره دوطرفه': 'win2', 'پوشش ': 'cover', 'سرمایش': 'cooling', 'گرمایش': 'heating', 'مه پاش': 'mist' };
+  const formulas = createFormulaSheet({
+    columnHeight: p.columnHeight, totalWidth: p.spans * p.width, length: p.length, spanWidth: p.width,
+    effectiveHeight: climate.effectiveHeight, altitude: climate.altitude, light: climate.light, temperatureRise: climate.temperatureRise,
+    heatingCover: climate.heatingCover === 'plastic' ? 'پلاستیک' : climate.heatingCover === 'polycarbonate' ? 'پلی کربنات' : 'شیشه',
+    outsideTemperature: climate.outsideTemperature, burnerPower: climate.burnerPower,
+  });
+  const read = (sheet: string, cell: string) => { const formulaId = formulaSheetIds[sheet]; if (formulaId) return formulas.read(`${formulaId}!${cell}`); const v = engine.getCellValue(address(sheet, cell)); if (v instanceof CellError) { issues.add(`خطای رابطه در ${sheet}، ${cell}`); return 0; } return typeof v === 'number' ? v : 0; };
   engine.batch(() => {
     for (const row of workbookPrices) put(PRICE, row.cell, prices[row.key] ?? 0);
     put(PRICE, 'J21', p.columnHeight); put(PRICE, 'K21', p.spans * p.width); put(PRICE, 'L21', p.length); put(PRICE, 'M21', p.width);
@@ -103,10 +114,8 @@ function calculateSingleQuote(p: Inputs, selected: Selection, climate: Climate, 
     put('گرمایش', 'N7', climate.outsideTemperature); put('گرمایش', 'M11', climate.burnerPower);
     put('گرمایش', 'N5', climate.heatingCover === 'plastic' ? 'پلاستیک' : climate.heatingCover === 'polycarbonate' ? 'پلی کربنات' : 'شیشه');
   });
+  if (selected.heating && (climate.outsideTemperature > MILDEST_TEMPERATURE || climate.outsideTemperature < COLDEST_TEMPERATURE)) issues.add(`دمای بیرون گرمایش باید بین ${COLDEST_TEMPERATURE}- و ${-MILDEST_TEMPERATURE}- باشد؛ ضریب سرما برای مقدار خارج از این بازه به نزدیک‌ترین حد محدود شد.`);
   if (selected.cooling || selected.fan || selected.rollup || selected.cover) {
-    if (p.length > 28 && p.length <= 30) issues.add('اکسل برای طول بیشتر از ۲۸ تا ۳۰ متر شاخه معتبر محاسبه فن ندارد؛ رابطه باید تأیید شود.');
-    if (climate.light > 45 && climate.light < 50) issues.add('ضریب نور بین ۴۵ و ۵۰ در اکسل تعریف نشده است.');
-    if (climate.temperatureRise > 5.5) issues.add('ضریب اختلاف دمای بیشتر از ۵٫۵ در اکسل تعریف نشده است.');
     if (selected.cover && (!selected.cooling || !selected.fan)) issues.add('فرمول پوشش اکسل حتی بدون انتخاب سرمایش و تهویه، محل پد و فن را لحاظ می‌کند؛ این وابستگی نیازمند تأیید است.');
   }
   const groups: QuoteGroup[] = [];
@@ -209,10 +218,11 @@ function calculateSingleQuote(p: Inputs, selected: Selection, climate: Climate, 
       const def = workbookPrices.find(i => i.cell === col);
       push(title, read('سرمایش', `I${r}`), def?.unit ?? 'عدد', `__excel_${col}`, `سرمایش!I${r}`);
     }
+    push('فن اگزاست ۱۴۰×۱۴۰', read('سرمایش', 'I8'), 'عدد', '__excel_E9', 'سرمایش!I8 (همیشه دست‌کم ۱ فن)');
   });
   add('fan', push => {
-    push('فن اگزاست ۱۴۰×۱۴۰', read('سرمایش', 'I8'), 'عدد', '__excel_E9', 'تهویه!I8');
-    push('فن تخلیه ۱×۱', read('سرمایش', 'I9'), 'عدد', '__excel_E10', 'تهویه!I9');
+    push('فن اگزاست ۱×۱ بالای قوس', read('سرمایش', 'I9'), 'عدد', '__excel_E10', 'سرمایش!I9 · یکی برای هر دهانه');
+    push('فن سیرکوله ۶۰', read('سرمایش', 'I25'), 'عدد', '__fan_circulation_60', 'سرمایش!I25 · یکی برای هر دهانه');
   });
   add('rollup', push => {
     push('موتور رول آپ', read('سرمایش', 'I15'), 'عدد', '__excel_E16', 'سرمایش!I15');

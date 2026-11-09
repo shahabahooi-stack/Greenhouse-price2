@@ -19,11 +19,11 @@ export interface FormulaInputs {
   heatingCover: string; outsideTemperature: number; burnerPower: number;
 }
 
-const rowsById = new Map(formulaRows.map(row => [row.id, row]));
 const num = (x: Cell) => typeof x === 'number' ? (Number.isFinite(x) ? x : 0) : typeof x === 'boolean' ? (x ? 1 : 0) : 0;
 
 /** Evaluates the company formula table lazily; unknown or blank cells are zero. */
-export function createFormulaSheet(inputs: FormulaInputs) {
+export function createFormulaSheet(inputs: FormulaInputs, rows: FormulaRow[] = formulaRows) {
+  const rowsById = new Map(rows.map(row => [row.id, row]));
   const cache = new Map<string, Cell>();
   const errors = new Set<string>();
   const ctx: FormulaContext = {
