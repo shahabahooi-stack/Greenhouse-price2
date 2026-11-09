@@ -1,5 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { supabase } from "@/integrations/supabase/client";
 import { GreenhouseDrawings } from "@/components/GreenhouseDrawings";
 import { SitePlan } from "@/components/SitePlan";
 import { Proforma } from "@/components/Proforma";
@@ -54,9 +55,25 @@ function Index() {
   useEffect(() => {
     try { const s = localStorage.getItem(KEY); if (s) setPrices({ [sheetDensityKey]: defaultSheetDensity, ...JSON.parse(s) }); } catch { /* ignore */ }
     try { const s = localStorage.getItem(PRICE_TIMESTAMPS_KEY); if (s) { const parsed = priceTimestampsSchema.safeParse(JSON.parse(s)); if (parsed.success) setPriceUpdatedAt(parsed.data); } } catch { /* Legacy prices retain unknown dates. */ }
+    // Shared cloud copy wins over the local cache so every device sees the same rates.
+    supabase.from('shared_prices').select('prices, timestamps').eq('id', 'company').maybeSingle().then(({ data }) => {
+      if (!data) return;
+      const cloud = data.prices as Record<string, number>;
+      if (Object.keys(cloud).length) { setPrices({ __profit: 15, __labor: 0, [sheetDensityKey]: defaultSheetDensity, ...cloud } as Prices); localStorage.setItem(KEY, JSON.stringify(cloud)); }
+      else { const local = localStorage.getItem(KEY); if (local) void supabase.from('shared_prices').update({ prices: JSON.parse(local), timestamps: JSON.parse(localStorage.getItem(PRICE_TIMESTAMPS_KEY) ?? '{}'), updated_at: new Date().toISOString() }).eq('id', 'company'); }
+      const parsed = priceTimestampsSchema.safeParse(data.timestamps); if (parsed.success && Object.keys(parsed.data).length) setPriceUpdatedAt(parsed.data);
+    });
   }, []);
-  const savePrices = (np: Prices) => { setPrices(np); localStorage.setItem(KEY, JSON.stringify(np)); };
-  const stampPrice = (key: string, value: number | undefined) => setPriceUpdatedAt(previous => { const next = recordPriceUpdate(previous, key, value, Date.now()); localStorage.setItem(PRICE_TIMESTAMPS_KEY, JSON.stringify(next)); return next; });
+  const pushTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
+  const pushCloud = (patch: { prices?: Prices; timestamps?: PriceTimestamps }) => {
+    if (patch.prices) pending.current.prices = patch.prices;
+    if (patch.timestamps) pending.current.timestamps = patch.timestamps;
+    clearTimeout(pushTimer.current);
+    pushTimer.current = setTimeout(() => { const body = { ...pending.current, updated_at: new Date().toISOString() }; pending.current = {}; void supabase.from('shared_prices').update(body).eq('id', 'company'); }, 600);
+  };
+  const pending = useRef<{ prices?: Prices; timestamps?: PriceTimestamps }>({});
+  const savePrices = (np: Prices) => { setPrices(np); localStorage.setItem(KEY, JSON.stringify(np)); pushCloud({ prices: np }); };
+  const stampPrice = (key: string, value: number | undefined) => setPriceUpdatedAt(previous => { const next = recordPriceUpdate(previous, key, value, Date.now()); localStorage.setItem(PRICE_TIMESTAMPS_KEY, JSON.stringify(next)); pushCloud({ timestamps: next }); return next; });
 
   const [draftErrors, setDraftErrors] = useState<Partial<Record<DimensionKey, string>>>({});
   const errors = { ...dimensionErrors(p), ...Object.fromEntries(Object.entries(draftErrors).filter(([key, value]) => value && (key !== 'skylightSpans' || p.skylight) && (key !== 'corridorWidth' || hasCorridor(p)))) };
