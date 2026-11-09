@@ -79,17 +79,17 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
     meta: [
       { charSet: "utf-8" },
       { name: "viewport", content: "width=device-width, initial-scale=1" },
-      { title: "متره‌یار گلخانه" },
+      { title: "دستیار گلخانه" },
       { name: "description", content: "برآورد متره و قیمت گلخانه" },
       { name: "author", content: "کیان کشت یاران توس" },
-      { property: "og:title", content: "متره‌یار گلخانه" },
+      { property: "og:title", content: "دستیار گلخانه" },
       { property: "og:description", content: "برآورد متره و قیمت گلخانه" },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary_large_image" },
       { name: "theme-color", content: "#4a6b2a" },
       { name: "mobile-web-app-capable", content: "yes" },
       { name: "apple-mobile-web-app-capable", content: "yes" },
-      { name: "apple-mobile-web-app-title", content: "متره‌یار گلخانه" },
+      { name: "apple-mobile-web-app-title", content: "دستیار گلخانه" },
     ],
     links: [
       {

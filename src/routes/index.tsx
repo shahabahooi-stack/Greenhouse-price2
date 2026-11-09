@@ -29,9 +29,9 @@ import { runWebMCPTool } from '@/lib/webmcp-telemetry';
 export const Route = createFileRoute("/")({
   head: () => ({
     meta: [
-      { title: "کیان کشت یاران توس | متره‌یار گلخانه" },
+      { title: "کیان کشت یاران توس | دستیار گلخانه" },
       { name: "description", content: "سامانه متره، قیمت‌گذاری و پیش‌فاکتور گلخانه شرکت کیان کشت یاران توس." },
-      { property: "og:title", content: "کیان کشت یاران توس | متره‌یار گلخانه" },
+      { property: "og:title", content: "کیان کشت یاران توس | دستیار گلخانه" },
       { property: "og:description", content: "سامانه متره و پیش‌فاکتور گلخانه شرکت کیان کشت یاران توس" },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary_large_image" },
@@ -107,7 +107,7 @@ function Index() {
           <div className="flex min-w-0 items-center gap-5 py-4 sm:gap-7">
             <img src={companyLogo.url} alt="لوگوی کیان کشت یاران توس" width={370} height={181} className="h-16 w-32 shrink-0 object-contain sm:h-20 sm:w-40" />
             <div className="min-w-0 border-r border-border pr-5 sm:pr-7">
-              <h1 className="font-display text-lg font-extrabold text-primary sm:text-2xl">متره‌یار گلخانه</h1>
+              <h1 className="font-display text-lg font-extrabold text-primary sm:text-2xl">دستیار گلخانه</h1>
             </div>
           </div>
           <nav aria-label="بخش‌های سامانه" className="grid grid-cols-3 gap-1 border-t border-border py-2 sm:flex sm:flex-wrap sm:gap-2">
