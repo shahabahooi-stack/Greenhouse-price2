@@ -3,7 +3,7 @@ import { Download, Printer, LoaderCircle } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import type { Inputs } from '@/lib/metrage';
 import { hasCorridor, totalLength, corridorWidth, corridorDoubleWindow } from '@/lib/greenhouse-layout';
-import { quoteProformaAmounts } from '@/lib/proforma';
+import { proformaItems, quoteProformaAmounts } from '@/lib/proforma';
 import type { QuoteResult } from '@/lib/workbook-metrage';
 import { companyConditions, companyDescriptions } from '@/lib/proforma-content';
 import letterhead from '@/assets/proforma/letterhead.png.asset.json';
@@ -16,12 +16,15 @@ import { SitePlan } from './SitePlan';
 import { DEFAULT_GUTTER_SLOPE } from '@/lib/greenhouse-layout';
 
 const fa = (n: number, digits = 0) => new Intl.NumberFormat('fa-IR', { maximumFractionDigits: digits }).format(n);
+const proformaLabel = (id: string) => proformaItems.find(item => item.id === id)?.title ?? id;
 
 export function Proforma({ p, quote }: { p: Inputs; quote: QuoteResult }) {
   const [customer, setCustomer] = useState('');
   const [number, setNumber] = useState('');
   const [date, setDate] = useState('');
   const [payment, setPayment] = useState('نقد');
+  const [descriptions, setDescriptions] = useState<Record<string, string>>(() => ({ ...companyDescriptions }));
+  const [conditions, setConditions] = useState<string[]>(() => [...companyConditions]);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const pages = useRef<HTMLDivElement>(null);
@@ -57,7 +60,7 @@ export function Proforma({ p, quote }: { p: Inputs; quote: QuoteResult }) {
     <colgroup><col className="invoice-col-name" /><col className="invoice-col-description" /><col className="invoice-col-area" /><col className="invoice-col-unit" /><col className="invoice-col-rate" /><col className="invoice-col-total" /></colgroup>
     <thead><tr><th>موارد</th><th>توضیحات</th><th>متراژ</th><th>واحد</th><th>قیمت واحد</th><th>قیمت کل (ریال)</th></tr></thead>
     <tbody>{amounts.rows.slice(start, end).map(row => <tr key={row.id}>
-      <td>{row.title}</td><td className="invoice-description">{row.description}</td><td>{fa(amounts.squareMetres, 1)}</td><td>متر مربع<br />(m²)</td><td>{row.rate ? fa(row.rate) : '—'}</td><td>{row.rate ? fa(row.amount) : '—'}</td>
+      <td>{row.title}</td><td className="invoice-description whitespace-pre-wrap">{descriptions[row.id] ?? row.description}</td><td>{fa(amounts.squareMetres, 1)}</td><td>متر مربع<br />(m²)</td><td>{row.rate ? fa(row.rate) : '—'}</td><td>{row.rate ? fa(row.amount) : '—'}</td>
     </tr>)}{showTotal && <tr className="invoice-sum"><th colSpan={2}>جمع کل:</th><td>{fa(amounts.squareMetres, 1)}</td><td>متر مربع</td><td>{fa(amounts.unitTotal)}</td><td data-testid="invoice-total">{fa(amounts.total)}</td></tr>}</tbody>
   </table>;
 
@@ -74,7 +77,8 @@ export function Proforma({ p, quote }: { p: Inputs; quote: QuoteResult }) {
       <p className="text-sm text-muted-foreground">واحد مبالغ فرم رسمی: ریال · مساحت: {fa(amounts.squareMetres, 1)} متر مربع</p>
       {!ready && <p className="text-sm text-destructive" role="status">{incomplete ? 'صدور نهایی نیازمند تکمیل قیمت مصالح و تأیید موارد مشخص‌شده در محاسبه است.' : amounts.total === 0 ? 'اقلام و قیمت مصالح را تکمیل کنید.' : 'نام کارفرما و شماره پیش‌فاکتور را وارد کنید.'}</p>}
       {error && <p className="text-sm text-destructive" role="alert">{error}</p>}
-      <details className="border-y border-border py-3"><summary className="cursor-pointer text-sm font-semibold">متن نمونه شرکت</summary><div className="mt-3 space-y-3">{Object.entries(companyDescriptions).map(([id, text]) => <p key={id} className="text-sm text-muted-foreground">{text}</p>)}</div></details>
+      <details className="border-y border-border py-3"><summary className="cursor-pointer text-sm font-semibold">توضیحات اقلام پیش‌فاکتور</summary><div className="mt-3 space-y-3"><p className="text-xs text-muted-foreground">توضیحات هر قلم در جدول پیش‌فاکتور درج می‌شود.</p>{Object.entries(descriptions).map(([id, text]) => <label key={id} className="block space-y-1 text-sm"><span>{proformaLabel(id)}</span><textarea rows={3} className="w-full rounded-md border border-input bg-background p-3" value={text} onChange={e => setDescriptions(previous => ({ ...previous, [id]: e.target.value }))} /></label>)}</div></details>
+      <details className="border-y border-border py-3"><summary className="cursor-pointer text-sm font-semibold">شرایط پیش‌فاکتور</summary><div className="mt-3 space-y-3"><p className="text-xs text-muted-foreground">این موارد در صفحهٔ شرایط پیش‌فاکتور چاپ یا ذخیره می‌شوند.</p>{conditions.map((text, index) => <label key={index} className="block space-y-1 text-sm"><span>شرط {fa(index + 1)}</span><textarea rows={2} className="w-full rounded-md border border-input bg-background p-3" value={text} onChange={e => setConditions(previous => previous.map((condition, i) => i === index ? e.target.value : condition))} /></label>)}</div></details>
     </div>
     <div className="invoice-preview" ref={pages}>
       {[0, 1, 2].map(page => <article className="invoice-page" key={page} aria-label={`صفحه ${fa(page + 1)} پیش‌فاکتور`}>
@@ -88,7 +92,7 @@ export function Proforma({ p, quote }: { p: Inputs; quote: QuoteResult }) {
             {hasCorridor(p) && <p className="invoice-payment">کوریدور تک‌دهانه: {fa(p.spans * p.width, 2)} × {fa(corridorWidth(p), 2)} متر · پنجره سقفی {corridorDoubleWindow(p.length) ? 'دوطرفه' : 'یک‌طرفه'} · دو سازهٔ {fa(p.length / 2, 2)} متری، هرکدام {fa(p.spans)} دهانه</p>}
             <p className="invoice-payment">سازه و متعلقات اعلام نیاز شده · پرداخت: {payment} · واحد پول: ریال</p>
             {incomplete && <p className="text-center font-bold">پیش‌نویس — غیرقابل صدور تا رفع موارد محاسبه</p>}
-            {renderTable(0, 1, amounts.rows.length <= 1)}</> : page === 1 ? renderTable(1, amounts.rows.length, true) : <><ul className="invoice-conditions">{companyConditions.map(text => <li key={text}>{text}</li>)}</ul><div className="invoice-signature"><p>با تشکر: شهاب الدین آهوئی</p><img src={signature.url} alt="امضای شهاب الدین آهوئی" /></div></>}
+            {renderTable(0, 1, amounts.rows.length <= 1)}</> : page === 1 ? renderTable(1, amounts.rows.length, true) : <><ul className="invoice-conditions">{conditions.map((text, index) => <li key={index} className="whitespace-pre-wrap">{text}</li>)}</ul><div className="invoice-signature"><p>با تشکر: شهاب الدین آهوئی</p><img src={signature.url} alt="امضای شهاب الدین آهوئی" /></div></>}
         </div>
         <img className="invoice-footer" src={footer.url} alt="نشانی، تلفن و اطلاعات تماس شرکت کیان کشت یاران توس" />
       </article>)}
