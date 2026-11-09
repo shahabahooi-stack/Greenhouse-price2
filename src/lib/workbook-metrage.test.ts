@@ -70,9 +70,30 @@ describe('owner workbook metrage', () => {
   });
   it('keeps workbook fractional fan and pad quantities', () => {
     const q = calculateQuote(p, only('fan', 'cooling'), defaultClimate, {}, 0);
-    expect(q.groups.find(g => g.id === 'fan')?.materials[0]?.qty).toBeCloseTo(8.1, 8);
+    expect(q.groups.find(g => g.id === 'cooling')?.materials.find(m => m.title === 'فن اگزاست ۱۴۰×۱۴۰')?.qty).toBeCloseTo(8.1, 8);
     expect(q.diagnostics.padArea).toBe(81);
     expect(q.diagnostics.tankLitres).toBe(2470.5);
+  });
+  it('puts one 1x1 exhaust fan and one 60 circulation fan per span in the ventilation item', () => {
+    const q = calculateQuote(p, only('fan', 'cooling'), defaultClimate, {}, 0);
+    const fan = q.groups.find(g => g.id === 'fan')?.materials ?? [];
+    expect(fan.map(m => [m.title, m.qty])).toEqual([['فن اگزاست ۱×۱ بالای قوس', p.spans], ['فن سیرکوله ۶۰', p.spans]]);
+    expect(fan.map(m => m.priceKey)).toEqual(['__excel_E10', '__fan_circulation_60']);
+    expect(q.groups.find(g => g.id === 'cooling')?.materials.some(m => m.title.includes('۱۴۰×۱۴۰'))).toBe(true);
+  });
+  it('never drops the 140x140 fan count to zero, even where the old workbook had no rule', () => {
+    const cases: [number, number, number][] = [[29, 50, 3.8], [30, 50, 3.8], [26, 47, 3.8], [26, 50, 6], [26, 45, 6.5]];
+    for (const [length, light, temperatureRise] of cases) {
+      const q = calculateQuote({ ...p, length }, only('cooling'), { ...defaultClimate, light, temperatureRise }, {}, 0);
+      const qty = q.groups.find(g => g.id === 'cooling')?.materials.find(m => m.title.includes('۱۴۰×۱۴۰'))?.qty ?? 0;
+      expect(qty, `length ${length}, light ${light}, rise ${temperatureRise}`).toBeGreaterThan(0);
+    }
+  });
+  it('treats outside temperature continuously from -12 to -20 for heating', () => {
+    const burners = (outsideTemperature: number) => calculateQuote(p, only('heating'), { ...defaultClimate, outsideTemperature }, {}, 0).groups[0]?.materials[0]?.qty ?? 0;
+    const q = [-12, -13, -14, -15, -16, -17, -18, -19, -20].map(burners);
+    for (let i = 1; i < q.length; i++) expect(q[i]!).toBeGreaterThan(q[i - 1]!);
+    expect(burners(-14)).toBeCloseTo(3.631186944, 8);
   });
   it('applies profit to every selected item and converts toman once to rial', () => {
     const prices = { __excel_I17: 100, __excel_I18: 200 };

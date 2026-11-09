@@ -49,6 +49,7 @@ export function priceCategory(field: PriceField): [string, number] {
     return ['cooling', row === 5 || row === 6 || row === 8 ? 2 : 3];
   }
   if (key === '__excel_E19_cooling') return ['cooling', 3];
+  if (key === '__fan_circulation_60') return ['fan', 0];
   if (key === '__excel_burner' || key === '__excel_furnace') return ['heating', 0];
   if (cell?.[1] === 'I') {
     const row = Number(cell[2]);
