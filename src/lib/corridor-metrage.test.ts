@@ -49,7 +49,7 @@ describe('owner corridor engineering rules', () => {
       expect(separate?.amount).toBeCloseTo((separate?.base ?? 0) * 1.15, 8);
       expect(quoteProformaAmounts(combined).rows.find(r => r.id === 'corridor')?.amount).toBe(Math.round((separate?.amount ?? 0) * 10));
       expect(combined.squareMetres).toBe(27 * (length + 5));
-      expect(quoteProformaAmounts(combined).total).toBe(combined.groups.reduce((sum, g) => sum + Math.round(g.amount * 10), 0));
+      expect(quoteProformaAmounts(combined).total).toBe(combined.groups.filter(g => g.id !== 'transport').reduce((sum, g) => sum + Math.round(g.amount * 10), 0));
       expect(separate?.materials.some(m => m.source.includes(length > 70 ? 'سازه با پنجره دوطرفه' : 'سازه با پنجره یکطرفه'))).toBe(true);
       expect(combined.issues.some(issue => issue.includes('مصالح اختصاصی کوریدور'))).toBe(false);
       expect(combined.issues.some(issue => issue.includes('منتظر تعریف آیتم‌به‌آیتم'))).toBe(true);

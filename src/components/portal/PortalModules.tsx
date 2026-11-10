@@ -1,0 +1,736 @@
+import { useCallback, useEffect, useState, type FormEvent } from "react";
+import { z } from "zod";
+import { Activity, FolderKanban, Plus, RefreshCw, Users } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { supabase } from "@/integrations/supabase/client";
+import { appRoles, roleLabels, type AppRole } from "@/integrations/supabase/roles";
+import type { PortalAuth } from "./auth-context";
+
+type Project = {
+  id: string;
+  name: string;
+  customer_name: string;
+  phone: string;
+  location: string;
+  crop: string;
+  area_sqm: number | null;
+  status: string;
+  notes: string;
+  created_at: string;
+  updated_at: string;
+};
+
+const projectStatuses = [
+  ["lead", "سرنخ جدید"],
+  ["quoting", "در حال برآورد"],
+  ["contracted", "قرارداد شده"],
+  ["building", "در حال ساخت"],
+  ["delivered", "تحویل‌شده"],
+  ["cancelled", "لغوشده"],
+] as const;
+const fa = (value: number) => new Intl.NumberFormat("fa-IR").format(value);
+const faDate = (value: string) =>
+  new Intl.DateTimeFormat("fa-IR", { dateStyle: "medium", timeStyle: "short" }).format(
+    new Date(value),
+  );
+
+function PageHeading({ title, description }: { title: string; description: string }) {
+  return (
+    <header className="mb-6 space-y-1">
+      <p className="text-xs font-semibold text-primary">پورتال سازمانی</p>
+      <h1 className="font-display text-2xl font-extrabold">{title}</h1>
+      <p className="text-sm text-muted-foreground">{description}</p>
+    </header>
+  );
+}
+
+function Notice({ message, error = false }: { message: string; error?: boolean }) {
+  return (
+    <p
+      role={error ? "alert" : "status"}
+      className={`rounded-lg border p-3 text-sm leading-6 ${
+        error
+          ? "border-destructive/30 bg-destructive/5 text-destructive"
+          : "border-border bg-secondary/50 text-muted-foreground"
+      }`}
+    >
+      {message}
+    </p>
+  );
+}
+
+export function DashboardModule({
+  onNavigate,
+}: {
+  onNavigate: (module: "calculator" | "projects") => void;
+}) {
+  const [projects, setProjects] = useState<Project[]>([]);
+  const [error, setError] = useState("");
+  const [loading, setLoading] = useState(true);
+
+  useEffect(() => {
+    let active = true;
+    void supabase
+      .from("projects")
+      .select("*")
+      .order("updated_at", { ascending: false })
+      .limit(100)
+      .then(({ data, error: queryError }) => {
+        if (!active) return;
+        if (queryError) {
+          console.error("Unable to load dashboard project metrics.", queryError);
+          setError("گزارش پروژه‌ها بارگیری نشد.");
+        } else {
+          setProjects(data ?? []);
+        }
+        setLoading(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  const activeCount = projects.filter(
+    (project) => !["delivered", "cancelled"].includes(project.status),
+  ).length;
+  const metrics = [
+    { label: "کل پروژه‌ها", value: projects.length, icon: FolderKanban },
+    { label: "پروژه‌های فعال", value: activeCount, icon: Activity },
+    {
+      label: "در انتظار برآورد",
+      value: projects.filter((project) => project.status === "quoting").length,
+      icon: RefreshCw,
+    },
+  ];
+
+  return (
+    <div>
+      <PageHeading
+        title="داشبورد و گزارش‌ها"
+        description="نمای کلی پروژه‌ها و دسترسی سریع به کارهای روزانه."
+      />
+      {error && <Notice message={error} error />}
+      <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+        {metrics.map(({ label, value, icon: Icon }) => (
+          <article key={label} className="rounded-xl border border-border bg-card p-5 shadow-sm">
+            <div className="flex items-center justify-between">
+              <p className="text-sm text-muted-foreground">{label}</p>
+              <Icon className="size-5 text-primary" />
+            </div>
+            <p className="mt-3 font-display text-3xl font-extrabold">{loading ? "—" : fa(value)}</p>
+          </article>
+        ))}
+      </div>
+      <section className="mt-6 rounded-xl border border-border bg-card p-5">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <h2 className="font-display text-lg font-bold">پروژه‌های اخیر</h2>
+            <p className="mt-1 text-sm text-muted-foreground">
+              آخرین پروژه‌هایی که ایجاد یا به‌روزرسانی شده‌اند.
+            </p>
+          </div>
+          <Button type="button" variant="outline" onClick={() => onNavigate("projects")}>
+            مشاهدهٔ همه
+          </Button>
+        </div>
+        {loading ? (
+          <p className="py-8 text-center text-sm text-muted-foreground">در حال بارگیری…</p>
+        ) : projects.length === 0 ? (
+          <p className="py-8 text-center text-sm text-muted-foreground">
+            هنوز پروژه‌ای ثبت نشده است.
+          </p>
+        ) : (
+          <div className="mt-4 divide-y divide-border">
+            {projects.slice(0, 5).map((project) => (
+              <div
+                key={project.id}
+                className="flex flex-wrap items-center justify-between gap-2 py-3 text-sm"
+              >
+                <div>
+                  <p className="font-semibold">{project.name}</p>
+                  <p className="mt-1 text-xs text-muted-foreground">{project.customer_name}</p>
+                </div>
+                <span className="rounded-full bg-secondary px-3 py-1 text-xs">
+                  {projectStatuses.find(([value]) => value === project.status)?.[1] ??
+                    project.status}
+                </span>
+              </div>
+            ))}
+          </div>
+        )}
+      </section>
+      <div className="mt-6 flex flex-wrap gap-3">
+        <Button type="button" onClick={() => onNavigate("calculator")}>
+          شروع مترهٔ جدید
+        </Button>
+        <Button type="button" variant="outline" onClick={() => onNavigate("projects")}>
+          مدیریت پروژه‌ها
+        </Button>
+      </div>
+    </div>
+  );
+}
+
+export function ProjectsModule({ role }: { role: AppRole }) {
+  const [projects, setProjects] = useState<Project[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const [message, setMessage] = useState("");
+  const canEdit = role === "admin" || role === "sales";
+  const [form, setForm] = useState({
+    name: "",
+    customer_name: "",
+    phone: "",
+    location: "",
+    crop: "",
+    area_sqm: "",
+    notes: "",
+  });
+
+  const load = useCallback(async () => {
+    setLoading(true);
+    setError("");
+    const { data, error: queryError } = await supabase
+      .from("projects")
+      .select("*")
+      .order("updated_at", { ascending: false });
+    if (queryError) {
+      console.error("Unable to load CRM projects.", queryError);
+      setError("پروژه‌ها بارگیری نشدند.");
+    } else {
+      setProjects(data ?? []);
+    }
+    setLoading(false);
+  }, []);
+
+  useEffect(() => {
+    void load();
+  }, [load]);
+
+  async function addProject(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!canEdit) return;
+    setBusy(true);
+    setError("");
+    setMessage("");
+    const area = form.area_sqm.trim() ? Number(form.area_sqm) : null;
+    if (area !== null && (!Number.isFinite(area) || area < 0)) {
+      setError("مساحت پروژه باید عددی نامنفی باشد.");
+      setBusy(false);
+      return;
+    }
+    const { error: insertError } = await supabase.from("projects").insert({
+      name: form.name.trim(),
+      customer_name: form.customer_name.trim(),
+      phone: form.phone.trim(),
+      location: form.location.trim(),
+      crop: form.crop.trim(),
+      area_sqm: area,
+      notes: form.notes.trim(),
+    });
+    if (insertError) {
+      console.error("Unable to create a CRM project.", insertError);
+      setError("ثبت پروژه انجام نشد؛ دسترسی و اتصال پایگاه‌داده را بررسی کنید.");
+    } else {
+      setForm({
+        name: "",
+        customer_name: "",
+        phone: "",
+        location: "",
+        crop: "",
+        area_sqm: "",
+        notes: "",
+      });
+      setMessage("پروژه ثبت شد.");
+      await load();
+    }
+    setBusy(false);
+  }
+
+  async function changeStatus(projectId: string, status: string) {
+    if (!canEdit) return;
+    setError("");
+    const { error: updateError } = await supabase
+      .from("projects")
+      .update({ status, updated_at: new Date().toISOString() })
+      .eq("id", projectId);
+    if (updateError) {
+      console.error("Unable to update a CRM project status.", updateError);
+      setError("تغییر وضعیت پروژه ذخیره نشد.");
+    } else {
+      await load();
+    }
+  }
+
+  return (
+    <div>
+      <PageHeading
+        title="پروژه‌ها و کارفرمایان"
+        description="ثبت، پیگیری و مشاهدهٔ وضعیت پروژه‌های گلخانه‌سازی."
+      />
+      {error && <Notice message={error} error />}
+      {message && <Notice message={message} />}
+      {canEdit && (
+        <form
+          onSubmit={addProject}
+          className="mb-6 rounded-xl border border-border bg-card p-4 sm:p-5"
+        >
+          <h2 className="mb-4 flex items-center gap-2 font-display font-bold">
+            <Plus className="size-4 text-primary" />
+            ثبت پروژه
+          </h2>
+          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+            {(
+              [
+                ["name", "نام پروژه", true],
+                ["customer_name", "نام کارفرما", true],
+                ["phone", "تلفن", false],
+                ["location", "موقعیت پروژه", false],
+                ["crop", "نوع محصول", false],
+                ["area_sqm", "مساحت (متر مربع)", false],
+              ] as const
+            ).map(([key, label, required]) => (
+              <label key={key} className="space-y-1.5 text-sm font-medium">
+                {label}
+                <Input
+                  type={key === "area_sqm" ? "number" : "text"}
+                  min={key === "area_sqm" ? 0 : undefined}
+                  step={key === "area_sqm" ? "any" : undefined}
+                  required={required}
+                  value={form[key]}
+                  onChange={(event) =>
+                    setForm((previous) => ({ ...previous, [key]: event.target.value }))
+                  }
+                />
+              </label>
+            ))}
+            <label className="space-y-1.5 text-sm font-medium sm:col-span-2 lg:col-span-3">
+              یادداشت
+              <Input
+                value={form.notes}
+                onChange={(event) =>
+                  setForm((previous) => ({ ...previous, notes: event.target.value }))
+                }
+              />
+            </label>
+          </div>
+          <Button type="submit" className="mt-4" disabled={busy}>
+            {busy ? "در حال ثبت…" : "ذخیرهٔ پروژه"}
+          </Button>
+        </form>
+      )}
+      <section className="overflow-hidden rounded-xl border border-border bg-card">
+        <div className="flex items-center justify-between gap-3 border-b border-border p-4">
+          <h2 className="font-display font-bold">فهرست پروژه‌ها</h2>
+          <Button
+            type="button"
+            size="sm"
+            variant="outline"
+            disabled={loading}
+            onClick={() => void load()}
+          >
+            <RefreshCw className="size-4" />
+            بروزرسانی
+          </Button>
+        </div>
+        {loading ? (
+          <p className="p-8 text-center text-sm text-muted-foreground">در حال بارگیری پروژه‌ها…</p>
+        ) : projects.length === 0 ? (
+          <p className="p-8 text-center text-sm text-muted-foreground">پروژه‌ای ثبت نشده است.</p>
+        ) : (
+          <div className="overflow-x-auto">
+            <table className="w-full min-w-[760px] text-right text-sm">
+              <thead className="bg-secondary/60 text-xs text-muted-foreground">
+                <tr>
+                  {["پروژه", "کارفرما", "محصول", "مساحت", "وضعیت", "آخرین تغییر"].map((item) => (
+                    <th key={item} className="px-4 py-3 font-semibold">
+                      {item}
+                    </th>
+                  ))}
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-border">
+                {projects.map((project) => (
+                  <tr key={project.id}>
+                    <td className="px-4 py-3 font-semibold">
+                      {project.name}
+                      <span className="mt-1 block text-xs font-normal text-muted-foreground">
+                        {project.location || "موقعیت ثبت نشده"}
+                      </span>
+                    </td>
+                    <td className="px-4 py-3">
+                      {project.customer_name}
+                      <span className="mt-1 block text-xs text-muted-foreground">
+                        {project.phone}
+                      </span>
+                    </td>
+                    <td className="px-4 py-3">{project.crop || "—"}</td>
+                    <td className="px-4 py-3">
+                      {project.area_sqm === null ? "—" : `${fa(project.area_sqm)} م²`}
+                    </td>
+                    <td className="px-4 py-3">
+                      {canEdit ? (
+                        <select
+                          aria-label={`وضعیت ${project.name}`}
+                          value={project.status}
+                          onChange={(event) => void changeStatus(project.id, event.target.value)}
+                          className="h-9 rounded-md border border-input bg-background px-2"
+                        >
+                          {projectStatuses.map(([value, label]) => (
+                            <option key={value} value={value}>
+                              {label}
+                            </option>
+                          ))}
+                        </select>
+                      ) : (
+                        (projectStatuses.find(([value]) => value === project.status)?.[1] ??
+                        project.status)
+                      )}
+                    </td>
+                    <td className="px-4 py-3 text-xs text-muted-foreground">
+                      {faDate(project.updated_at)}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </section>
+    </div>
+  );
+}
+
+type ActivityRow = {
+  id: string;
+  actor_email: string;
+  action: string;
+  entity_type: string;
+  entity_id: string;
+  details: unknown;
+  created_at: string;
+};
+
+export function ActivityModule() {
+  const [rows, setRows] = useState<ActivityRow[]>([]);
+  const [error, setError] = useState("");
+  const [loading, setLoading] = useState(true);
+  useEffect(() => {
+    let active = true;
+    void supabase
+      .from("activity_logs")
+      .select("*")
+      .order("created_at", { ascending: false })
+      .limit(200)
+      .then(({ data, error: queryError }) => {
+        if (!active) return;
+        if (queryError) {
+          console.error("Unable to load the portal activity log.", queryError);
+          setError("گزارش فعالیت بارگیری نشد.");
+        } else {
+          setRows(data ?? []);
+        }
+        setLoading(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  return (
+    <div>
+      <PageHeading
+        title="رصد فعالیت و ممیزی"
+        description="ثبت تغییر وضعیت پروژه‌ها، دعوت کاربر و تغییر نقش با زمان و عامل رویداد."
+      />
+      {error && <Notice message={error} error />}
+      {loading ? (
+        <p className="py-10 text-center text-sm text-muted-foreground">در حال بارگیری رویدادها…</p>
+      ) : rows.length === 0 ? (
+        <Notice message="هنوز رویدادی در گزارش ممیزی ثبت نشده است." />
+      ) : (
+        <section className="overflow-hidden rounded-xl border border-border bg-card">
+          <div className="overflow-x-auto">
+            <table className="w-full min-w-[760px] text-right text-sm">
+              <thead className="bg-secondary/60 text-xs text-muted-foreground">
+                <tr>
+                  {["زمان", "کاربر", "عملیات", "موضوع", "جزئیات"].map((item) => (
+                    <th key={item} className="px-4 py-3">
+                      {item}
+                    </th>
+                  ))}
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-border">
+                {rows.map((row) => (
+                  <tr key={row.id}>
+                    <td className="whitespace-nowrap px-4 py-3 text-xs">
+                      {faDate(row.created_at)}
+                    </td>
+                    <td className="px-4 py-3">{row.actor_email || "سامانه"}</td>
+                    <td className="px-4 py-3">{row.action}</td>
+                    <td className="px-4 py-3">
+                      {row.entity_type} ·{" "}
+                      <span className="text-xs text-muted-foreground">{row.entity_id}</span>
+                    </td>
+                    <td className="max-w-72 px-4 py-3 text-xs text-muted-foreground" dir="auto">
+                      {JSON.stringify(row.details)}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </section>
+      )}
+    </div>
+  );
+}
+
+const adminUserSchema = z.object({
+  user_id: z.string().uuid(),
+  email: z.string(),
+  username: z.string(),
+  display_name: z.string(),
+  created_at: z.string(),
+  role: z.enum(appRoles).nullable(),
+});
+const usersResponseSchema = z.object({ users: z.array(adminUserSchema) });
+type ManagedUser = z.infer<typeof adminUserSchema>;
+type UserForm = { email: string; username: string; displayName: string; role: AppRole };
+
+export function UsersModule({ auth }: { auth: PortalAuth }) {
+  const [users, setUsers] = useState<ManagedUser[]>([]);
+  const [form, setForm] = useState<UserForm>({
+    email: "",
+    username: "",
+    displayName: "",
+    role: "sales",
+  });
+  const [loading, setLoading] = useState(true);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const [message, setMessage] = useState("");
+
+  const apiRequest = useCallback(async (method: "GET" | "POST" | "PATCH", body?: unknown) => {
+    const { data, error: sessionError } = await supabase.auth.getSession();
+    if (sessionError) throw sessionError;
+    const token = data.session?.access_token;
+    if (!token) throw new Error("نشست ورود منقضی شده است؛ دوباره وارد شوید.");
+    const response = await fetch("/api/admin/users", {
+      method,
+      headers: {
+        Authorization: `Bearer ${token}`,
+        ...(body ? { "Content-Type": "application/json" } : {}),
+      },
+      ...(body ? { body: JSON.stringify(body) } : {}),
+    });
+    const payload: unknown = await response.json();
+    if (!response.ok) {
+      const errorMessage =
+        typeof payload === "object" &&
+        payload !== null &&
+        "error" in payload &&
+        typeof payload.error === "string"
+          ? payload.error
+          : "درخواست مدیریت کاربر انجام نشد.";
+      throw new Error(errorMessage);
+    }
+    return payload;
+  }, []);
+
+  const loadUsers = useCallback(async () => {
+    setLoading(true);
+    setError("");
+    try {
+      const payload = await apiRequest("GET");
+      const parsed = usersResponseSchema.safeParse(payload);
+      if (!parsed.success) throw new Error("پاسخ فهرست کاربران معتبر نیست.");
+      setUsers(parsed.data.users);
+    } catch (cause) {
+      console.error("Unable to load portal users.", cause);
+      setError(cause instanceof Error ? cause.message : "کاربران بارگیری نشدند.");
+    } finally {
+      setLoading(false);
+    }
+  }, [apiRequest]);
+
+  useEffect(() => {
+    void loadUsers();
+  }, [loadUsers]);
+
+  async function inviteUser(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    setBusy(true);
+    setError("");
+    setMessage("");
+    try {
+      await apiRequest("POST", form);
+      setForm({ email: "", username: "", displayName: "", role: "sales" });
+      setMessage("دعوت‌نامهٔ کاربر ارسال و نقش سازمانی ثبت شد.");
+      await loadUsers();
+    } catch (cause) {
+      console.error("Unable to invite a portal user.", cause);
+      setError(cause instanceof Error ? cause.message : "دعوت کاربر انجام نشد.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function changeRole(userId: string, role: AppRole) {
+    setError("");
+    setMessage("");
+    try {
+      await apiRequest("PATCH", { userId, role });
+      setMessage("نقش کاربر به‌روزرسانی شد.");
+      await loadUsers();
+    } catch (cause) {
+      console.error("Unable to change a portal user's role.", cause);
+      setError(cause instanceof Error ? cause.message : "تغییر نقش انجام نشد.");
+    }
+  }
+
+  return (
+    <div>
+      <PageHeading
+        title="مدیریت کاربران و پرسنل"
+        description="حساب جدید فقط با دعوت مدیر ارشد ایجاد می‌شود؛ ثبت‌نام عمومی در پورتال وجود ندارد."
+      />
+      {error && <Notice message={error} error />}
+      {message && <Notice message={message} />}
+      <form
+        onSubmit={inviteUser}
+        className="mb-6 rounded-xl border border-border bg-card p-4 sm:p-5"
+      >
+        <h2 className="mb-4 flex items-center gap-2 font-display font-bold">
+          <Users className="size-4 text-primary" />
+          دعوت کاربر جدید
+        </h2>
+        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+          <label className="space-y-1.5 text-sm font-medium">
+            ایمیل کاری
+            <Input
+              type="email"
+              required
+              maxLength={254}
+              value={form.email}
+              onChange={(event) =>
+                setForm((previous) => ({ ...previous, email: event.target.value }))
+              }
+            />
+          </label>
+          <label className="space-y-1.5 text-sm font-medium">
+            نام کاربری
+            <Input
+              required
+              minLength={3}
+              maxLength={40}
+              pattern="[a-zA-Z0-9._-]+"
+              value={form.username}
+              onChange={(event) =>
+                setForm((previous) => ({ ...previous, username: event.target.value.toLowerCase() }))
+              }
+            />
+          </label>
+          <label className="space-y-1.5 text-sm font-medium">
+            نام و نام خانوادگی
+            <Input
+              required
+              maxLength={100}
+              value={form.displayName}
+              onChange={(event) =>
+                setForm((previous) => ({ ...previous, displayName: event.target.value }))
+              }
+            />
+          </label>
+          <label className="space-y-1.5 text-sm font-medium">
+            نقش سازمانی
+            <select
+              className="h-9 w-full rounded-md border border-input bg-background px-3"
+              value={form.role}
+              onChange={(event) =>
+                setForm((previous) => ({ ...previous, role: event.target.value as AppRole }))
+              }
+            >
+              {appRoles.map((role) => (
+                <option key={role} value={role}>
+                  {roleLabels[role]}
+                </option>
+              ))}
+            </select>
+          </label>
+        </div>
+        <Button type="submit" className="mt-4" disabled={busy}>
+          {busy ? "در حال ارسال دعوت…" : "ارسال دعوت‌نامه"}
+        </Button>
+        <p className="mt-2 text-xs leading-5 text-muted-foreground">
+          کاربر با پیوند ایمیلی حسابش را فعال می‌کند و سپس با نام کاربری یا ایمیل وارد می‌شود.
+        </p>
+      </form>
+      <section className="overflow-hidden rounded-xl border border-border bg-card">
+        <div className="border-b border-border p-4">
+          <h2 className="font-display font-bold">کاربران سامانه</h2>
+        </div>
+        {loading ? (
+          <p className="p-8 text-center text-sm text-muted-foreground">در حال بارگیری کاربران…</p>
+        ) : users.length === 0 ? (
+          <p className="p-8 text-center text-sm text-muted-foreground">
+            کاربری برای نمایش وجود ندارد.
+          </p>
+        ) : (
+          <div className="overflow-x-auto">
+            <table className="w-full min-w-[700px] text-right text-sm">
+              <thead className="bg-secondary/60 text-xs text-muted-foreground">
+                <tr>
+                  {["نام", "نام کاربری", "ایمیل", "نقش", "تاریخ ایجاد"].map((label) => (
+                    <th key={label} className="px-4 py-3">
+                      {label}
+                    </th>
+                  ))}
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-border">
+                {users.map((user) => (
+                  <tr key={user.user_id}>
+                    <td className="px-4 py-3 font-semibold">{user.display_name || "—"}</td>
+                    <td className="px-4 py-3">{user.username}</td>
+                    <td className="px-4 py-3" dir="ltr">
+                      {user.email}
+                    </td>
+                    <td className="px-4 py-3">
+                      <select
+                        aria-label={`نقش ${user.display_name || user.username}`}
+                        className="h-9 rounded-md border border-input bg-background px-2"
+                        disabled={user.user_id === auth.userId}
+                        value={user.role ?? ""}
+                        onChange={(event) =>
+                          void changeRole(user.user_id, event.target.value as AppRole)
+                        }
+                      >
+                        {!user.role && <option value="">بدون نقش</option>}
+                        {appRoles.map((role) => (
+                          <option key={role} value={role}>
+                            {roleLabels[role]}
+                          </option>
+                        ))}
+                      </select>
+                    </td>
+                    <td className="whitespace-nowrap px-4 py-3 text-xs text-muted-foreground">
+                      {faDate(user.created_at)}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </section>
+    </div>
+  );
+}
+
+export function ModuleLoading() {
+  return <p className="py-10 text-center text-sm text-muted-foreground">در حال بارگیری بخش…</p>;
+}

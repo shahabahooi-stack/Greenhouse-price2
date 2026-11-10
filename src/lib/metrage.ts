@@ -2,6 +2,7 @@
 import { hasCorridor, totalLength } from './greenhouse-layout';
 export type Structure = "spanish" | "iranian";
 export type SpanWidth = 8 | 9 | 9.6;
+export type CoveringMaterial = "plastic-roof-polycarbonate-walls" | "plastic-roof-and-walls";
 
 export interface Inputs {
   spans: number;
@@ -10,6 +11,7 @@ export interface Inputs {
   columnHeight: number; // 2.5..5
   structure: Structure;
   covering: boolean;
+  coveringMaterial?: CoveringMaterial;
   plasticTube: boolean;
   skylight: boolean;
   skylightSpans: number; // how many spans get a skylight
@@ -100,8 +102,7 @@ export function computeBOM(p: Inputs): Item[] {
       { id: "wall-profile", group: "پوشش و دیوار", title: "پروفیل نگهدارنده پوشش دیواره", detail: `${fa(wallLines)} ردیف هر ۸۵ سانت · شاخه ۵ متری`, unit: "شاخه", qty: Math.ceil(sideWallM / 5) + Math.ceil(endWallM / 5) },
       { id: "plastic", group: "پوشش و دیوار", title: "نایلون پوشش سقف و دیواره", detail: "سطح کمان‌ها + دیواره‌ها + ۱۰٪ پرت", unit: "متر مربع", qty: (n * L * (halfLen * 2) + perimeter * H) * 1.1 },
     );
-    if (p.plasticTube)
-      items.push({ id: "tube", group: "پوشش و دیوار", title: "لوله طولی پلاستیک‌سفت‌کن", detail: "لوله ۳۲ · طول سازه + ۶۰ سانت", unit: "متر", qty: (2 + Math.max(0, (gutterRows - 2) * 2)) * (L + 0.6) });
+    items.push({ id: "tube", group: "پوشش و دیوار", title: "لوله طولی پلاستیک‌سفت‌کن", detail: "لوله ۳۲ · طول سازه + ۶۰ سانت", unit: "متر", qty: (2 + Math.max(0, (gutterRows - 2) * 2)) * (L + 0.6) });
   }
   if (skyN > 0)
     items.push(

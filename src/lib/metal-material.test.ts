@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { metalPriceKey, metalQuantity, selectedPriceFields, metalRateKey } from './metal-material';
+import { metalPriceKey, metalQuantity, selectedPriceFields, metalRateKey, pipeWeightKgPerMetre } from './metal-material';
 import { calculateQuote, defaultClimate, defaultSelection } from './workbook-metrage';
 import type { Inputs } from './metrage';
 
@@ -11,6 +11,11 @@ describe('factory and plated metal', () => {
     expect(metalRateKey('pipe', 'لوله 60*1.5', 'plated')).toBe('pipe__plated');
     expect(metalRateKey('pipe', 'لوله 60*2', 'factory')).toBe('pipe__factory');
     expect(selectedPriceFields([{ key: '__excel_A3', title: 'لوله 60*2', unit: 'کیلو' }, { key: '__excel_A9', title: 'پروفیل 80*80*2', unit: 'کیلو' }], [], 'plated').map(f => f.key)).toEqual(['__metal_plated_2mm']);
+  });
+  it('derives plated kg-per-metre from the nominal pipe dimensions', () => {
+    expect(pipeWeightKgPerMetre(42, 2)).toBeCloseTo(1.973, 3);
+    expect(pipeWeightKgPerMetre(60, 1.5)).toBeCloseTo(2.164, 3);
+    expect(() => pipeWeightKgPerMetre(32, 16)).toThrow(RangeError);
   });
   const catalogue = [{ key: 'pipe', title: 'لوله', unit: 'کیلو' }, { key: 'pvc', title: 'لوله PVC', unit: 'متر' }];
   const metals = [{ key: 'pipe__factory', title: 'لوله فابریک', unit: 'متر' }, { key: 'pipe__plated', title: 'لوله آبکاری', unit: 'کیلو' }, { key: 'pipe__kg_per_metre', title: 'وزن لوله', unit: 'کیلو / متر' }];
@@ -25,19 +30,19 @@ describe('factory and plated metal', () => {
   });
   it('prices factory metal by linear metres', () => {
     expect(metalQuantity(60, 2, 'factory')).toEqual({ qty: 60, unit: 'متر', valid: true });
-    const q = calculateQuote(p, { ...defaultSelection, cover: false }, defaultClimate, { __excel_A3__factory: 100 }, 0, 'factory');
-    expect(q.groups[0]?.materials[0]?.qty).toBe(1080);
-    expect(q.groups[0]?.materials[0]?.unit).toBe('متر');
-    expect(q.groups[0]?.materials[0]?.amount).toBe(108000);
+    const q = calculateQuote(p, { ...defaultSelection, cover: false }, defaultClimate, { __excel_A4__factory: 100 }, 0, 'factory');
+    expect(q.groups[0]?.materials.find(m => m.priceKey === '__excel_A4__factory')?.qty).toBe(1080);
+    expect(q.groups[0]?.materials.find(m => m.priceKey === '__excel_A4__factory')?.unit).toBe('متر');
+    expect(q.groups[0]?.materials.find(m => m.priceKey === '__excel_A4__factory')?.amount).toBe(108000);
     expect(q.groups[0]?.materials.find(m => m.priceKey === '__excel_A9__factory')?.qty).toBe(329);
   });
   it('prices plated metal by kilograms using the workbook weight per metre', () => {
     expect(metalQuantity(60, 2, 'plated')).toEqual({ qty: 120, unit: 'کیلو', valid: true });
-    const q = calculateQuote(p, { ...defaultSelection, cover: false }, defaultClimate, { __metal_plated_2mm: 200 }, 0, 'plated');
-    const first = q.groups[0]?.materials[0];
+    const q = calculateQuote(p, { ...defaultSelection, cover: false }, defaultClimate, { __metal_plated_2mm: 200, __excel_A4__plated: 200 }, 0, 'plated');
+    const first = q.groups[0]?.materials.find(material => material.priceKey === '__excel_A4__plated');
     expect(first?.unit).toBe('کیلو');
-    expect(first?.qty).toBeCloseTo(180 * (0.785 * 0.02 * 3.14 * 6 * 60 * 1.1), 6);
-    expect(first?.amount).toBeCloseTo(702792.288, 6);
+    expect(first?.qty).toBeCloseTo(1080 * pipeWeightKgPerMetre(60, 1.5), 6);
+    expect(first?.amount).toBeCloseTo(1080 * pipeWeightKgPerMetre(60, 1.5) * 200, 6);
     const twoMm = q.groups.flatMap(g => g.materials).filter(m => m.priceKey === '__metal_plated_2mm');
     expect(twoMm.length).toBeGreaterThan(1);
     expect(twoMm.every(m => m.rate === 200 && m.amount === m.qty * 200)).toBe(true);
@@ -45,8 +50,8 @@ describe('factory and plated metal', () => {
   it('never reuses rates between modes or invents missing weight factors', () => {
     expect(metalPriceKey('pipe', 'factory')).not.toBe(metalPriceKey('pipe', 'plated'));
     expect(metalQuantity(60, undefined, 'plated').valid).toBe(false);
-    const q = calculateQuote(p, { ...defaultSelection, cover: false }, defaultClimate, { __excel_A3__plated: 200 }, 0, 'factory');
-    expect(q.groups[0]?.materials[0]?.amount).toBe(0);
-    expect(q.missing.some(m => m.priceKey === '__excel_A3__factory')).toBe(true);
+    const q = calculateQuote(p, { ...defaultSelection, cover: false }, defaultClimate, { __excel_A4__plated: 200 }, 0, 'factory');
+    expect(q.groups[0]?.materials.find(m => m.priceKey === '__excel_A4__factory')?.amount).toBe(0);
+    expect(q.missing.some(m => m.priceKey === '__excel_A4__factory')).toBe(true);
   });
 });

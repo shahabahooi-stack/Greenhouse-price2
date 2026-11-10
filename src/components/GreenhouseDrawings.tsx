@@ -1,7 +1,7 @@
 import { lazy, Suspense, useState } from "react";
 import { ClientOnly } from '@tanstack/react-router';
 import type { Inputs } from "@/lib/metrage";
-import { corridorWidth, DEFAULT_GUTTER_SLOPE, greenhouseSegments, gutterRuns, hasCorridor, totalLength } from '@/lib/greenhouse-layout';
+import { corridorWidth, greenhouseSegments, gutterRuns, hasCorridor, totalLength } from '@/lib/greenhouse-layout';
 import { DrawingDimension } from './DrawingDimension';
 import { GreenhouseSide } from './GreenhouseSide';
 import { Button } from '@/components/ui/button';
@@ -15,9 +15,8 @@ function positions(len: number, step: number) {
   return Array.from({ length: n + 1 }, (_, i) => (i === n ? len : i * step));
 }
 
-export function GreenhouseDrawings({ p }: { p: Inputs }) {
+export function GreenhouseDrawings({ p, gutterSlope, onGutterSlopeChange }: { p: Inputs; gutterSlope: number; onGutterSlopeChange: (slope: number) => void }) {
   const [view, setView] = useState<"plan" | "front" | "side" | "three">("plan");
-  const [gutterSlope, setGutterSlope] = useState(DEFAULT_GUTTER_SLOPE); // شیب طولی ناودان ٪
   return (
     <div className="overflow-hidden rounded-2xl border border-border bg-card shadow-soft">
       <div className="flex flex-wrap gap-1 border-b border-border bg-secondary p-1.5">
@@ -27,7 +26,7 @@ export function GreenhouseDrawings({ p }: { p: Inputs }) {
       </div>
       <div className="border-b border-border bg-muted/40 px-3 py-2" dir="rtl">
         <label className="flex flex-wrap items-center gap-2 text-sm">شیب طولی ناودان (٪)
-          <input type="number" step="0.1" min={0} className="w-20 rounded-lg border border-input bg-background px-2 py-1 text-sm tabular-nums" value={gutterSlope} onChange={(e) => setGutterSlope(Number(e.target.value))} />
+          <input type="number" step="0.1" min={0} max={10} className="w-20 rounded-lg border border-input bg-background px-2 py-1 text-sm tabular-nums" value={gutterSlope} onChange={(e) => onGutterSlopeChange(Number(e.target.value))} />
           <span className="text-xs text-muted-foreground">اختلاف تراز {hasCorridor(p) ? 'هر سازه تا کوریدور' : 'دو سر ناودان'}: {fa((gutterSlope * p.length / (hasCorridor(p) ? 2 : 1)) / 100, 2)} متر</span>
         </label>
       </div>

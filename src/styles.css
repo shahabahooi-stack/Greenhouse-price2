@@ -183,7 +183,10 @@
 .invoice-table td.invoice-description { text-align: justify; line-height: 2; padding: 7px 9px; }
 .invoice-table tbody td:not(.invoice-description) { font-variant-numeric: tabular-nums; }
 .invoice-conditions { margin: 20px 50px; padding-inline-start: 20px; list-style-type: "ـ  "; font-size: 14px; line-height: 2.8; }
-.invoice-signature { margin-top: 48px; margin-right: auto; width: 250px; text-align: center; font-size: 14px; font-weight: 700; }
+.invoice-final-row { display: flex; align-items: flex-end; justify-content: space-between; gap: 20px; margin: 28px 32px 0; }
+.invoice-model-qr { display: flex; max-width: 180px; flex-direction: column; align-items: center; gap: 5px; text-align: center; font-size: 10px; line-height: 1.6; }
+.invoice-model-qr svg { background: white; padding: 4px; }
+.invoice-signature { margin: 0 0 0 auto; width: 250px; text-align: center; font-size: 14px; font-weight: 700; }
 .invoice-signature img { width: 160px; margin: 12px auto; }
 @media (max-width: 850px) and (min-width: 601px) { .invoice-page { zoom: 0.72; } }
 @media (max-width: 600px) { .invoice-page { zoom: 0.46; } }

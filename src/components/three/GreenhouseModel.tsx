@@ -248,8 +248,9 @@ function Scene({ p, slope, palette: raw, shell, rotate, controls, view }: { p: I
 }
 export default function GreenhouseModel({ p, slope }: { p: Inputs; slope: number }) {
   const [palette, setPalette] = useState<Palette>();
-  const [shell, setShell] = useState(true), [rotate, setRotate] = useState(false), [view, setView] = useState(0);
+  const [shell, setShell] = useState(p.covering), [rotate, setRotate] = useState(false), [view, setView] = useState(0);
   const controls = useRef<OrbitType>(null);
+  useEffect(() => setShell(p.covering), [p.covering]);
   useEffect(() => {
     const ctx = document.createElement('canvas').getContext('2d', { willReadFrequently: true });
     if (ctx) setPalette({ sky: cssColor('--scene-sky', ctx), ground: cssColor('--scene-ground', ctx), steel: cssColor('--scene-steel', ctx), cover: cssColor('--scene-cover', ctx), light: cssColor('--scene-light', ctx), leaf: cssColor('--scene-leaf', ctx), block: cssColor('--scene-block', ctx), concrete: cssColor('--scene-concrete', ctx) });

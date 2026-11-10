@@ -1,6 +1,6 @@
 import type { Inputs } from './metrage';
 import { area } from './metrage';
-import type { QuoteResult } from './workbook-metrage';
+import type { Material, QuoteGroup, QuoteResult } from './workbook-metrage';
 
 export const proformaItems = [
   { id: 'structure', title: 'اسکلت' },
@@ -26,7 +26,44 @@ export function proformaAmounts(p: Inputs, prices: Record<string, number>, struc
   return { squareMetres, rows, unitTotal: rows.reduce((sum, row) => sum + row.rate, 0), total: rows.reduce((sum, row) => sum + row.amount, 0) };
 }
 
-export function quoteProformaAmounts(quote: QuoteResult) {
-  const rows = quote.groups.map(group => ({ id: group.id, title: group.title, rate: Math.round(group.rate * 10), amount: Math.round(group.amount * 10), description: group.materials.map(m => `${m.title}: ${new Intl.NumberFormat('fa-IR', { maximumFractionDigits: 2 }).format(m.qty)} ${m.unit}`).join(' · ') }));
+function proformaMaterialLabel(material: Material) {
+  const title = material.title.replace(/\s+—\s*(ورق فابریک|آبکاری‌شده).*$/, '').trim();
+  if (title.startsWith('پروفیل ۸۰×۸۰')) return 'پروفیل ۸۰ در ۸۰ دو میل پایه‌های گلخانه';
+  if (title.startsWith('پروفیل ۷۰×۷۰')) return 'پروفیل ۷۰ در ۷۰ دو میل پروفیل‌های نما';
+  if (title.startsWith('لوله ۶۰ ضخامت ۱٫۵ میل کمان')) return 'لوله ۶۰ یک‌ونیم میل کمان گلخانه';
+  if (title.startsWith('لوله ۶۰ ضخامت ۲ میل بادبند')) return 'لوله ۶۰ دو میل بادبند نما';
+  if (title.startsWith('لوله ۴۲ ضخامت ۲ میل ساپورت')) return 'لوله ۴۲ دو میل ساپورت';
+  if (title.startsWith('لوله ۴۲ ضخامت ۲ میل سرانداز')) return 'لوله ۴۲ دو میل سرانداز راس';
+  if (title.startsWith('لوله ۳۲ ضخامت ۱٫۵ میل سرانداز')) return 'لوله ۳۲ یک‌ونیم میل سرانداز میانی (دو خط)';
+  if (title.startsWith('لوله ۳۲ ضخامت ۱٫۵ میل دست')) return 'لوله ۳۲ یک‌ونیم میل دست‌های کمان';
+  if (title.startsWith('لوله ۳۲ ضخامت ۲ میل پلاستیک')) return 'لوله ۳۲ دو میل پلاستیک‌کش‌های گلخانه';
+  if (title.startsWith('پروفیل ترکیبی')) return 'پروفیل ترکیبی ۱٫۲۵ میل دیواره‌ها';
+  if (title.startsWith('قفل فنر')) return 'قفل فنر زیر ناودان و نوک تاج';
+  if (title.startsWith('تعداد بست سر ستون')) return 'بست سرستون یک‌طرفه و دوطرفه با ورق سه میل گالوانیزه';
+  if (title.startsWith('ناودانی ۹ خم')) return 'ناودانی ۹ خم سطح صاف (۵۰ سانتی‌متر) ضخامت ۲ میل';
+  return title;
+}
+
+function proformaGroupDescription(group: QuoteGroup) {
+  return [...new Set(group.materials.map(proformaMaterialLabel).filter(Boolean))].join(' · ');
+}
+
+export function quoteProformaAmounts(
+  quote: QuoteResult,
+  coveringMaterial: Inputs["coveringMaterial"] = "plastic-roof-polycarbonate-walls",
+) {
+  const rows = quote.groups
+    .filter(group => group.id !== 'transport')
+    .map(group => ({
+      id: group.id,
+      title: group.title,
+      rate: Math.round(group.rate * 10),
+      amount: Math.round(group.amount * 10),
+      description: group.id === 'cover'
+        ? coveringMaterial === 'plastic-roof-and-walls'
+          ? 'پوشش سقف و بدنه پلاستیک؛ متره بدنه نیازمند تعیین رابطه و تأیید است.'
+          : 'پوشش سقف پلاستیک و بدنه پلی‌کربنات'
+        : proformaGroupDescription(group),
+    }));
   return { squareMetres: quote.squareMetres, rows, unitTotal: rows.reduce((sum, row) => sum + row.rate, 0), total: rows.reduce((sum, row) => sum + row.amount, 0) };
 }

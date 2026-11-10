@@ -11,7 +11,7 @@ describe('AI review boundaries', () => {
     expect(snapshot.currency).toBe('هزار تومان');
     expect(snapshot.enteredPrices.__excel_A3__factory).toBe(12.345);
     expect(snapshot.enteredPrices.__profit).toBe(15);
-    expect(snapshot.groups[0].materials[0].rate).toBe(12.345);
+    expect(snapshot.groups[0].materials.find((material: { name: string }) => material.name.includes('لوله ۶۰ ضخامت ۲ میل بادبند نما')).rate).toBe(12.345);
     expect(snapshot.groups[0].materials.some((m: { rate: number | null }) => m.rate === null)).toBe(true);
     expect(prices).toEqual({ __excel_A3__factory: 12345, __profit: 15 });
   });

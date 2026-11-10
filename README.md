@@ -28,3 +28,37 @@ cd <repository-name>
 npm i
 npm run dev
 ```
+
+### Project location lookup
+
+The site-plan tab uses OpenStreetMap reverse geocoding to resolve the UTM polygon center to country, province, city, and village.
+
+If the map does not return a village, the four address fields remain editable so the project area can be corrected manually.
+
+## Employee portal authentication
+
+The portal has no public sign-up flow. In the Supabase project, disable **Authentication → Settings → Allow new users to sign up**; `supabase/config.toml` also disables sign-ups for local Supabase development. Employees are invited from **Users & Personnel** by an administrator. Configure Supabase Auth email delivery so invitation links can be sent.
+
+Apply the SQL migration in `supabase/migrations/20261110210000_enterprise_portal.sql` before signing in. To bootstrap the first administrator, create or invite that account in the Supabase dashboard, then run this once in the Supabase SQL editor, replacing the email, username, and display name:
+
+```sql
+with account as (
+  select id, email
+  from auth.users
+  where lower(email) = lower('admin@company.example')
+)
+insert into public.profiles (user_id, email, username, display_name)
+select id, email, 'admin', 'مدیر سامانه'
+from account
+on conflict (user_id) do update
+set email = excluded.email, username = excluded.username, display_name = excluded.display_name;
+
+insert into public.user_roles (user_id, role)
+select id, 'admin'::public.app_role
+from auth.users
+where lower(email) = lower('admin@company.example')
+on conflict (user_id) do update
+set role = excluded.role, updated_at = now();
+```
+
+The portal roles are `admin`, `sales`, `engineering`, `factory`, and `procurement`. Only administrators can manage base prices, invite staff, or view the audit trail; projects are readable to assigned portal roles and editable by administrators and sales.

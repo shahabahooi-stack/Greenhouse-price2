@@ -1,45 +1,180 @@
-import { createFileRoute } from '@tanstack/react-router';
-import { useState } from 'react';
-import { Button } from '@/components/ui/button';
-import { lovable } from '@/integrations/lovable';
-import { supabase } from '@/integrations/supabase/client';
-import { oauthReturnPath } from '@/lib/oauth-return-path';
-import companyLogo from '@/assets/proforma/company-logo.png.asset.json';
-import '@lovable.dev/cloud-auth-js/styles.css';
+import { createFileRoute } from "@tanstack/react-router";
+import { useState, type FormEvent } from "react";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { lovable } from "@/integrations/lovable";
+import { supabase } from "@/integrations/supabase/client";
+import { oauthReturnPath } from "@/lib/oauth-return-path";
+import companyLogo from "@/assets/proforma/company-logo.png.asset.json";
+import "@lovable.dev/cloud-auth-js/styles.css";
 
-export const Route = createFileRoute('/login')({
-  validateSearch: (s: Record<string, unknown>) => ({ next: oauthReturnPath(s['next']) }),
-  head: () => ({ meta: [
-    { title: 'ورود برای اتصال دستیار | متره‌یار کیان کشت' },
-    { name: 'description', content: 'ورود امن به حساب متره‌یار برای تأیید اتصال دستیار.' },
-    { property: 'og:title', content: 'ورود امن به متره‌یار کیان کشت' },
-    { property: 'og:description', content: 'ورود به حساب پیش از تأیید اتصال دستیار.' },
-    { property: 'og:type', content: 'website' }, { name: 'twitter:card', content: 'summary' },
-  ] }),
+export const Route = createFileRoute("/login")({
+  validateSearch: (s: Record<string, unknown>) => {
+    const reason = s["reason"] === "role" ? "role" : undefined;
+    return {
+      next: oauthReturnPath(s["next"]),
+      ...(reason ? { reason } : {}),
+    };
+  },
+  head: () => ({
+    meta: [
+      { title: "ورود به پورتال | کیان کشت یاران توس" },
+      { name: "description", content: "ورود امن کارکنان به پورتال سازمانی کیان کشت یاران توس." },
+      { property: "og:title", content: "ورود به پورتال کیان کشت یاران توس" },
+      { property: "og:description", content: "ورود امن کارکنان به سامانهٔ مدیریت گلخانه." },
+      { property: "og:type", content: "website" },
+      { name: "twitter:card", content: "summary" },
+    ],
+  }),
   component: Login,
 });
 function Login() {
-  const { next } = Route.useSearch();
+  const { next, reason } = Route.useSearch();
   const [busy, setBusy] = useState(false);
-  const [error, setError] = useState('');
-  async function login(provider: 'google' | 'lovable') {
-    setBusy(true); setError('');
+  const [error, setError] = useState("");
+  const [identifier, setIdentifier] = useState("");
+  const [password, setPassword] = useState("");
+
+  async function submit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    setBusy(true);
+    setError("");
     try {
-      const result = await lovable.auth.signInWithOAuth(provider, { redirect_uri: new URL(next, window.location.origin).href });
+      const response = await fetch("/api/login", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ identifier, password }),
+      });
+      const payload: unknown = await response.json();
+      if (
+        !response.ok ||
+        typeof payload !== "object" ||
+        payload === null ||
+        !("access_token" in payload) ||
+        !("refresh_token" in payload) ||
+        typeof payload.access_token !== "string" ||
+        typeof payload.refresh_token !== "string"
+      ) {
+        const message =
+          typeof payload === "object" &&
+          payload !== null &&
+          "error" in payload &&
+          typeof payload.error === "string"
+            ? payload.error
+            : "ورود انجام نشد؛ اطلاعات را بررسی کنید.";
+        throw new Error(message);
+      }
+      const { error: sessionError } = await supabase.auth.setSession({
+        access_token: payload.access_token,
+        refresh_token: payload.refresh_token,
+      });
+      if (sessionError) throw sessionError;
+      window.location.assign(next);
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : "ورود انجام نشد؛ دوباره تلاش کنید.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function login(provider: "google" | "lovable") {
+    setBusy(true);
+    setError("");
+    try {
+      const result = await lovable.auth.signInWithOAuth(provider, {
+        redirect_uri: new URL(next, window.location.origin).href,
+      });
       if (result.error) throw result.error;
       const { data } = await supabase.auth.getSession();
       if (data.session) window.location.assign(next);
-    } catch { setError('ورود انجام نشد؛ دوباره تلاش کنید.'); }
-    finally { setBusy(false); }
+    } catch {
+      setError("ورود انجام نشد؛ دوباره تلاش کنید.");
+    } finally {
+      setBusy(false);
+    }
   }
-  return <main className="mx-auto max-w-lg space-y-6 px-5 py-10">
-    <img src={companyLogo.url} alt="کیان کشت یاران توس" className="h-20 w-40 object-contain" />
-    <h1 className="font-display text-2xl font-bold text-primary">ورود به متره‌یار</h1>
-    <p>برای بررسی درخواست اتصال دستیار، وارد حساب خود شوید.</p>
-    <div className="flex flex-wrap gap-3">
-      <Button className="lovable-auth-button" variant="outline" disabled={busy} onClick={() => login('lovable')}>Continue with Lovable</Button>
-      <Button variant="outline" disabled={busy} onClick={() => login('google')}>ادامه با Google</Button>
-    </div>
-    {error && <p role="alert" className="text-destructive">{error}</p>}
-  </main>;
+  return (
+    <main
+      className="flex min-h-screen items-center justify-center bg-secondary/30 px-4 py-10"
+      dir="rtl"
+    >
+      <section className="w-full max-w-md space-y-6 rounded-2xl border border-border bg-card p-6 shadow-soft sm:p-8">
+        <div className="space-y-4 text-center">
+          <img
+            src={companyLogo.url}
+            alt="کیان کشت یاران توس"
+            className="mx-auto h-20 w-40 object-contain"
+          />
+          <div>
+            <p className="text-sm font-semibold text-primary">پورتال سازمانی</p>
+            <h1 className="mt-1 font-display text-2xl font-bold">ورود به کیان کشت یاران توس</h1>
+          </div>
+          <p className="text-sm leading-6 text-muted-foreground">
+            برای دسترسی به پروژه‌ها، متره و امکانات سازمانی وارد حساب کاری خود شوید.
+          </p>
+        </div>
+        {reason === "role" && (
+          <p
+            className="rounded-lg border border-amber-500/30 bg-amber-500/10 p-3 text-sm leading-6 text-amber-900"
+            role="status"
+          >
+            ورود انجام شد اما برای این حساب نقشی تعریف نشده است. از مدیر سامانه بخواهید دسترسی شما
+            را تعیین کند.
+          </p>
+        )}
+        <form className="space-y-4" onSubmit={submit}>
+          <label className="block space-y-2 text-sm font-medium">
+            نام کاربری یا ایمیل
+            <Input
+              autoComplete="username"
+              required
+              maxLength={254}
+              value={identifier}
+              onChange={(event) => setIdentifier(event.target.value)}
+            />
+          </label>
+          <label className="block space-y-2 text-sm font-medium">
+            رمز عبور
+            <Input
+              type="password"
+              autoComplete="current-password"
+              required
+              maxLength={256}
+              value={password}
+              onChange={(event) => setPassword(event.target.value)}
+            />
+          </label>
+          {error && (
+            <p role="alert" className="text-sm text-destructive">
+              {error}
+            </p>
+          )}
+          <Button className="w-full" disabled={busy} type="submit">
+            {busy ? "در حال ورود…" : "ورود امن"}
+          </Button>
+        </form>
+        <div className="border-t border-border pt-4">
+          <p className="mb-3 text-center text-xs text-muted-foreground">
+            یا ورود با حساب سازمانی متصل‌شده
+          </p>
+          <div className="grid gap-2 sm:grid-cols-2">
+            <Button
+              className="lovable-auth-button"
+              variant="outline"
+              disabled={busy}
+              onClick={() => login("lovable")}
+            >
+              ورود با Lovable
+            </Button>
+            <Button variant="outline" disabled={busy} onClick={() => login("google")}>
+              ادامه با Google
+            </Button>
+          </div>
+        </div>
+        <p className="text-center text-xs text-muted-foreground">
+          ثبت‌نام عمومی غیرفعال است؛ برای ایجاد حساب با مدیر سامانه تماس بگیرید.
+        </p>
+      </section>
+    </main>
+  );
 }

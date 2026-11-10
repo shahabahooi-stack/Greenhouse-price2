@@ -1,7 +1,7 @@
 import { HyperFormula, CellError } from 'hyperformula';
 import workbook from './workbook-data.json';
 import { area, computeBOM, type Inputs } from './metrage';
-import { metalLabels, metalPriceKey, metalRateKey, metalQuantity, metalWeightKey, type MetalType } from './metal-material';
+import { metalLabels, metalPriceKey, metalRateKey, metalQuantity, metalWeightKey, pipeWeightKgPerMetre, type MetalType } from './metal-material';
 import { hasCorridor, corridorWidth } from './greenhouse-layout';
 import { corridorInputs, corridorTitle } from './corridor-metrage';
 import { connectorWeights, isPipeConnector, sheetRateKey, sheetDensityKey, defaultSheetDensity } from './sheet-connectors';
@@ -40,7 +40,10 @@ export const workbookPrices = [
 ].map(p => {
   const row = workbook[PRICE][p.row - 1];
   const rawTitle = row?.[p.titleCol];
-  const overrides: Record<string, string> = { E3: 'پد سلولزی', E7: 'منبع آب سرمایش', E20: 'لوله ۳۲ ضخامت ۲', E21: 'لوله ۳۲ ضخامت ۱٫۵', E22: 'پلاستیک رول آپ', E39: 'پلاستیک سقف' };
+  const overrides: Record<string, string> = {
+    A13: 'ناودانی ۹ خم سطح صاف (۵۰ سانتی‌متر) ضخامت ۲ میل',
+    E3: 'پد سلولزی', E7: 'منبع آب سرمایش', E20: 'لوله ۳۲ ضخامت ۲', E21: 'لوله ۳۲ ضخامت ۱٫۵', E22: 'پلاستیک رول آپ', E39: 'پلاستیک سقف',
+  };
   const cell = `${p.col}${p.row}`;
   return { key: `__excel_${cell}`, title: overrides[cell] ?? (typeof rawTitle === 'string' && !rawTitle.startsWith('=') ? rawTitle.trim() : cell), unit: String(row?.[p.unitCol] ?? 'عدد'), cell };
 }).filter(p => p.title !== p.cell);
@@ -51,6 +54,34 @@ export const extraPrices = [
   { key: '__excel_E19_cooling', title: 'زانو ۶۳ سرمایش', unit: 'عدد' },
   { key: '__fan_circulation_60', title: 'فن سیرکوله ۶۰', unit: 'عدد' },
 ];
+
+const structureMaterialOrder = [
+  /^پروفیل ۸۰×۸۰/,
+  /^پروفیل ۷۰×۷۰/,
+  /^لوله ۶۰ ضخامت ۱٫۵ میل کمان/,
+  /^لوله ۶۰ ضخامت ۲ میل بادبند/,
+  /^لوله ۴۲ ضخامت ۲ میل ساپورت/,
+  /^لوله ۴۲ ضخامت ۲ میل سرانداز/,
+  /^لوله ۳۲ ضخامت ۱٫۵ میل سرانداز/,
+  /^لوله ۳۲ ضخامت ۱٫۵ میل دست/,
+  /^لوله ۳۲ ضخامت ۲ میل پلاستیک‌کش/,
+  /^پروفیل ترکیبی/,
+  /^قفل فنر/,
+  /^تعداد بست سر ستون/,
+  /^ناودانی ۹ خم/,
+];
+function sortStructureMaterials(materials: Material[]) {
+  return materials.map((material, index) => ({ material, index })).sort((a, b) => {
+    const title = (item: Material) => item.title.replace(/\s+—\s*(ورق فابریک|آبکاری‌شده).*$/, '');
+    const rank = (item: Material) => {
+      const currentTitle = title(item);
+      const found = structureMaterialOrder.findIndex(pattern => pattern.test(currentTitle));
+      if (currentTitle.startsWith('تعداد بست سر ستون یک طرفه') || currentTitle.startsWith('تعداد بست سر ستون دوطرفه')) return 11;
+      return found < 0 ? structureMaterialOrder.length : found;
+    };
+    return rank(a.material) - rank(b.material) || a.index - b.index;
+  }).map(({ material }) => material);
+}
 
 export function emptyQuote(issues: string[], metalType: MetalType): QuoteResult {
   return { groups: [], total: 0, squareMetres: 0, missing: [], issues, diagnostics: { padHeight: 0, padArea: 0, tankLitres: 0, heatingWatts: 0 }, metalFields: [], metalType };
@@ -115,11 +146,22 @@ function calculateSingleQuote(p: Inputs, selected: Selection, climate: Climate, 
     put('گرمایش', 'N5', climate.heatingCover === 'plastic' ? 'پلاستیک' : climate.heatingCover === 'polycarbonate' ? 'پلی کربنات' : 'شیشه');
   });
   if (selected.heating && (climate.outsideTemperature > MILDEST_TEMPERATURE || climate.outsideTemperature < COLDEST_TEMPERATURE)) issues.add(`دمای بیرون گرمایش باید بین ${COLDEST_TEMPERATURE}- و ${-MILDEST_TEMPERATURE}- باشد؛ ضریب سرما برای مقدار خارج از این بازه به نزدیک‌ترین حد محدود شد.`);
+  if (selected.cover && p.covering && p.coveringMaterial === 'plastic-roof-and-walls') {
+    issues.add('متره پوشش پلاستیکی بدنه در کنار سقف هنوز رابطهٔ تأییدشده ندارد؛ تا تعیین مقدار بدنه، پیش‌فاکتور نهایی صادر نمی‌شود.');
+  }
   if (selected.cooling || selected.fan || selected.rollup || selected.cover) {
     if (selected.cover && (!selected.cooling || !selected.fan)) issues.add('فرمول پوشش اکسل حتی بدون انتخاب سرمایش و تهویه، محل پد و فن را لحاظ می‌کند؛ این وابستگی نیازمند تأیید است.');
   }
   const groups: QuoteGroup[] = [];
   const metalFields: { key: string; title: string; unit: string }[] = [];
+  const pipeWeight = (diameterMm: number, thicknessMm: number) => {
+    const density = prices[sheetDensityKey] ?? defaultSheetDensity;
+    if (!Number.isFinite(density) || density <= 0) {
+      issues.add('چگالی محاسباتی فولاد باید بیشتر از صفر باشد.');
+      return undefined;
+    }
+    return pipeWeightKgPerMetre(diameterMm, thicknessMm, density);
+  };
   const pushMetal = (push: (title: string, qty: number, unit: string, key: string, source: string) => void, title: string, metres: number, key: string, source: string, knownWeight?: number) => {
     const weight = prices[metalWeightKey(key)] ?? knownWeight;
     for (const type of ['factory', 'plated'] as const) {
@@ -158,11 +200,14 @@ function calculateSingleQuote(p: Inputs, selected: Selection, climate: Climate, 
       materials.push({ id: `${id}-${materials.length}`, title, qty, unit, priceKey: key, source, rate, amount: qty * rate });
     };
     build(push);
-    const base = materials.reduce((sum, m) => sum + m.amount, 0);
+    const orderedMaterials = id === 'structure' ? sortStructureMaterials(materials) : materials;
+    const base = orderedMaterials.reduce((sum, m) => sum + m.amount, 0);
     const amount = base * (1 + Math.max(0, profit) / 100);
-    groups.push({ id, title: quoteItems.find(i => i.id === id)?.title ?? id, materials, base, amount, rate: area(p) > 0 ? amount / area(p) : 0 });
+    groups.push({ id, title: quoteItems.find(i => i.id === id)?.title ?? id, materials: orderedMaterials, base, amount, rate: area(p) > 0 ? amount / area(p) : 0 });
   };
   add('structure', push => {
+    const allPlasticCover = p.coveringMaterial === 'plastic-roof-and-walls';
+    if (allPlasticCover && p.covering && p.structure !== 'spanish') issues.add('متره پروفیل ترکیبیِ تمام‌پلاستیک برای سازه ایرانی هنوز تعریف نشده است.');
     if (p.structure !== 'spanish') {
       computeBOM({ ...p, covering: false }).filter(i => i.id !== 'concrete').forEach(i => {
         if (i.unit === 'متر') pushMetal(push, i.title, i.qty, i.id, 'متره اولیه سازه ایرانی');
@@ -179,12 +224,51 @@ function calculateSingleQuote(p: Inputs, selected: Selection, climate: Climate, 
       // Only explicitly window-specific rows survive the owner's corridor reset.
       // Mixed pipe/hardware rows need owner-approved window quantities before inclusion.
       if (corridorWindowOnly && r < 40) continue;
-      const title = String(data[sheet]?.[r - 1]?.[0] ?? '');
+      const sourceTitle = String(data[sheet]?.[r - 1]?.[0] ?? '');
+      const title = !p.skylight && r === 9 ? 'پروفیل ۸۰×۸۰ ضخامت ۲ میل پایه‌های گلخانه'
+        : !p.skylight && r === 10 ? 'پروفیل ۷۰×۷۰ ضخامت ۲ میل پروفیل‌های نما'
+          : !p.skylight && r === 13 ? 'ناودانی ۹ خم سطح صاف (۵۰ سانتی‌متر) ضخامت ۲ میل'
+            : sourceTitle;
       if (!title) continue;
       let qty = read(sheet, `B${r}`);
-      const priceDef = p.skylight ? undefined : workbookPrices.find(i => i.cell === `A${r}`);
+      const priceCell = !p.skylight && r === 3 ? 'A4' : !p.skylight && r === 4 ? 'A3' : `A${r}`;
+      const priceDef = p.skylight ? undefined : workbookPrices.find(i => i.cell === priceCell);
       const key = priceDef?.key ?? `__excel_structure_${p.skylight ? 'window' : 'closed'}_${r}`;
       let unit = priceDef?.unit ?? 'عدد';
+      if (!p.skylight) {
+        if (r === 11) continue;
+        if (r === 3) {
+          pushMetal(push, 'لوله ۶۰ ضخامت ۱٫۵ میل کمان گلخانه', qty * 6, key, `${sheet}!B3 × ۶ متر`, pipeWeight(60, 1.5));
+          continue;
+        }
+        if (r === 4) {
+          pushMetal(push, 'لوله ۶۰ ضخامت ۲ میل بادبند نما', qty * 6, key, `${sheet}!B4 × ۶ متر`, pipeWeight(60, 2));
+          continue;
+        }
+        if (r === 5 || r === 6) {
+          const support = r === 5;
+          const metres = read(sheet, support ? 'B5' : 'B6') * 6;
+          pushMetal(push, support ? 'لوله ۴۲ ضخامت ۲ میل ساپورت' : 'لوله ۴۲ ضخامت ۲ میل سرانداز راس', metres,
+            '__excel_structure_pipe42_2', `${sheet}!${support ? 'O23' : 'I22'} × ۶ متر`, pipeWeight(42, 2));
+          continue;
+        }
+        if (r === 7) {
+          pushMetal(push, 'لوله ۳۲ ضخامت ۱٫۵ میل سرانداز میانی (دو خط)', read(sheet, 'I26') * 6,
+            '__excel_structure_pipe32_15', `${sheet}!I26 × ۶ متر`, pipeWeight(32, 1.5));
+          pushMetal(push, 'لوله ۳۲ ضخامت ۱٫۵ میل دست‌های کمان', read(sheet, 'B44') * 6,
+            '__excel_structure_pipe32_15', `${sheet}!B44 × ۶ متر`, pipeWeight(32, 1.5));
+          pushMetal(push, 'لوله ۳۲ ضخامت ۲ میل پلاستیک‌کش‌های گلخانه', read(sheet, 'O27') * 6,
+            '__excel_structure_pipe32_2', `${sheet}!O27 × ۶ متر`, pipeWeight(32, 2));
+          continue;
+        }
+        if (r === 8) continue;
+      }
+      if (allPlasticCover && p.covering && r === (p.skylight ? 11 : 14)) {
+        const metres = qty * 5;
+        push('پروفیل ترکیبی ضخامت ۱٫۲۵ میل دیواره‌ها', metres, 'متر', '__excel_structure_composite_profile_125', `${sheet}!B${r} × ۵ متر؛ جایگزین پروفیل U در حالت تمام‌پلاستیک`);
+        push('قفل فنر زیر ناودان و نوک تاج', metres, 'عدد', '__excel_structure_composite_lock_spring', `یک قفل فنر به‌ازای هر متر پروفیل ترکیبی (${sheet}!B${r})`);
+        continue;
+      }
       const weightCell = p.skylight ? ({ 3: 'Q22', 5: 'Q20', 6: 'Q20', 7: 'Q19', 9: 'Q15' } as Record<number, string>)[r] : ({ 3: 'S22', 6: 'S20', 7: 'S19', 9: 'S16', 10: 'S15', 11: 'S16' } as Record<number, string>)[r];
       if (weightCell) {
         const isColumn = !p.skylight && r === 9;
@@ -205,6 +289,7 @@ function calculateSingleQuote(p: Inputs, selected: Selection, climate: Climate, 
   });
   add('cover', push => {
     for (let r = 3; r <= 8; r++) {
+      if (p.coveringMaterial === 'plastic-roof-and-walls' && p.covering && r > 3) continue;
       const title = String(data['پوشش ']?.[r - 1]?.[8] ?? '');
       const def = workbookPrices.find(i => i.cell === `E${r + 36}`);
       push(title, read('پوشش ', `H${r}`), def?.unit ?? 'عدد', `__excel_E${r + 36}`, `پوشش!H${r}`);

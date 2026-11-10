@@ -18,10 +18,16 @@ export async function handleReview(request: Request) {
   } } });
   const { data: user, error: authError } = await client.auth.getUser(token);
   if (authError || !user.user) return Response.json({ error: 'برای بازبینی هوشمند دوباره وارد حساب شوید.' }, { status: 401 });
+  const { supabaseAdmin } = await import('@/integrations/supabase/client.server');
+  const { data: assignment, error: roleError } = await supabaseAdmin.from('user_roles').select('role').eq('user_id', user.user.id).maybeSingle();
+  if (roleError) {
+    console.error('Unable to verify the portal role for AI review.', roleError);
+    return Response.json({ error: 'نقش سازمانی برای بازبینی هوشمند بررسی نشد.' }, { status: 503 });
+  }
+  if (!assignment) return Response.json({ error: 'برای حساب شما نقش سازمانی تعریف نشده است.' }, { status: 403 });
   if (Number(request.headers.get('content-length') ?? 0) > 160000) return Response.json({ error: 'حجم اطلاعات بیش از حد مجاز است.' }, { status: 413 });
   const parsed = reviewSchema.safeParse(await request.json().catch(() => null));
   if (!parsed.success) return Response.json({ error: 'مشخصات یا یادداشت ارسال‌شده معتبر نیست.' }, { status: 400 });
-  const { supabaseAdmin } = await import('@/integrations/supabase/client.server');
   const stateKey = 'greenhouse-review-responses';
   const { data: state, error: stateError } = await supabaseAdmin.from('ai_review_gateway_state').select('blocked,status,message').eq('id', stateKey).maybeSingle();
   if (stateError) return Response.json({ error: 'وضعیت اتصال هوشمند قابل بررسی نیست.' }, { status: 503 });

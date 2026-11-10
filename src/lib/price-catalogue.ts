@@ -17,7 +17,7 @@ function structureGroup(title: string): number {
   title = title.replace(/\s*—\s*(ورق فابریک|آبکاری‌شده).*$/, '');
   if (/ورق|ناودان|آببند/.test(title)) return 1;
   if (/پیچ|مهره|واشر/.test(title)) return 5;
-  if (/بست|کرپی|لوله‌گیر|یست/.test(title)) return 6;
+  if (/بست|کرپی|لوله‌گیر|یست|قفل|فنر/.test(title)) return 6;
   if (/موتور|ریل|چرخ|پنجره/.test(title)) return 8;
   if (/میلگرد|بادبند|مورب/.test(title)) return 4;
   if (/پروفیل|ستون|سرستون|نما/.test(title) && !/کفی/.test(title)) return 3;

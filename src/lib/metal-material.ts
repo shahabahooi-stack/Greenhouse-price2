@@ -1,6 +1,16 @@
 export type MetalType = 'factory' | 'plated';
 export const metalLabels: Record<MetalType, string> = { factory: 'ورق فابریک', plated: 'آبکاری‌شده' };
 
+export function pipeWeightKgPerMetre(outerDiameterMm: number, wallThicknessMm: number, densityKgPerCubicMetre = 7850) {
+  if (![outerDiameterMm, wallThicknessMm, densityKgPerCubicMetre].every(Number.isFinite)
+    || outerDiameterMm <= 0 || wallThicknessMm <= 0 || outerDiameterMm <= wallThicknessMm * 2 || densityKgPerCubicMetre <= 0) {
+    throw new RangeError('Pipe dimensions and density must be finite and positive.');
+  }
+  const outerDiameter = outerDiameterMm / 1000;
+  const innerDiameter = (outerDiameterMm - 2 * wallThicknessMm) / 1000;
+  return Math.PI / 4 * (outerDiameter ** 2 - innerDiameter ** 2) * densityKgPerCubicMetre;
+}
+
 export function metalQuantity(metres: number, kgPerMetre: number | undefined, type: MetalType) {
   if (type === 'factory') return { qty: metres, unit: 'متر', valid: true };
   if (kgPerMetre === undefined || !Number.isFinite(kgPerMetre) || kgPerMetre <= 0) return { qty: 0, unit: 'کیلو', valid: false };

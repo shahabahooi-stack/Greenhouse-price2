@@ -11,4 +11,7 @@ describe("metrage", () => {
     const g = computeBOM(base).find((i) => i.id === "gutter")!;
     expect(g.qty).toBeCloseTo(4 * 6 * 5.1 * 0.5 * 15.7, 0);
   });
+  it("keeps the plastic-tightening pipe in the metrage regardless of the legacy toggle", () => {
+    expect(computeBOM({ ...base, covering: true, plasticTube: false }).some(item => item.id === "tube")).toBe(true);
+  });
 });

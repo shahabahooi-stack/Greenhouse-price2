@@ -1,0 +1,25 @@
+import { createContext, useContext, type ReactNode } from "react";
+import type { AppRole } from "@/integrations/supabase/roles";
+
+export type PortalAuth = {
+  userId: string;
+  email: string;
+  displayName: string;
+  role: AppRole;
+};
+
+const PortalAuthContext = createContext<PortalAuth | null>(null);
+
+export function PortalAuthProvider({
+  value,
+  children,
+}: {
+  value: PortalAuth | null;
+  children: ReactNode;
+}) {
+  return <PortalAuthContext.Provider value={value}>{children}</PortalAuthContext.Provider>;
+}
+
+export function usePortalAuth() {
+  return useContext(PortalAuthContext);
+}

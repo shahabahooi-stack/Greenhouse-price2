@@ -1,0 +1,289 @@
+import { createClient, type User } from "@supabase/supabase-js";
+import { z } from "zod";
+import { supabaseAdmin } from "@/integrations/supabase/client.server";
+import type { Database } from "@/integrations/supabase/types";
+import { appRoles, type AppRole } from "@/integrations/supabase/roles";
+
+const credentialsSchema = z.object({
+  identifier: z.string().trim().min(1).max(254),
+  password: z.string().min(1).max(256),
+});
+
+const createUserSchema = z.object({
+  email: z
+    .string()
+    .trim()
+    .email()
+    .max(254)
+    .transform((value) => value.toLowerCase()),
+  username: z
+    .string()
+    .trim()
+    .toLowerCase()
+    .regex(/^[a-z0-9._-]{3,40}$/),
+  displayName: z.string().trim().min(1).max(100),
+  role: z.enum(appRoles),
+});
+
+const updateRoleSchema = z.object({
+  userId: z.string().uuid(),
+  role: z.enum(appRoles),
+});
+
+function json(body: unknown, status = 200) {
+  return Response.json(body, { status, headers: { "Cache-Control": "no-store" } });
+}
+
+function getSupabaseCredentials() {
+  const url = process.env["SUPABASE_URL"];
+  const publishableKey = process.env["SUPABASE_PUBLISHABLE_KEY"];
+  if (!url || !publishableKey) throw new Error("Supabase authentication configuration is missing.");
+  return { url, publishableKey };
+}
+
+export async function handlePortalLogin(request: Request) {
+  if (Number(request.headers.get("content-length") ?? 0) > 2_000) {
+    return json({ error: "اطلاعات ورود بیش از حد مجاز است." }, 413);
+  }
+
+  let payload: unknown;
+  try {
+    payload = await request.json();
+  } catch {
+    return json({ error: "اطلاعات ورود معتبر نیست." }, 400);
+  }
+
+  const parsed = credentialsSchema.safeParse(payload);
+  if (!parsed.success) return json({ error: "نام کاربری یا رمز عبور معتبر نیست." }, 400);
+
+  const { identifier, password } = parsed.data;
+  const { url, publishableKey } = getSupabaseCredentials();
+  let email = identifier.toLowerCase();
+
+  if (!email.includes("@")) {
+    const { data: profile, error } = await supabaseAdmin
+      .from("profiles")
+      .select("email")
+      .eq("username", email)
+      .maybeSingle();
+    if (error) {
+      console.error("Unable to resolve the username for login.", error);
+      return json({ error: "بررسی اطلاعات ورود موقتاً ممکن نیست." }, 503);
+    }
+    if (!profile) return json({ error: "نام کاربری یا رمز عبور نادرست است." }, 401);
+    email = profile.email;
+  }
+
+  const authClient = createClient<Database>(url, publishableKey, {
+    auth: { persistSession: false, autoRefreshToken: false },
+  });
+  const { data, error } = await authClient.auth.signInWithPassword({ email, password });
+  if (error || !data.session) return json({ error: "نام کاربری یا رمز عبور نادرست است." }, 401);
+
+  const { error: auditError } = await supabaseAdmin.from("activity_logs").insert({
+    actor_id: data.user.id,
+    actor_email: data.user.email ?? email,
+    action: "login",
+    entity_type: "user",
+    entity_id: data.user.id,
+  });
+  if (auditError) console.error("Unable to record the portal login event.", auditError);
+
+  return json({
+    access_token: data.session.access_token,
+    refresh_token: data.session.refresh_token,
+  });
+}
+
+type Authorization = { ok: true; user: User; role: AppRole } | { ok: false; response: Response };
+
+export async function authorizePortalUser(request: Request): Promise<Authorization> {
+  const token = request.headers.get("authorization")?.match(/^Bearer\s+(\S+)$/i)?.[1];
+  if (!token) return { ok: false, response: json({ error: "ابتدا وارد سامانه شوید." }, 401) };
+
+  const { data: userData, error: userError } = await supabaseAdmin.auth.getUser(token);
+  if (userError || !userData.user) {
+    return { ok: false, response: json({ error: "نشست معتبر نیست؛ دوباره وارد شوید." }, 401) };
+  }
+
+  const { data: assignment, error: roleError } = await supabaseAdmin
+    .from("user_roles")
+    .select("role")
+    .eq("user_id", userData.user.id)
+    .maybeSingle();
+  if (roleError) {
+    console.error("Unable to read the user's portal role.", roleError);
+    return { ok: false, response: json({ error: "بررسی دسترسی سامانه ممکن نیست." }, 503) };
+  }
+  if (!assignment) {
+    return {
+      ok: false,
+      response: json({ error: "برای این حساب نقش سازمانی تعریف نشده است." }, 403),
+    };
+  }
+
+  return { ok: true, user: userData.user, role: assignment.role };
+}
+
+async function authorizePortalAdmin(request: Request): Promise<Authorization> {
+  const authorization = await authorizePortalUser(request);
+  if (!authorization.ok) return authorization;
+  if (authorization.role !== "admin") {
+    return {
+      ok: false,
+      response: json({ error: "این بخش فقط برای مدیر ارشد در دسترس است." }, 403),
+    };
+  }
+  return authorization;
+}
+
+async function logAdminAction(
+  actor: User,
+  action: string,
+  entityId: string,
+  details: Database["public"]["Tables"]["activity_logs"]["Insert"]["details"],
+) {
+  const { error } = await supabaseAdmin.from("activity_logs").insert({
+    actor_id: actor.id,
+    actor_email: actor.email ?? "",
+    action,
+    entity_type: "user",
+    entity_id: entityId,
+    details: details ?? {},
+  });
+  if (error) {
+    console.error("Unable to persist the user-management audit entry.", error);
+    throw new Error("تغییر ثبت شد اما رویداد ممیزی ذخیره نشد.");
+  }
+}
+
+export async function handleAdminUsers(request: Request) {
+  const authorization = await authorizePortalAdmin(request);
+  if (!authorization.ok) return authorization.response;
+
+  if (request.method === "GET") {
+    const [{ data: profiles, error: profileError }, { data: roles, error: rolesError }] =
+      await Promise.all([
+        supabaseAdmin
+          .from("profiles")
+          .select("user_id,email,username,display_name,created_at")
+          .order("created_at", { ascending: false }),
+        supabaseAdmin.from("user_roles").select("user_id,role"),
+      ]);
+    if (profileError || rolesError) {
+      console.error("Unable to load portal user records.", profileError ?? rolesError);
+      return json({ error: "فهرست کاربران بارگیری نشد." }, 503);
+    }
+    const roleByUser = new Map(roles.map((item) => [item.user_id, item.role]));
+    return json({
+      users: profiles.map((profile) => ({
+        ...profile,
+        role: roleByUser.get(profile.user_id) ?? null,
+      })),
+    });
+  }
+
+  if (request.method === "POST") {
+    let payload: unknown;
+    try {
+      payload = await request.json();
+    } catch {
+      return json({ error: "اطلاعات کاربر معتبر نیست." }, 400);
+    }
+    const parsed = createUserSchema.safeParse(payload);
+    if (!parsed.success) return json({ error: "ایمیل، نام کاربری، نام و نقش را بررسی کنید." }, 400);
+
+    const { email, username, displayName, role } = parsed.data;
+    const [emailLookup, usernameLookup] = await Promise.all([
+      supabaseAdmin.from("profiles").select("user_id").eq("email", email).maybeSingle(),
+      supabaseAdmin.from("profiles").select("user_id").eq("username", username).maybeSingle(),
+    ]);
+    if (emailLookup.error || usernameLookup.error) {
+      console.error(
+        "Unable to check for an existing portal user.",
+        emailLookup.error ?? usernameLookup.error,
+      );
+      return json({ error: "بررسی تکراری نبودن کاربر ممکن نیست." }, 503);
+    }
+    if (emailLookup.data || usernameLookup.data) {
+      return json({ error: "ایمیل یا نام کاربری قبلاً ثبت شده است." }, 409);
+    }
+
+    const { data: invitation, error: inviteError } =
+      await supabaseAdmin.auth.admin.inviteUserByEmail(email, {
+        data: { username, display_name: displayName },
+      });
+    if (inviteError || !invitation.user) {
+      console.error("Unable to invite a portal user.", inviteError);
+      return json({ error: "دعوت کاربر انجام نشد؛ تنظیمات ایمیل سامانه را بررسی کنید." }, 502);
+    }
+
+    const userId = invitation.user.id;
+    const { error: profileError } = await supabaseAdmin.from("profiles").insert({
+      user_id: userId,
+      email,
+      username,
+      display_name: displayName,
+    });
+    const { error: roleError } = profileError
+      ? { error: profileError }
+      : await supabaseAdmin.from("user_roles").insert({ user_id: userId, role });
+
+    if (profileError || roleError) {
+      console.error("Unable to finish portal user provisioning.", profileError ?? roleError);
+      const { error: rollbackError } = await supabaseAdmin.auth.admin.deleteUser(userId);
+      if (rollbackError)
+        console.error("Unable to roll back the incomplete invited user.", rollbackError);
+      return json({ error: "ثبت حساب کامل نشد؛ کاربر ساخته‌شده حذف شد." }, 503);
+    }
+
+    await logAdminAction(authorization.user, "invite", userId, {
+      email,
+      username,
+      role,
+    });
+    return json({ success: true });
+  }
+
+  if (request.method === "PATCH") {
+    let payload: unknown;
+    try {
+      payload = await request.json();
+    } catch {
+      return json({ error: "تغییر نقش معتبر نیست." }, 400);
+    }
+    const parsed = updateRoleSchema.safeParse(payload);
+    if (!parsed.success) return json({ error: "کاربر یا نقش معتبر نیست." }, 400);
+    const { userId, role } = parsed.data;
+    if (userId === authorization.user.id && role !== "admin") {
+      return json({ error: "نقش مدیر ارشد خودتان را نمی‌توانید حذف کنید." }, 409);
+    }
+
+    const { data: target, error: targetError } = await supabaseAdmin
+      .from("user_roles")
+      .select("role")
+      .eq("user_id", userId)
+      .maybeSingle();
+    if (targetError) {
+      console.error("Unable to read the target user's role.", targetError);
+      return json({ error: "نقش فعلی کاربر خوانده نشد." }, 503);
+    }
+    if (!target) return json({ error: "کاربر موردنظر پیدا نشد." }, 404);
+    const { error } = await supabaseAdmin
+      .from("user_roles")
+      .update({ role, updated_at: new Date().toISOString() })
+      .eq("user_id", userId);
+    if (error) {
+      console.error("Unable to update a portal user's role.", error);
+      return json({ error: "تغییر نقش ذخیره نشد." }, 503);
+    }
+
+    await logAdminAction(authorization.user, "role_changed", userId, {
+      from: target.role,
+      to: role,
+    });
+    return json({ success: true });
+  }
+
+  return json({ error: "روش درخواست پشتیبانی نمی‌شود." }, 405);
+}
