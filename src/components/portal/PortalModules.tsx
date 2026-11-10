@@ -35,6 +35,36 @@ const faDate = (value: string) =>
     new Date(value),
   );
 
+function createProfilePhoto(file: File): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onerror = () => reject(reader.error ?? new Error("خواندن تصویر انجام نشد."));
+    reader.onload = () => {
+      if (typeof reader.result !== "string") {
+        reject(new Error("خواندن تصویر انجام نشد."));
+        return;
+      }
+      const image = new Image();
+      image.onerror = () => reject(new Error("فایل تصویر معتبر نیست."));
+      image.onload = () => {
+        const scale = Math.min(1, 320 / Math.max(image.naturalWidth, image.naturalHeight));
+        const canvas = document.createElement("canvas");
+        canvas.width = Math.max(1, Math.round(image.naturalWidth * scale));
+        canvas.height = Math.max(1, Math.round(image.naturalHeight * scale));
+        const context = canvas.getContext("2d");
+        if (!context) {
+          reject(new Error("پردازش تصویر در این مرورگر ممکن نیست."));
+          return;
+        }
+        context.drawImage(image, 0, 0, canvas.width, canvas.height);
+        resolve(canvas.toDataURL("image/jpeg", 0.75));
+      };
+      image.src = reader.result;
+    };
+    reader.readAsDataURL(file);
+  });
+}
+
 function PageHeading({ title, description }: { title: string; description: string }) {
   return (
     <header className="mb-6 space-y-1">
@@ -219,6 +249,8 @@ export function ProjectsModule({ role }: { role: AppRole }) {
   const [projects, setProjects] = useState<Project[]>([]);
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
+  const [profilePhotoBusy, setProfilePhotoBusy] = useState(false);
+  const [profilePhoto, setProfilePhoto] = useState("");
   const [error, setError] = useState("");
   const [message, setMessage] = useState("");
   const canEdit = role === "admin" || role === "sales";
@@ -604,6 +636,61 @@ export function UsersModule({ auth }: { auth: PortalAuth }) {
     void loadUsers();
   }, [loadUsers]);
 
+  useEffect(() => {
+    let active = true;
+    void supabase.auth.getUser().then(({ data, error: userError }) => {
+      if (!active) return;
+      if (userError) {
+        console.error("Unable to load the portal user's profile photo.", userError);
+        setError("تصویر پروفایل بارگیری نشد.");
+        return;
+      }
+      if (data.user?.id === auth.userId) {
+        const photo = data.user.user_metadata?.profile_photo;
+        if (typeof photo === "string" && photo.startsWith("data:image/")) {
+          setProfilePhoto(photo);
+        }
+      }
+    });
+    return () => {
+      active = false;
+    };
+  }, [auth.userId]);
+
+  async function updateProfilePhoto(event: FormEvent<HTMLInputElement>) {
+    const input = event.currentTarget;
+    const file = input.files?.[0];
+    input.value = "";
+    if (!file) return;
+    setError("");
+    setMessage("");
+    if (!file.type.startsWith("image/") || file.size > 5 * 1024 * 1024) {
+      setError("یک تصویر معتبر با حجم حداکثر ۵ مگابایت انتخاب کنید.");
+      return;
+    }
+
+    setProfilePhotoBusy(true);
+    try {
+      const photo = await createProfilePhoto(file);
+      const { data, error: userError } = await supabase.auth.getUser();
+      if (userError) throw userError;
+      if (data.user?.id !== auth.userId) {
+        throw new Error("نشست ورود معتبر نیست؛ دوباره وارد شوید.");
+      }
+      const { error: updateError } = await supabase.auth.updateUser({
+        data: { ...data.user.user_metadata, profile_photo: photo },
+      });
+      if (updateError) throw updateError;
+      setProfilePhoto(photo);
+      setMessage("تصویر پرسنلی ذخیره شد.");
+    } catch (cause) {
+      console.error("Unable to save the portal user's profile photo.", cause);
+      setError(cause instanceof Error ? cause.message : "ذخیرهٔ تصویر پرسنلی انجام نشد.");
+    } finally {
+      setProfilePhotoBusy(false);
+    }
+  }
+
   async function inviteUser(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setBusy(true);
@@ -643,6 +730,37 @@ export function UsersModule({ auth }: { auth: PortalAuth }) {
       />
       {error && <Notice message={error} error />}
       {message && <Notice message={message} />}
+      <section className="mb-6 flex flex-wrap items-center gap-4 rounded-xl border border-border bg-card p-4 sm:p-5">
+        {profilePhoto ? (
+          <img
+            src={profilePhoto}
+            alt="تصویر پرسنلی"
+            className="size-16 rounded-full object-cover"
+          />
+        ) : (
+          <div
+            aria-hidden="true"
+            className="flex size-16 items-center justify-center rounded-full bg-secondary text-xl font-bold text-muted-foreground"
+          >
+            {(users.find((user) => user.user_id === auth.userId)?.display_name || "?").slice(0, 1)}
+          </div>
+        )}
+        <div className="min-w-0 flex-1">
+          <p className="font-semibold">
+            {users.find((user) => user.user_id === auth.userId)?.display_name || "پروفایل پرسنلی"}
+          </p>
+          <p className="mt-1 text-sm text-muted-foreground">تصویر پرسنلی کنار نام شما نمایش داده می‌شود.</p>
+        </div>
+        <label className="space-y-1.5 text-sm font-medium">
+          بارگذاری تصویر پرسنلی
+          <Input
+            type="file"
+            accept="image/*"
+            disabled={profilePhotoBusy}
+            onChange={(event) => void updateProfilePhoto(event)}
+          />
+        </label>
+      </section>
       <form
         onSubmit={inviteUser}
         className="mb-6 rounded-xl border border-border bg-card p-4 sm:p-5"
@@ -737,7 +855,25 @@ export function UsersModule({ auth }: { auth: PortalAuth }) {
               <tbody className="divide-y divide-border">
                 {users.map((user) => (
                   <tr key={user.user_id}>
-                    <td className="px-4 py-3 font-semibold">{user.display_name || "—"}</td>
+                    <td className="px-4 py-3 font-semibold">
+                      <span className="flex items-center gap-2">
+                        {user.user_id === auth.userId && profilePhoto ? (
+                          <img
+                            src={profilePhoto}
+                            alt=""
+                            className="size-8 rounded-full object-cover"
+                          />
+                        ) : user.user_id === auth.userId ? (
+                          <span
+                            aria-hidden="true"
+                            className="flex size-8 items-center justify-center rounded-full bg-secondary text-xs text-muted-foreground"
+                          >
+                            {(user.display_name || "?").slice(0, 1)}
+                          </span>
+                        ) : null}
+                        {user.display_name || "—"}
+                      </span>
+                    </td>
                     <td className="px-4 py-3">{user.username}</td>
                     <td className="px-4 py-3" dir="ltr">
                       {user.email}
