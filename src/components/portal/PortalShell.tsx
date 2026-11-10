@@ -6,8 +6,11 @@ import {
   ChartNoAxesCombined,
   FolderKanban,
   LogOut,
+  Truck,
+  WalletCards,
   Tags,
   Users,
+  ClipboardList,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import companyLogo from "@/assets/proforma/company-logo.png.asset.json";
@@ -27,6 +30,9 @@ const navigation: { id: PortalModule; label: string; icon: typeof Calculator }[]
   { id: "activity", label: "رصد فعالیت‌ها", icon: Activity },
   { id: "pricing", label: "مدیریت قیمت‌های پایه", icon: Tags },
   { id: "users", label: "کاربران و پرسنل", icon: Users },
+  { id: "logistics", label: "لجستیک و بارگیری", icon: Truck },
+  { id: "finance", label: "قراردادها و چک‌ها", icon: WalletCards },
+  { id: "site-logs", label: "گزارش روزانهٔ کارگاه", icon: ClipboardList },
 ];
 
 export function PortalShell({
@@ -104,7 +110,7 @@ export function PortalShell({
       </header>
 
       <div className="mx-auto grid max-w-[1600px] lg:grid-cols-[260px_minmax(0,1fr)]">
-        <aside className="sticky top-[73px] hidden h-[calc(100vh-73px)] flex-col border-l border-border bg-card px-3 py-5 lg:flex">
+        <aside className="sticky top-[73px] hidden h-[calc(100vh-73px)] flex-col border-l border-border bg-card px-3 py-5 print:hidden lg:flex">
           <div className="mb-5 px-3">
             <p className="text-sm font-bold">{auth.displayName}</p>
             <p className="mt-1 text-xs text-muted-foreground">{roleLabels[auth.role]}</p>

@@ -62,10 +62,15 @@ function Notice({ message, error = false }: { message: string; error?: boolean }
 
 export function DashboardModule({
   onNavigate,
+  role,
 }: {
   onNavigate: (module: "calculator" | "projects") => void;
+  role: AppRole;
 }) {
   const [projects, setProjects] = useState<Project[]>([]);
+  const [duePayments, setDuePayments] = useState<
+    { id: string; title: string; amount: number; due_date: string | null }[]
+  >([]);
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(true);
 
@@ -91,6 +96,29 @@ export function DashboardModule({
     };
   }, []);
 
+  useEffect(() => {
+    if (role !== "admin") return;
+    const today = new Date();
+    const through = new Date(today);
+    through.setDate(through.getDate() + 14);
+    void supabase
+      .from("payment_milestones")
+      .select("id,title,amount,due_date")
+      .eq("status", "pending")
+      .not("due_date", "is", null)
+      .lte("due_date", through.toISOString().slice(0, 10))
+      .order("due_date", { ascending: true })
+      .limit(20)
+      .then(({ data, error: paymentError }) => {
+        if (paymentError) {
+          console.error("Unable to load payment due alerts.", paymentError);
+          setError((current) => current || "هشدار سررسید چک‌ها بارگیری نشد.");
+        } else {
+          setDuePayments(data ?? []);
+        }
+      });
+  }, [role]);
+
   const activeCount = projects.filter(
     (project) => !["delivered", "cancelled"].includes(project.status),
   ).length;
@@ -111,6 +139,21 @@ export function DashboardModule({
         description="نمای کلی پروژه‌ها و دسترسی سریع به کارهای روزانه."
       />
       {error && <Notice message={error} error />}
+      {role === "admin" && duePayments.length > 0 && (
+        <section className="mb-5 rounded-xl border border-amber-500/30 bg-amber-500/5 p-4">
+          <h2 className="font-bold text-amber-900">سررسید پرداخت و چک در ۱۴ روز آینده یا معوق</h2>
+          <ul className="mt-2 space-y-2 text-sm">
+            {duePayments.map((payment) => (
+              <li key={payment.id} className="flex flex-wrap justify-between gap-2">
+                <span>{payment.title}</span>
+                <span className="font-semibold">
+                  {fa(payment.amount)} ریال · {payment.due_date ? faDate(payment.due_date) : "—"}
+                </span>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
       <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
         {metrics.map(({ label, value, icon: Icon }) => (
           <article key={label} className="rounded-xl border border-border bg-card p-5 shadow-sm">

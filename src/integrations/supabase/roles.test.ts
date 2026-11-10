@@ -14,6 +14,13 @@ describe("portal role access", () => {
       expect(canAccessModule(role, "activity")).toBe(role === "admin");
       expect(canAccessModule(role, "pricing")).toBe(role === "admin");
       expect(canAccessModule(role, "users")).toBe(role === "admin");
+      expect(canAccessModule(role, "logistics")).toBe(
+        ["admin", "engineering", "factory", "procurement"].includes(role),
+      );
+      expect(canAccessModule(role, "finance")).toBe(role === "admin" || role === "sales");
+      expect(canAccessModule(role, "site-logs")).toBe(
+        ["admin", "sales", "engineering", "factory"].includes(role),
+      );
     }
     expect(canAccessModule(null, "dashboard")).toBe(false);
   });

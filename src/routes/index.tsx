@@ -18,7 +18,12 @@ import {
 } from "@/lib/workbook-metrage";
 import { QuoteControls } from "@/components/QuoteControls";
 import { AiReview } from "@/components/AiReview";
-import { metalLabels, type MetalType } from "@/lib/metal-material";
+import {
+  metalLabels,
+  metalWeightKey,
+  pipeWeightKgPerMetre,
+  type MetalType,
+} from "@/lib/metal-material";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { DimensionInput as Num } from "@/components/DimensionInput";
@@ -83,14 +88,28 @@ import {
   UsersModule,
 } from "@/components/portal/PortalModules";
 import { canAccessModule } from "@/integrations/supabase/roles";
+import { LogisticsModule } from "@/components/portal/LogisticsModule";
+import { FinancialModules } from "@/components/portal/FinancialModules";
+import { SiteDailyLogsModule } from "@/components/portal/SiteDailyLogsModule";
+import { LOGISTICS_BOM_STORAGE_KEY, normalizeDateDigits } from "@/lib/erp-operations";
 
 export const Route = createFileRoute("/")({
   ssr: false,
   validateSearch: (search: Record<string, unknown>) => ({
     module:
-      (["dashboard", "calculator", "projects", "activity", "pricing", "users"] as const).find(
-        (value) => value === search["module"],
-      ) ?? "dashboard",
+      (
+        [
+          "dashboard",
+          "calculator",
+          "projects",
+          "activity",
+          "pricing",
+          "users",
+          "logistics",
+          "finance",
+          "site-logs",
+        ] as const
+      ).find((value) => value === search["module"]) ?? "dashboard",
   }),
   head: () => ({
     meta: [
@@ -134,12 +153,19 @@ function Index() {
         <CalculatorWorkspace initialTab="prices" />
       ) : module === "dashboard" ? (
         <DashboardModule
+          role={auth.role}
           onNavigate={(target) => void navigate({ to: "/", search: { module: target } })}
         />
       ) : module === "projects" ? (
         <ProjectsModule role={auth.role} />
       ) : module === "activity" ? (
         <ActivityModule />
+      ) : module === "logistics" ? (
+        <LogisticsModule />
+      ) : module === "finance" ? (
+        <FinancialModules />
+      ) : module === "site-logs" ? (
+        <SiteDailyLogsModule role={auth.role} />
       ) : (
         <UsersModule auth={auth} />
       )}
@@ -184,6 +210,7 @@ function CalculatorWorkspace({ initialTab = "calc" }: { initialTab?: "calc" | "p
   >(initialTab);
   const [sentProformas, setSentProformas] = useState<SentProforma[]>([]);
   const [sentProformaError, setSentProformaError] = useState("");
+  const [logisticsSnapshotError, setLogisticsSnapshotError] = useState("");
   const [projectLocation, setProjectLocation] = useState<ProjectLocation>(emptyProjectLocation);
   const [projectLocationError, setProjectLocationError] = useState("");
   const calculationResultsRef = useRef<HTMLElement>(null);
@@ -355,6 +382,63 @@ function CalculatorWorkspace({ initialTab = "calc" }: { initialTab?: "calc" | "p
         : calculateQuote(p, selected, climate, prices, prices.__profit || 0, metalType),
     [p, selected, climate, prices, metalType, invalidDimensions],
   );
+  useEffect(() => {
+    try {
+      const snapshot = quote.groups.flatMap((group) =>
+        group.materials.map((material) => {
+          const baseKey = material.priceKey.replace(/__(factory|plated)$/, "");
+          const sourceWeight = /×\s*([\d۰-۹٠-٩٫.]+)\s*کیلو\s*\/\s*متر/.exec(material.source)?.[1];
+          const sourceLength = /طول\s*([\d۰-۹٠-٩٫,]+)/.exec(material.source)?.[1];
+          const pieceLength = /[×x*]\s*([\d۰-۹٠-٩٫.]+)\s*متر/.exec(material.source)?.[1];
+          const parseNumber = (value: string | undefined) => {
+            if (!value) return null;
+            const number = Number(normalizeDateDigits(value.replace(/,/g, "")).replace(/٫/g, "."));
+            return Number.isFinite(number) && number > 0 ? number : null;
+          };
+          const pipeSize = /لوله\s*(\d+).*?ضخامت\s*(\d+(?:\.\d+)?)/.exec(
+            normalizeDateDigits(material.title).replace(/٫/g, "."),
+          );
+          const standardPipeWeight =
+            pipeSize && material.unit === "متر"
+              ? pipeWeightKgPerMetre(
+                  Number(pipeSize[1]),
+                  Number(pipeSize[2]),
+                  prices[sheetDensityKey] ?? defaultSheetDensity,
+                )
+              : null;
+          const kgPerUnit =
+            material.unit === "کیلو"
+              ? null
+              : (prices[metalWeightKey(baseKey)] ??
+                parseNumber(sourceWeight) ??
+                standardPipeWeight);
+          const sourceLengthValue = parseNumber(sourceLength);
+          return {
+            id: material.id,
+            group: group.title,
+            title: material.title,
+            quantity: material.qty,
+            unit: material.unit,
+            source: material.source,
+            kgPerUnit: kgPerUnit ?? null,
+            lengthMetres: parseNumber(pieceLength),
+            totalLengthMetres:
+              material.unit === "متر" ? (sourceLengthValue ?? material.qty) : sourceLengthValue,
+          };
+        }),
+      );
+      localStorage.setItem(LOGISTICS_BOM_STORAGE_KEY, JSON.stringify(snapshot));
+      setLogisticsSnapshotError("");
+    } catch (cause) {
+      console.error("Unable to save the current BOM snapshot for logistics.", cause);
+      try {
+        localStorage.removeItem(LOGISTICS_BOM_STORAGE_KEY);
+      } catch (cleanupError) {
+        console.error("Unable to remove a stale logistics BOM snapshot.", cleanupError);
+      }
+      setLogisticsSnapshotError("ذخیرهٔ مترهٔ جاری برای برآورد لجستیک انجام نشد.");
+    }
+  }, [quote, prices]);
   const m2 = area(p);
   const total = quote.total;
   const invoiceAmounts = quoteProformaAmounts(quote, p.coveringMaterial);
@@ -604,6 +688,11 @@ function CalculatorWorkspace({ initialTab = "calc" }: { initialTab?: "calc" | "p
               </Button>
             ))}
           </nav>
+          {logisticsSnapshotError && (
+            <p role="alert" className="pb-2 text-sm text-destructive">
+              {logisticsSnapshotError}
+            </p>
+          )}
         </div>
       </header>
 

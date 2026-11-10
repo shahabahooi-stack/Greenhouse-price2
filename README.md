@@ -1,8 +1,8 @@
 # Greenhouse Price kiankesht
 
-سلام شهابم هستم دکترای کشاورزی و سازنده گلخانه برا اینکه بدونی با کی داری حرف میرنی 
+سلام شهابم هستم دکترای کشاورزی و سازنده گلخانه برا اینکه بدونی با کی داری حرف میرنی
 
-من مبخوام ی چیزی طراحی کنم ک راحت بتونه هر کاربری توی شرکتم از طریق نرم افرار موبایلی یا تحت وب یا اصلا داخل سایت ابعاد گلخونه ای ک میخوادو وارد کنه و قیمت بروز رو بهش تحویل بده با کمترین میزان خطا 
+من مبخوام ی چیزی طراحی کنم ک راحت بتونه هر کاربری توی شرکتم از طریق نرم افرار موبایلی یا تحت وب یا اصلا داخل سایت ابعاد گلخونه ای ک میخوادو وارد کنه و قیمت بروز رو بهش تحویل بده با کمترین میزان خطا
 
 حالا تو بگو‌از کجا شروع کنیم ک هم خیلی سریع ب نتبحه برسیم هم برات لاحت ار باشه
 
@@ -62,3 +62,11 @@ set role = excluded.role, updated_at = now();
 ```
 
 The portal roles are `admin`, `sales`, `engineering`, `factory`, and `procurement`. Only administrators can manage base prices, invite staff, or view the audit trail; projects are readable to assigned portal roles and editable by administrators and sales.
+
+### Operations modules
+
+Apply `supabase/migrations/20261111230000_erp_operations.sql` after the portal migrations. It creates contract/payment, site-log, and shipping-manifest tables, role-scoped row-level security, and a private `site-log-photos` bucket. Contract and check amounts are stored in rial. Enter due/work dates as Jalali `YYYY/MM/DD`; the application converts them to Gregorian `date` values in Postgres and formats them back to Jalali.
+
+Logistics reads the latest BOM snapshot saved in the current browser by the calculator. Known BOM kilogram quantities and configured kg-per-unit values are totalled; material weights not present in the BOM must be entered before a complete freight estimate is possible. Flatbed/khavar payload capacities are required inputs, not assumed company standards. The truck-count estimate is weight-based and does not replace a dispatcher’s load, axle, tie-down, or road-length approval. The packing list preserves its BOM snapshot for printing.
+
+Daily site reports and photos are available to assigned internal roles under RLS. The current role model has no customer accounts, so a customer-facing timeline requires a separate authenticated customer-access design before it can be exposed externally.
