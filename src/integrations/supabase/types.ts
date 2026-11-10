@@ -86,6 +86,62 @@ export type Database = {
         }
         Relationships: []
       }
+      payment_milestones: {
+        Row: {
+          amount: number
+          check_number: string
+          contract_id: string
+          created_at: string
+          due_date: string | null
+          id: string
+          notes: string
+          paid_at: string | null
+          percentage: number | null
+          sayad_number: string | null
+          status: Database["public"]["Enums"]["payment_status"]
+          title: string
+          updated_at: string
+        }
+        Insert: {
+          amount: number
+          check_number?: string
+          contract_id: string
+          created_at?: string
+          due_date?: string | null
+          id?: string
+          notes?: string
+          paid_at?: string | null
+          percentage?: number | null
+          sayad_number?: string | null
+          status?: Database["public"]["Enums"]["payment_status"]
+          title: string
+          updated_at?: string
+        }
+        Update: {
+          amount?: number
+          check_number?: string
+          contract_id?: string
+          created_at?: string
+          due_date?: string | null
+          id?: string
+          notes?: string
+          paid_at?: string | null
+          percentage?: number | null
+          sayad_number?: string | null
+          status?: Database["public"]["Enums"]["payment_status"]
+          title?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "payment_milestones_contract_id_fkey"
+            columns: ["contract_id"]
+            isOneToOne: false
+            referencedRelation: "project_contracts"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       profiles: {
         Row: {
           created_at: string
@@ -112,6 +168,53 @@ export type Database = {
           username?: string
         }
         Relationships: []
+      }
+      project_contracts: {
+        Row: {
+          created_at: string
+          created_by: string | null
+          currency: string
+          id: string
+          notes: string
+          proforma_number: string
+          project_id: string
+          status: Database["public"]["Enums"]["contract_status"]
+          total_amount: number
+          updated_at: string
+        }
+        Insert: {
+          created_at?: string
+          created_by?: string | null
+          currency?: string
+          id?: string
+          notes?: string
+          proforma_number?: string
+          project_id: string
+          status?: Database["public"]["Enums"]["contract_status"]
+          total_amount: number
+          updated_at?: string
+        }
+        Update: {
+          created_at?: string
+          created_by?: string | null
+          currency?: string
+          id?: string
+          notes?: string
+          proforma_number?: string
+          project_id?: string
+          status?: Database["public"]["Enums"]["contract_status"]
+          total_amount?: number
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "project_contracts_project_id_fkey"
+            columns: ["project_id"]
+            isOneToOne: false
+            referencedRelation: "projects"
+            referencedColumns: ["id"]
+          },
+        ]
       }
       projects: {
         Row: {
@@ -179,6 +282,112 @@ export type Database = {
         }
         Relationships: []
       }
+      shipping_manifests: {
+        Row: {
+          bom_snapshot: Json
+          created_at: string
+          created_by: string | null
+          destination: string
+          driver_name: string
+          flatbed_count: number | null
+          flatbed_length_m: number | null
+          flatbed_payload_kg: number | null
+          id: string
+          khavar_count: number | null
+          khavar_payload_kg: number | null
+          known_weight_kg: number | null
+          manifest_number: string
+          notes: string
+          project_id: string
+          unknown_weight_items: string[]
+        }
+        Insert: {
+          bom_snapshot?: Json
+          created_at?: string
+          created_by?: string | null
+          destination?: string
+          driver_name?: string
+          flatbed_count?: number | null
+          flatbed_length_m?: number | null
+          flatbed_payload_kg?: number | null
+          id?: string
+          khavar_count?: number | null
+          khavar_payload_kg?: number | null
+          known_weight_kg?: number | null
+          manifest_number: string
+          notes?: string
+          project_id: string
+          unknown_weight_items?: string[]
+        }
+        Update: {
+          bom_snapshot?: Json
+          created_at?: string
+          created_by?: string | null
+          destination?: string
+          driver_name?: string
+          flatbed_count?: number | null
+          flatbed_length_m?: number | null
+          flatbed_payload_kg?: number | null
+          id?: string
+          khavar_count?: number | null
+          khavar_payload_kg?: number | null
+          known_weight_kg?: number | null
+          manifest_number?: string
+          notes?: string
+          project_id?: string
+          unknown_weight_items?: string[]
+        }
+        Relationships: [
+          {
+            foreignKeyName: "shipping_manifests_project_id_fkey"
+            columns: ["project_id"]
+            isOneToOne: false
+            referencedRelation: "projects"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      site_daily_logs: {
+        Row: {
+          author_id: string | null
+          created_at: string
+          description: string
+          id: string
+          photo_paths: string[]
+          project_id: string
+          stage: string
+          work_date: string
+        }
+        Insert: {
+          author_id?: string | null
+          created_at?: string
+          description: string
+          id?: string
+          photo_paths?: string[]
+          project_id: string
+          stage: string
+          work_date?: string
+        }
+        Update: {
+          author_id?: string | null
+          created_at?: string
+          description?: string
+          id?: string
+          photo_paths?: string[]
+          project_id?: string
+          stage?: string
+          work_date?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "site_daily_logs_project_id_fkey"
+            columns: ["project_id"]
+            isOneToOne: false
+            referencedRelation: "projects"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       user_roles: {
         Row: {
           created_at: string
@@ -218,6 +427,8 @@ export type Database = {
     }
     Enums: {
       app_role: "admin" | "sales" | "engineering" | "factory" | "procurement"
+      contract_status: "draft" | "active" | "completed" | "cancelled"
+      payment_status: "pending" | "paid" | "bounced"
     }
     CompositeTypes: {
       [_ in never]: never
@@ -346,6 +557,8 @@ export const Constants = {
   public: {
     Enums: {
       app_role: ["admin", "sales", "engineering", "factory", "procurement"],
+      contract_status: ["draft", "active", "completed", "cancelled"],
+      payment_status: ["pending", "paid", "bounced"],
     },
   },
 } as const
