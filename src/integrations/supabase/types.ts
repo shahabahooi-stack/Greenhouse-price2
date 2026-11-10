@@ -71,24 +71,18 @@ export type Database = {
         }
         Relationships: []
       }
-      shared_prices: {
+      invoice_number_counters: {
         Row: {
-          id: string
-          prices: Json
-          timestamps: Json
-          updated_at: string
+          invoice_year: number
+          last_number: number
         }
         Insert: {
-          id: string
-          prices?: Json
-          timestamps?: Json
-          updated_at?: string
+          invoice_year: number
+          last_number: number
         }
         Update: {
-          id?: string
-          prices?: Json
-          timestamps?: Json
-          updated_at?: string
+          invoice_year?: number
+          last_number?: number
         }
         Relationships: []
       }
@@ -164,6 +158,27 @@ export type Database = {
         }
         Relationships: []
       }
+      shared_prices: {
+        Row: {
+          id: string
+          prices: Json
+          timestamps: Json
+          updated_at: string
+        }
+        Insert: {
+          id: string
+          prices?: Json
+          timestamps?: Json
+          updated_at?: string
+        }
+        Update: {
+          id?: string
+          prices?: Json
+          timestamps?: Json
+          updated_at?: string
+        }
+        Relationships: []
+      }
       user_roles: {
         Row: {
           created_at: string
@@ -190,18 +205,16 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
-      allocate_invoice_number: {
+      allocate_invoice_number: { Args: { p_year: number }; Returns: number }
+      has_any_app_role: {
         Args: {
-          p_year: number
+          p_roles: Database["public"]["Enums"]["app_role"][]
+          p_user_id: string
         }
-        Returns: number
+        Returns: boolean
       }
-      peek_invoice_number: {
-        Args: {
-          p_year: number
-        }
-        Returns: number
-      }
+      is_app_admin: { Args: never; Returns: boolean }
+      peek_invoice_number: { Args: { p_year: number }; Returns: number }
     }
     Enums: {
       app_role: "admin" | "sales" | "engineering" | "factory" | "procurement"
@@ -331,6 +344,8 @@ export type CompositeTypes<
 
 export const Constants = {
   public: {
-    Enums: {},
+    Enums: {
+      app_role: ["admin", "sales", "engineering", "factory", "procurement"],
+    },
   },
 } as const
