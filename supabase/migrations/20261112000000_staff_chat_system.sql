@@ -56,7 +56,7 @@ create table if not exists public.staff_chat_messages (
   constraint staff_chat_message_attachment check (
     (attachment_url is null and attachment_name is null and attachment_type is null and attachment_size is null)
     or
-    (attachment_url is not null and attachment_name is not null and attachment_type is not null and attachment_size between 0 and 15728640)
+    (attachment_url is not null and attachment_name is not null and attachment_type is not null and attachment_size is not null and attachment_size between 0 and 15728640)
   )
 );
 
@@ -173,7 +173,7 @@ values (
   'staff-chat',
   false,
   15728640,
-  array['image/jpeg', 'image/png', 'image/gif', 'image/webp', 'application/pdf']
+  null
 )
 on conflict (id) do update
 set public = false,
@@ -194,6 +194,15 @@ create policy "Staff chat users upload conversation files"
   with check (
     bucket_id = 'staff-chat'
     and public.can_access_staff_chat_conversation((storage.foldername(name))[1])
+  );
+
+drop policy if exists "Staff chat users remove own conversation files" on storage.objects;
+create policy "Staff chat users remove own conversation files"
+  on storage.objects for delete to authenticated
+  using (
+    bucket_id = 'staff-chat'
+    and public.can_access_staff_chat_conversation((storage.foldername(name))[1])
+    and left(storage.filename(name), 37) = auth.uid()::text || '-'
   );
 
 grant select, insert, update on public.staff_chat_messages to authenticated;

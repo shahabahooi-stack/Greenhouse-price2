@@ -341,7 +341,7 @@ function StaffChat({ onClose }: { onClose: () => void }) {
           .from("staff_chat_messages")
           .select("*")
           .eq("conversation_key", conversationKey)
-          .order("created_at", { ascending: true })
+          .order("created_at", { ascending: false })
           .limit(100)
           .then(async ({ data, error: loadError }) => {
             if (!active) return;
@@ -351,7 +351,7 @@ function StaffChat({ onClose }: { onClose: () => void }) {
               return;
             }
             try {
-              const restored = await Promise.all((data ?? []).map((row) => hydrateStaffChatMessage(row)));
+              const restored = await Promise.all((data ?? []).reverse().map((row) => hydrateStaffChatMessage(row)));
               if (!active) return;
               setMessagesByConversation((current) => {
                 const byId = new Map((current[conversationKey] ?? []).map((item) => [item.id, item]));
@@ -406,7 +406,7 @@ function StaffChat({ onClose }: { onClose: () => void }) {
       if (attachment) {
         try {
           const safeName = attachment.name.replace(/[^\w.-]/g, "_").slice(-120) || "attachment";
-          const path = `${conversationKey}/${crypto.randomUUID()}-${safeName}`;
+          const path = `${conversationKey}/${user.id}-${crypto.randomUUID()}-${safeName}`;
           const { error: uploadError } = await supabase.storage
             .from("staff-chat")
             .upload(path, attachment, { upsert: false });
@@ -504,7 +504,7 @@ function StaffChat({ onClose }: { onClose: () => void }) {
 
   async function hydrateStaffChatMessage(row: StaffChatRow, signedUrl?: string): Promise<ChatMessage> {
     let url = signedUrl ?? row.attachment_url ?? "";
-    if (row.attachment_url && !signedUrl) {
+    if (row.attachment_url && !row.is_deleted && !signedUrl) {
       const { data, error: urlError } = await supabase.storage
         .from("staff-chat")
         .createSignedUrl(row.attachment_url, 60 * 60);
