@@ -126,19 +126,19 @@ function isChatMessage(value: unknown): value is ChatMessage {
   if (typeof value !== "object" || value === null) return false;
   const message = value as Record<string, unknown>;
   if (
-    typeof message.id !== "string" ||
-    typeof message.authorId !== "string" ||
-    typeof message.authorName !== "string" ||
-    typeof message.text !== "string" ||
-    typeof message.createdAt !== "string" ||
-    typeof message.isEdited !== "boolean" ||
-    typeof message.isDeleted !== "boolean"
+    typeof message["id"] !== "string" ||
+    typeof message["authorId"] !== "string" ||
+    typeof message["authorName"] !== "string" ||
+    typeof message["text"] !== "string" ||
+    typeof message["createdAt"] !== "string" ||
+    typeof message["isEdited"] !== "boolean" ||
+    typeof message["isDeleted"] !== "boolean"
   ) {
     return false;
   }
-  if (message.attachment === undefined) return true;
-  if (typeof message.attachment !== "object" || message.attachment === null) return false;
-  const attachment = message.attachment as Record<string, unknown>;
+  if (message["attachment"] === undefined) return true;
+  if (typeof message["attachment"] !== "object" || message["attachment"] === null) return false;
+  const attachment = message["attachment"] as Record<string, unknown>;
   return (
     typeof attachment['name'] === "string" &&
     typeof attachment['type'] === "string" &&
