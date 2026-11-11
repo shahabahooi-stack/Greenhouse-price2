@@ -7,7 +7,6 @@ import {
   Circle,
   FileText,
   FolderKanban,
-  Image as ImageIcon,
   KeyRound,
   Maximize2,
   MessageCircle,
@@ -81,12 +80,27 @@ type StaffChatDatabase = Omit<Database, "public"> & {
     Tables: Database["public"]["Tables"] & {
       staff_chat_messages: {
         Row: StaffChatRow;
-        Insert: Omit<StaffChatRow, "id" | "created_at" | "updated_at" | "is_edited" | "is_deleted"> & {
+        Insert: Omit<
+          StaffChatRow,
+          | "id"
+          | "created_at"
+          | "updated_at"
+          | "is_edited"
+          | "is_deleted"
+          | "attachment_url"
+          | "attachment_name"
+          | "attachment_type"
+          | "attachment_size"
+        > & {
           id?: string;
           created_at?: string;
           updated_at?: string;
           is_edited?: boolean;
           is_deleted?: boolean;
+          attachment_url?: string | null;
+          attachment_name?: string | null;
+          attachment_type?: string | null;
+          attachment_size?: number | null;
         };
         Update: Partial<Omit<StaffChatRow, "id" | "created_at" | "sender_id" | "conversation_key">>;
         Relationships: [];
@@ -870,7 +884,6 @@ function StaffChat({ onClose }: { onClose: () => void }) {
             <input
               type="file"
               className="sr-only"
-              accept="image/*,.pdf,application/pdf"
               disabled={!channel || sending || loadedConversationKey !== conversationKey}
               onChange={(event) => {
                 const file = event.target.files?.[0];
