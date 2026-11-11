@@ -86,7 +86,7 @@ function isChatMessage(value: unknown): value is ChatMessage {
   );
 }
 
-function StaffChat() {
+function StaffChat({ onClose }: { onClose: () => void }) {
   const [messagesByConversation, setMessagesByConversation] = useState<Record<string, ChatMessage[]>>({});
   const [members, setMembers] = useState<{ id: string; name: string; username: string }[]>([]);
   const [onlineUsers, setOnlineUsers] = useState<string[]>([]);
@@ -338,20 +338,30 @@ function StaffChat() {
   }
 
   return (
-    <section className="mt-6 overflow-hidden rounded-2xl border border-border bg-card shadow-sm">
-      <header className="flex items-center justify-between gap-3 border-b border-border bg-gradient-to-l from-primary/10 via-card to-card p-4 sm:p-5">
+    <section className="flex h-full min-h-0 flex-col overflow-hidden rounded-2xl border border-border bg-card shadow-xl">
+      <header className="flex shrink-0 items-center justify-between gap-2 border-b border-border bg-gradient-to-l from-primary/10 via-card to-card px-3 py-3">
         <div className="flex items-center gap-3">
-          <div className="flex size-10 items-center justify-center rounded-xl bg-primary text-primary-foreground">
+          <div className="flex size-9 items-center justify-center rounded-xl bg-primary text-primary-foreground">
             <MessageCircle className="size-5" />
           </div>
           <div>
-            <h2 className="font-display font-bold">گفت‌وگوی پرسنل</h2>
-            <p className="mt-0.5 text-xs text-muted-foreground">ارتباط عمومی و مستقیم همکاران</p>
+            <h2 className="font-display text-sm font-bold">چت سازمانی کیان کشت</h2>
+            <p className="mt-0.5 text-[11px] text-muted-foreground">گفت‌وگوی عمومی و خصوصی</p>
           </div>
         </div>
-        <div className="flex items-center gap-2 text-xs text-muted-foreground">
-          <Circle className={`size-2 fill-current ${onlineUsers.length ? "text-emerald-500" : "text-muted-foreground/40"}`} />
-          {connecting ? "در حال اتصال…" : `${fa(onlineUsers.length)} نفر آنلاین`}
+        <div className="flex items-center gap-2">
+          <span className="flex items-center gap-1.5 text-[11px] text-muted-foreground">
+            <Circle className={`size-2 fill-current ${onlineUsers.length ? "text-emerald-500" : "text-muted-foreground/40"}`} />
+            {connecting ? "اتصال…" : `${fa(onlineUsers.length)} آنلاین`}
+          </span>
+          <button
+            type="button"
+            aria-label="بستن چت سازمانی"
+            className="rounded-lg p-2 text-muted-foreground transition hover:bg-secondary hover:text-foreground"
+            onClick={onClose}
+          >
+            <X className="size-4" />
+          </button>
         </div>
       </header>
       {error && (
@@ -359,8 +369,8 @@ function StaffChat() {
           {error}
         </p>
       )}
-      <div className="grid min-h-[min(64vh,620px)] grid-cols-1 md:grid-cols-[250px_minmax(0,1fr)]">
-        <aside className={`${mobileChatOpen ? "hidden md:block" : "block"} border-b border-border bg-secondary/20 md:border-b-0 md:border-l`}>
+      <div className="grid min-h-0 flex-1 grid-cols-1 md:grid-cols-[132px_minmax(0,1fr)]">
+        <aside className={`${mobileChatOpen ? "hidden md:flex" : "flex"} min-h-0 flex-col border-b border-border bg-secondary/20 md:border-b-0 md:border-l`}>
           <div className="border-b border-border px-4 py-3">
             <p className="text-xs font-semibold text-muted-foreground">گفتگوها</p>
           </div>
@@ -380,7 +390,7 @@ function StaffChat() {
             </span>
             <span className={`size-2 rounded-full ${onlineUsers.length ? "bg-emerald-500" : "bg-muted-foreground/30"}`} />
           </button>
-          <div className="max-h-72 overflow-y-auto md:max-h-[480px]">
+          <div className="min-h-0 flex-1 overflow-y-auto">
             {members.length === 0 ? (
               <p className="px-4 py-5 text-center text-xs leading-5 text-muted-foreground">
                 {connecting ? "در حال بارگیری همکاران…" : "همکاری برای نمایش پیدا نشد."}
@@ -393,7 +403,7 @@ function StaffChat() {
                     key={member.id}
                     type="button"
                     onClick={() => openConversation(member.id)}
-                    className={`flex w-full items-center gap-3 border-b border-border/50 px-4 py-3 text-right transition hover:bg-secondary/70 ${
+                    className={`flex w-full items-center gap-2 border-b border-border/50 px-3 py-3 text-right transition hover:bg-secondary/70 ${
                       activeConversation === member.id ? "bg-primary/10 text-primary" : ""
                     }`}
                   >
@@ -403,9 +413,7 @@ function StaffChat() {
                     </span>
                     <span className="min-w-0 flex-1">
                       <span className="block truncate text-sm font-semibold">{member.name}</span>
-                      <span className="mt-1 block text-xs text-muted-foreground">
-                        {isOnline ? "آنلاین" : "گفت‌وگوی خصوصی"}
-                      </span>
+                      <span className="mt-1 block truncate text-[10px] text-muted-foreground">{isOnline ? "آنلاین" : "خصوصی"}</span>
                     </span>
                   </button>
                 );
@@ -413,8 +421,8 @@ function StaffChat() {
             )}
           </div>
         </aside>
-        <div className={`${mobileChatOpen ? "flex" : "hidden md:flex"} min-w-0 flex-col`}>
-          <header className="flex min-h-[64px] items-center gap-3 border-b border-border px-4 py-3">
+        <div className={`${mobileChatOpen ? "flex" : "hidden md:flex"} min-h-0 min-w-0 flex-col`}>
+          <header className="flex min-h-[56px] shrink-0 items-center gap-2 border-b border-border px-3 py-2">
             <Button
               type="button"
               size="icon"
@@ -441,7 +449,7 @@ function StaffChat() {
           </header>
           <div
             ref={setScrollElement}
-            className="flex min-h-72 flex-1 flex-col gap-3 overflow-y-auto bg-secondary/20 p-4 sm:p-6"
+            className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto bg-secondary/20 p-3"
             aria-live="polite"
           >
             {loadedConversationKey !== conversationKey || messages.length === 0 ? (
@@ -497,7 +505,7 @@ function StaffChat() {
               })
             )}
           </div>
-          <form onSubmit={sendMessage} className="border-t border-border bg-card p-4 sm:p-5">
+          <form onSubmit={sendMessage} className="shrink-0 border-t border-border bg-card p-3">
         {attachment && (
           <div className="mb-3 flex items-center gap-2 rounded-lg bg-secondary/70 px-3 py-2 text-xs">
             <Paperclip className="size-4 text-primary" />
@@ -554,11 +562,40 @@ function StaffChat() {
             <Send className="size-4" />
           </Button>
         </div>
-        <p className="mt-2 text-[11px] text-muted-foreground">فایل‌های پیوست تا ۱۰ مگابایت · گفت‌وگوی زنده پرسنل</p>
+        <p className="mt-2 text-[10px] text-muted-foreground">فایل پیوست تا ۱۰ مگابایت</p>
         </form>
         </div>
       </div>
     </section>
+  );
+}
+
+export function FloatingStaffChat() {
+  const [open, setOpen] = useState(false);
+
+  return (
+    <div className="print:hidden">
+      <div
+        className={`fixed bottom-20 left-3 z-[60] h-[min(600px,calc(100dvh-7rem))] w-[min(420px,calc(100vw-1.5rem))] origin-bottom-left transition-all duration-200 sm:bottom-24 sm:left-6 ${
+          open
+            ? "translate-y-0 scale-100 opacity-100"
+            : "pointer-events-none invisible translate-y-3 scale-95 opacity-0"
+        }`}
+        aria-hidden={!open}
+      >
+        <StaffChat onClose={() => setOpen(false)} />
+      </div>
+      <button
+        type="button"
+        aria-label={open ? "بستن چت سازمانی" : "بازکردن چت سازمانی"}
+        aria-expanded={open}
+        onClick={() => setOpen((current) => !current)}
+        className="fixed bottom-4 left-3 z-[60] inline-flex items-center gap-2 rounded-full bg-primary px-4 py-3 text-sm font-semibold text-primary-foreground shadow-xl transition hover:-translate-y-0.5 hover:shadow-2xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 sm:bottom-6 sm:left-6"
+      >
+        <MessageCircle className="size-5" />
+        <span>چت سازمانی</span>
+      </button>
+    </div>
   );
 }
 
@@ -768,7 +805,6 @@ export function DashboardModule({
           مدیریت پروژه‌ها
         </Button>
       </div>
-      <StaffChat />
     </div>
   );
 }

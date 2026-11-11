@@ -22,6 +22,7 @@ import {
   type PortalModule,
 } from "@/integrations/supabase/roles";
 import type { PortalAuth } from "./auth-context";
+import { FloatingStaffChat } from "./PortalModules";
 
 const navigation: { id: PortalModule; label: string; icon: typeof Calculator }[] = [
   { id: "dashboard", label: "داشبورد و گزارش‌ها", icon: ChartNoAxesCombined },
@@ -124,6 +125,7 @@ export function PortalShell({
         </aside>
         <main className="min-w-0 px-4 py-5 sm:px-6 lg:px-8 lg:py-7">{children}</main>
       </div>
+      <FloatingStaffChat />
       {logoutError && (
         <p
           role="alert"
