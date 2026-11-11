@@ -646,7 +646,7 @@ export function UsersModule({ auth }: { auth: PortalAuth }) {
         return;
       }
       if (data.user?.id === auth.userId) {
-        const photo = data.user.user_metadata?.profile_photo;
+        const photo = data.user.user_metadata?["profile_photo"];
         if (typeof photo === "string" && photo.startsWith("data:image/")) {
           setProfilePhoto(photo);
         }
