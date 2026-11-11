@@ -388,6 +388,54 @@ export type Database = {
           },
         ]
       }
+      staff_chat_messages: {
+        Row: {
+          attachment_name: string | null
+          attachment_size: number | null
+          attachment_type: string | null
+          attachment_url: string | null
+          conversation_key: string
+          created_at: string
+          id: string
+          is_deleted: boolean
+          is_edited: boolean
+          sender_id: string
+          sender_name: string
+          text: string | null
+          updated_at: string
+        }
+        Insert: {
+          attachment_name?: string | null
+          attachment_size?: number | null
+          attachment_type?: string | null
+          attachment_url?: string | null
+          conversation_key: string
+          created_at?: string
+          id?: string
+          is_deleted?: boolean
+          is_edited?: boolean
+          sender_id: string
+          sender_name: string
+          text?: string | null
+          updated_at?: string
+        }
+        Update: {
+          attachment_name?: string | null
+          attachment_size?: number | null
+          attachment_type?: string | null
+          attachment_url?: string | null
+          conversation_key?: string
+          created_at?: string
+          id?: string
+          is_deleted?: boolean
+          is_edited?: boolean
+          sender_id?: string
+          sender_name?: string
+          text?: string | null
+          updated_at?: string
+        }
+        Relationships: []
+      }
       user_roles: {
         Row: {
           created_at: string
@@ -415,6 +463,10 @@ export type Database = {
     }
     Functions: {
       allocate_invoice_number: { Args: { p_year: number }; Returns: number }
+      can_access_staff_chat_conversation: {
+        Args: { p_conversation_key: string }
+        Returns: boolean
+      }
       has_any_app_role: {
         Args: {
           p_roles: Database["public"]["Enums"]["app_role"][]
@@ -423,6 +475,7 @@ export type Database = {
         Returns: boolean
       }
       is_app_admin: { Args: never; Returns: boolean }
+      is_staff_chat_admin: { Args: never; Returns: boolean }
       peek_invoice_number: { Args: { p_year: number }; Returns: number }
     }
     Enums: {
