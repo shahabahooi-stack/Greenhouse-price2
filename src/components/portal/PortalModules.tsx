@@ -4,6 +4,7 @@ import {
   Activity,
   ArrowRight,
   CheckCheck,
+  Download,
   Circle,
   FileText,
   FolderKanban,
@@ -291,7 +292,7 @@ function StaffChat({ onClose }: { onClose: () => void }) {
           online_at: new Date().toISOString(),
           name: user.name,
         });
-        if (presenceError) {
+        if (presenceError && presenceError !== "ok") {
           console.error("Unable to publish staff chat presence.", presenceError);
           setError("وضعیت آنلاین شما در گفت‌وگو ثبت نشد.");
         }
@@ -412,7 +413,7 @@ function StaffChat({ onClose }: { onClose: () => void }) {
 
   async function sendMessage(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (!user || !channel || (!draft.trim() && !attachment) || loadedConversationKey !== conversationKey) return;
+    if (!user || (!draft.trim() && !attachment) || loadedConversationKey !== conversationKey) return;
     setSending(true);
     setError("");
     let uploadedPath: string | null = null;
@@ -545,6 +546,25 @@ function StaffChat({ onClose }: { onClose: () => void }) {
           }
         : {}),
     };
+  }
+
+  async function downloadAttachment(name: string, url: string) {
+    try {
+      const response = await fetch(url);
+      if (!response.ok) throw new Error(String(response.status));
+      const blob = await response.blob();
+      const objectUrl = URL.createObjectURL(blob);
+      const link = document.createElement("a");
+      link.href = objectUrl;
+      link.download = name;
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      setTimeout(() => URL.revokeObjectURL(objectUrl), 10000);
+    } catch (cause) {
+      console.error("Unable to download a staff chat attachment.", cause);
+      window.open(url, "_blank", "noopener");
+    }
   }
 
   async function saveEditedMessage(messageId: string) {
@@ -842,11 +862,33 @@ function StaffChat({ onClose }: { onClose: () => void }) {
                                   <Maximize2 className="size-5" />
                                 </span>
                               </button>
-                            ) : (
+                            ) : null
+                          )}
+                          {message.attachment && message.attachment.type.startsWith("image/") && message.attachment['url'] && (
+                            <button
+                              type="button"
+                              className="mt-1 flex items-center gap-1 text-[10px] font-semibold underline opacity-90"
+                              onClick={() => {
+                                const att = message.attachment;
+                                if (att?.url) void downloadAttachment(att.name, att.url);
+                              }}
+                            >
+                              <Download className="size-3" /> دریافت تصویر
+                            </button>
+                          )}
+                          {message.attachment && !(message.attachment.type.startsWith("image/") && message.attachment['url']) && (
+                            (
                               <a
                                 href={message.attachment['url'] || undefined}
                                 target="_blank"
                                 rel="noreferrer"
+                                download={message.attachment.name}
+                                onClick={(event) => {
+                                  const att = message.attachment;
+                                  if (!att?.url) return;
+                                  event.preventDefault();
+                                  void downloadAttachment(att.name, att.url);
+                                }}
                                 className="mt-2 flex items-center gap-2 rounded-lg border border-border/70 bg-background/80 p-2 text-xs text-foreground hover:bg-secondary"
                               >
                                 <FileText className="size-4 shrink-0 text-primary" />
@@ -882,7 +924,7 @@ function StaffChat({ onClose }: { onClose: () => void }) {
               type="file"
               accept="image/*,application/pdf,.pdf"
               className="sr-only"
-              disabled={!channel || sending || loadedConversationKey !== conversationKey}
+              disabled={sending || loadedConversationKey !== conversationKey}
               onChange={(event) => {
                 const file = event.target.files?.[0];
                 if (!file) return;
@@ -912,7 +954,7 @@ function StaffChat({ onClose }: { onClose: () => void }) {
             aria-label="متن پیام"
             rows={1}
             maxLength={2000}
-            disabled={!channel || sending || loadedConversationKey !== conversationKey}
+            disabled={sending || loadedConversationKey !== conversationKey}
             className="max-h-32 min-h-10 flex-1 resize-y rounded-xl border border-input bg-background px-3 py-2.5 text-sm outline-none transition placeholder:text-muted-foreground focus:border-primary focus:ring-2 focus:ring-primary/15 disabled:opacity-60"
           />
           <Button
@@ -920,7 +962,6 @@ function StaffChat({ onClose }: { onClose: () => void }) {
             size="icon"
             aria-label="ارسال پیام"
             disabled={
-              !channel ||
               sending ||
               loadedConversationKey !== conversationKey ||
               (!draft.trim() && !attachment)
@@ -949,6 +990,16 @@ function StaffChat({ onClose }: { onClose: () => void }) {
             onClick={() => setLightboxUrl("")}
           >
             <X className="size-5" />
+          </button>
+          <button
+            type="button"
+            className="absolute right-4 top-4 flex items-center gap-1 rounded-full bg-white/10 px-3 py-2 text-xs text-white hover:bg-white/20"
+            onClick={(event) => {
+              event.stopPropagation();
+              void downloadAttachment("image", lightboxUrl);
+            }}
+          >
+            <Download className="size-4" /> دریافت
           </button>
           <img
             src={lightboxUrl}
