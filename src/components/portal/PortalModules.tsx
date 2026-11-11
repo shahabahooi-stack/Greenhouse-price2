@@ -2,6 +2,8 @@ import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { z } from "zod";
 import {
   Activity,
+  ArrowRight,
+  Circle,
   FileText,
   FolderKanban,
   Image,
@@ -14,6 +16,7 @@ import {
   Search,
   Send,
   Users,
+  UserRound,
   UserCheck,
   UserX,
   X,
@@ -84,35 +87,33 @@ function isChatMessage(value: unknown): value is ChatMessage {
 }
 
 function StaffChat() {
-  const [messages, setMessages] = useState<ChatMessage[]>([]);
-  const [cacheReady, setCacheReady] = useState(false);
+  const [messagesByConversation, setMessagesByConversation] = useState<Record<string, ChatMessage[]>>({});
+  const [members, setMembers] = useState<{ id: string; name: string; username: string }[]>([]);
+  const [onlineUsers, setOnlineUsers] = useState<string[]>([]);
+  const [activeConversation, setActiveConversation] = useState<string>("general");
+  const [mobileChatOpen, setMobileChatOpen] = useState(false);
+  const [loadedConversationKey, setLoadedConversationKey] = useState("");
   const [draft, setDraft] = useState("");
   const [attachment, setAttachment] = useState<File | null>(null);
   const [user, setUser] = useState<{ id: string; name: string } | null>(null);
   const [channel, setChannel] = useState<ReturnType<typeof supabase.channel> | null>(null);
-  const [onlineCount, setOnlineCount] = useState(0);
   const [connecting, setConnecting] = useState(true);
   const [sending, setSending] = useState(false);
   const [error, setError] = useState("");
   const [scrollElement, setScrollElement] = useState<HTMLDivElement | null>(null);
-
-  useEffect(() => {
-    try {
-      const cached: unknown = JSON.parse(
-        window.localStorage.getItem("staff_chat_cached_messages") ?? "[]",
-      );
-      if (!Array.isArray(cached)) throw new Error("Cached staff chat messages are invalid.");
-      setMessages(cached.filter(isChatMessage).slice(-100));
-    } catch (cause) {
-      console.error("Unable to load cached staff chat messages.", cause);
-      setError("پیام‌های ذخیره‌شدهٔ گفت‌وگو بارگیری نشدند.");
-    }
-    setCacheReady(true);
-  }, []);
+  const conversationKey =
+    activeConversation === "general" || !user
+      ? "general"
+      : `dm-${[user.id, activeConversation].sort().join("-")}`;
+  const cacheKey =
+    activeConversation === "general" || !user
+      ? "staff_chat_general"
+      : `staff_chat_dm_${conversationKey}`;
+  const messages = messagesByConversation[conversationKey] ?? [];
+  const activeMember = members.find((member) => member.id === activeConversation);
 
   useEffect(() => {
     let active = true;
-    let currentChannel: ReturnType<typeof supabase.channel> | undefined;
     void supabase.auth.getUser().then(({ data, error: userError }) => {
       if (!active) return;
       if (userError) {
@@ -135,70 +136,143 @@ function StaffChat() {
           data.user.email ||
           "همکار",
       });
-
-      currentChannel = supabase.channel("staff-chat", {
-        config: {
-          broadcast: { ack: true },
-          presence: { key: data.user.id },
-        },
-      });
-      currentChannel
-        .on("broadcast", { event: "message" }, ({ payload }) => {
-          if (!isChatMessage(payload)) return;
-          setMessages((current) =>
-            current.some((message) => message.id === payload.id)
-              ? current
-              : [...current, payload].slice(-100),
-          );
-        })
-        .on("presence", { event: "sync" }, () => {
-          if (currentChannel) setOnlineCount(Object.keys(currentChannel.presenceState()).length);
-        })
-        .subscribe(async (status) => {
-          if (!active || !currentChannel) return;
-          if (status === "SUBSCRIBED") {
-            setChannel(currentChannel);
-            setConnecting(false);
-            const presenceError = await currentChannel.track({
-              online_at: new Date().toISOString(),
-              name: data.user.email ?? "همکار",
-            });
-            if (presenceError) {
-              console.error("Unable to publish staff chat presence.", presenceError);
-              setError("وضعیت آنلاین شما در گفت‌وگو ثبت نشد.");
-            }
-          } else if (status === "CHANNEL_ERROR" || status === "TIMED_OUT") {
-            setConnecting(false);
-            setError("اتصال به گفت‌وگوی پرسنل برقرار نشد.");
+      void supabase
+        .from("profiles")
+        .select("user_id,display_name,username")
+        .order("display_name", { ascending: true })
+        .then(({ data: profiles, error: profileError }) => {
+          if (!active) return;
+          if (profileError) {
+            console.error("Unable to load staff chat colleagues.", profileError);
+            setError("فهرست همکاران برای گفت‌وگو بارگیری نشد.");
+            return;
           }
+          setMembers(
+            (profiles ?? [])
+              .filter((profile) => profile.user_id !== data.user.id)
+              .map((profile) => ({
+                id: profile.user_id,
+                name: profile.display_name || profile.username || "همکار",
+                username: profile.username || "",
+              })),
+          );
         });
     });
     return () => {
       active = false;
-      if (currentChannel) void supabase.removeChannel(currentChannel);
     };
   }, []);
 
   useEffect(() => {
-    if (!cacheReady) return;
+    if (!user) return;
     try {
-      window.localStorage.setItem(
-        "staff_chat_cached_messages",
-        JSON.stringify(messages.slice(-100)),
-      );
+      const cached: unknown = JSON.parse(window.localStorage.getItem(cacheKey) ?? "[]");
+      if (!Array.isArray(cached)) throw new Error("Cached staff chat messages are invalid.");
+      const restored = cached.filter(isChatMessage).slice(-100);
+      setMessagesByConversation((current) => ({ ...current, [conversationKey]: restored }));
+      setLoadedConversationKey(conversationKey);
     } catch (cause) {
-      console.error("Unable to cache staff chat messages.", cause);
-      setError("ذخیرهٔ محلی پیام‌های گفت‌وگو ممکن نشد.");
+      console.error("Unable to load cached staff conversation messages.", cause);
+      setMessagesByConversation((current) => ({ ...current, [conversationKey]: [] }));
+      setLoadedConversationKey(conversationKey);
+      setError("پیام‌های ذخیره‌شدهٔ این گفت‌وگو بارگیری نشدند.");
     }
-  }, [cacheReady, messages]);
+  }, [cacheKey, conversationKey, user]);
+
+  useEffect(() => {
+    if (!user) return;
+    let active = true;
+    let presenceChannel: ReturnType<typeof supabase.channel> | undefined;
+    let messageChannel: ReturnType<typeof supabase.channel> | undefined;
+    const config = {
+      broadcast: { ack: true },
+      presence: { key: user.id },
+    };
+
+    presenceChannel = supabase.channel("staff-chat", { config });
+    presenceChannel.on("presence", { event: "sync" }, () => {
+      if (active && presenceChannel) {
+        setOnlineUsers(Object.keys(presenceChannel.presenceState()));
+      }
+    });
+
+    const trackPresence = async () => {
+      if (!presenceChannel) return;
+      const presenceError = await presenceChannel.track({
+        online_at: new Date().toISOString(),
+        name: user.name,
+      });
+      if (presenceError) {
+        console.error("Unable to publish staff chat presence.", presenceError);
+        setError("وضعیت آنلاین شما در گفت‌وگو ثبت نشد.");
+      }
+    };
+
+    messageChannel =
+      activeConversation === "general"
+        ? presenceChannel
+        : supabase.channel(conversationKey, { config });
+    messageChannel.on("broadcast", { event: "message" }, ({ payload }) => {
+      if (!active || !isChatMessage(payload)) return;
+      setMessagesByConversation((current) => {
+        const existing = current[conversationKey] ?? [];
+        if (existing.some((message) => message.id === payload.id)) return current;
+        return { ...current, [conversationKey]: [...existing, payload].slice(-100) };
+      });
+    });
+
+    if (messageChannel !== presenceChannel) {
+      presenceChannel.subscribe(async (status) => {
+        if (!active) return;
+        if (status === "SUBSCRIBED") {
+          await trackPresence();
+        } else if (status === "CHANNEL_ERROR" || status === "TIMED_OUT") {
+          console.error("Staff chat presence channel failed.", status);
+          setError("وضعیت آنلاین همکاران در دسترس نیست.");
+        }
+      });
+    }
+    messageChannel.subscribe(async (status) => {
+      if (!active) return;
+      if (status === "SUBSCRIBED") {
+        if (messageChannel === presenceChannel) await trackPresence();
+        setChannel(messageChannel ?? null);
+        setConnecting(false);
+      } else if (status === "CHANNEL_ERROR" || status === "TIMED_OUT") {
+        setConnecting(false);
+        setError("اتصال به این گفت‌وگو برقرار نشد.");
+      }
+    });
+
+    setChannel(null);
+    setConnecting(true);
+    return () => {
+      active = false;
+      setChannel(null);
+      if (messageChannel && messageChannel !== presenceChannel) {
+        void supabase.removeChannel(messageChannel);
+      }
+      if (presenceChannel) void supabase.removeChannel(presenceChannel);
+    };
+  }, [activeConversation, conversationKey, user]);
+
+  useEffect(() => {
+    if (!user || loadedConversationKey !== conversationKey) return;
+    try {
+      window.localStorage.setItem(cacheKey, JSON.stringify(messages.slice(-100)));
+    } catch (cause) {
+      console.error("Unable to cache staff conversation messages.", cause);
+      setError("ذخیرهٔ محلی پیام‌های این گفت‌وگو ممکن نشد.");
+    }
+  }, [cacheKey, conversationKey, loadedConversationKey, messages, user]);
 
   useEffect(() => {
     if (scrollElement) scrollElement.scrollTop = scrollElement.scrollHeight;
-  }, [messages, scrollElement]);
+  }, [conversationKey, messages, scrollElement]);
 
   async function sendMessage(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (!user || !channel || (!draft.trim() && !attachment)) return;
+    if (!user || !channel || (!draft.trim() && !attachment) || loadedConversationKey !== conversationKey) return;
     setSending(true);
     setError("");
     try {
@@ -236,9 +310,11 @@ function StaffChat() {
       };
       const result = await channel.send({ type: "broadcast", event: "message", payload: message });
       if (result !== "ok") throw new Error("پیام ارسال نشد؛ اتصال گفت‌وگو را بررسی کنید.");
-      setMessages((current) =>
-        current.some((item) => item.id === message.id) ? current : [...current, message].slice(-100),
-      );
+      setMessagesByConversation((current) => {
+        const existing = current[conversationKey] ?? [];
+        if (existing.some((item) => item.id === message.id)) return current;
+        return { ...current, [conversationKey]: [...existing, message].slice(-100) };
+      });
       setDraft("");
       setAttachment(null);
     } catch (cause) {
@@ -253,84 +329,175 @@ function StaffChat() {
     }
   }
 
+  function openConversation(id: string) {
+    setError("");
+    setAttachment(null);
+    setDraft("");
+    setActiveConversation(id);
+    setMobileChatOpen(true);
+  }
+
   return (
     <section className="mt-6 overflow-hidden rounded-2xl border border-border bg-card shadow-sm">
-      <header className="flex flex-wrap items-center justify-between gap-4 border-b border-border bg-gradient-to-l from-primary/10 via-card to-card p-5 sm:p-6">
+      <header className="flex items-center justify-between gap-3 border-b border-border bg-gradient-to-l from-primary/10 via-card to-card p-4 sm:p-5">
         <div className="flex items-center gap-3">
-          <div className="flex size-11 items-center justify-center rounded-2xl bg-primary text-primary-foreground shadow-sm">
+          <div className="flex size-10 items-center justify-center rounded-xl bg-primary text-primary-foreground">
             <MessageCircle className="size-5" />
           </div>
           <div>
-            <h2 className="font-display text-lg font-bold">گفت‌وگوی پرسنل</h2>
-            <p className="mt-1 text-xs text-muted-foreground">ارتباط مستقیم و امن همکاران</p>
+            <h2 className="font-display font-bold">گفت‌وگوی پرسنل</h2>
+            <p className="mt-0.5 text-xs text-muted-foreground">ارتباط عمومی و مستقیم همکاران</p>
           </div>
         </div>
-        <div className="flex items-center gap-2 rounded-full border border-border bg-background/80 px-3 py-1.5 text-xs">
-          <span className={`size-2 rounded-full ${onlineCount ? "bg-emerald-500" : "bg-muted-foreground/40"}`} />
-          {connecting ? "در حال اتصال…" : `${fa(onlineCount)} نفر آنلاین`}
+        <div className="flex items-center gap-2 text-xs text-muted-foreground">
+          <Circle className={`size-2 fill-current ${onlineUsers.length ? "text-emerald-500" : "text-muted-foreground/40"}`} />
+          {connecting ? "در حال اتصال…" : `${fa(onlineUsers.length)} نفر آنلاین`}
         </div>
       </header>
-
-      {error && <p role="alert" className="border-b border-destructive/20 bg-destructive/5 px-5 py-3 text-sm text-destructive">{error}</p>}
-
-      <div
-        ref={setScrollElement}
-        className="flex h-[min(52vh,460px)] min-h-72 flex-col gap-3 overflow-y-auto bg-secondary/20 p-4 sm:p-6"
-        aria-live="polite"
-      >
-        {messages.length === 0 ? (
-          <div className="m-auto max-w-xs text-center">
-            <div className="mx-auto flex size-14 items-center justify-center rounded-full bg-primary/10 text-primary">
-              <Users className="size-6" />
-            </div>
-            <p className="mt-4 font-semibold">گفت‌وگو را شروع کنید</p>
-            <p className="mt-1 text-sm leading-6 text-muted-foreground">
-              پیام یا فایل خود را با همکاران آنلاین به اشتراک بگذارید.
-            </p>
+      {error && (
+        <p role="alert" className="border-b border-destructive/20 bg-destructive/5 px-4 py-3 text-sm text-destructive">
+          {error}
+        </p>
+      )}
+      <div className="grid min-h-[min(64vh,620px)] grid-cols-1 md:grid-cols-[250px_minmax(0,1fr)]">
+        <aside className={`${mobileChatOpen ? "hidden md:block" : "block"} border-b border-border bg-secondary/20 md:border-b-0 md:border-l`}>
+          <div className="border-b border-border px-4 py-3">
+            <p className="text-xs font-semibold text-muted-foreground">گفتگوها</p>
           </div>
-        ) : (
-          messages.map((message) => {
-            const ownMessage = message.authorId === user?.id;
-            return (
-              <article
-                key={message.id}
-                className={`max-w-[88%] rounded-2xl border px-4 py-3 shadow-sm sm:max-w-[75%] ${
-                  ownMessage
-                    ? "self-start rounded-tr-sm border-primary/20 bg-primary/10"
-                    : "self-end rounded-tl-sm border-border bg-card"
-                }`}
-              >
-                <div className="mb-1.5 flex flex-wrap items-center gap-x-3 gap-y-1">
-                  <span className="text-xs font-bold">{ownMessage ? "شما" : message.authorName}</span>
-                  <time className="text-[10px] text-muted-foreground">
-                    {new Intl.DateTimeFormat("fa-IR", { hour: "2-digit", minute: "2-digit" }).format(
-                      new Date(message.createdAt),
-                    )}
-                  </time>
-                </div>
-                {message.text && <p className="whitespace-pre-wrap break-words text-sm leading-6">{message.text}</p>}
-                {message.attachment && (
-                  <a
-                    href={message.attachment.url}
-                    target="_blank"
-                    rel="noreferrer"
-                    className="mt-2 flex items-center gap-2 rounded-lg border border-border bg-background/80 p-2 text-xs hover:bg-secondary"
+          <button
+            type="button"
+            onClick={() => openConversation("general")}
+            className={`flex w-full items-center gap-3 border-b border-border/70 px-4 py-3 text-right transition hover:bg-secondary/70 ${
+              activeConversation === "general" ? "bg-primary/10 text-primary" : ""
+            }`}
+          >
+            <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-primary">
+              <Users className="size-5" />
+            </span>
+            <span className="min-w-0 flex-1">
+              <span className="block truncate text-sm font-semibold">گفت‌وگوی عمومی شرکت</span>
+              <span className="mt-1 block text-xs text-muted-foreground">همهٔ پرسنل</span>
+            </span>
+            <span className={`size-2 rounded-full ${onlineUsers.length ? "bg-emerald-500" : "bg-muted-foreground/30"}`} />
+          </button>
+          <div className="max-h-72 overflow-y-auto md:max-h-[480px]">
+            {members.length === 0 ? (
+              <p className="px-4 py-5 text-center text-xs leading-5 text-muted-foreground">
+                {connecting ? "در حال بارگیری همکاران…" : "همکاری برای نمایش پیدا نشد."}
+              </p>
+            ) : (
+              members.map((member) => {
+                const isOnline = onlineUsers.includes(member.id);
+                return (
+                  <button
+                    key={member.id}
+                    type="button"
+                    onClick={() => openConversation(member.id)}
+                    className={`flex w-full items-center gap-3 border-b border-border/50 px-4 py-3 text-right transition hover:bg-secondary/70 ${
+                      activeConversation === member.id ? "bg-primary/10 text-primary" : ""
+                    }`}
                   >
-                    {message.attachment.type.startsWith("image/") ? (
-                      <Image className="size-4 shrink-0 text-primary" />
-                    ) : (
-                      <FileText className="size-4 shrink-0 text-primary" />
+                    <span className="relative flex size-10 shrink-0 items-center justify-center rounded-full bg-secondary text-muted-foreground">
+                      <UserRound className="size-5" />
+                      <span className={`absolute bottom-0 left-0 size-2.5 rounded-full border-2 border-card ${isOnline ? "bg-emerald-500" : "bg-muted-foreground/30"}`} />
+                    </span>
+                    <span className="min-w-0 flex-1">
+                      <span className="block truncate text-sm font-semibold">{member.name}</span>
+                      <span className="mt-1 block text-xs text-muted-foreground">
+                        {isOnline ? "آنلاین" : "گفت‌وگوی خصوصی"}
+                      </span>
+                    </span>
+                  </button>
+                );
+              })
+            )}
+          </div>
+        </aside>
+        <div className={`${mobileChatOpen ? "flex" : "hidden md:flex"} min-w-0 flex-col`}>
+          <header className="flex min-h-[64px] items-center gap-3 border-b border-border px-4 py-3">
+            <Button
+              type="button"
+              size="icon"
+              variant="ghost"
+              className="size-9 shrink-0 md:hidden"
+              aria-label="بازگشت به فهرست گفتگوها"
+              onClick={() => setMobileChatOpen(false)}
+            >
+              <ArrowRight className="size-4" />
+            </Button>
+            <span className="flex size-9 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-primary">
+              {activeMember ? <UserRound className="size-5" /> : <Users className="size-5" />}
+            </span>
+            <div className="min-w-0 flex-1">
+              <p className="truncate text-sm font-bold">
+                {activeMember?.name ?? "گفت‌وگوی عمومی شرکت"}
+              </p>
+              <p className="mt-0.5 text-xs text-muted-foreground">
+                {activeMember
+                  ? onlineUsers.includes(activeMember.id) ? "آنلاین" : "گفت‌وگوی مستقیم"
+                  : "همهٔ پرسنل سازمان"}
+              </p>
+            </div>
+          </header>
+          <div
+            ref={setScrollElement}
+            className="flex min-h-72 flex-1 flex-col gap-3 overflow-y-auto bg-secondary/20 p-4 sm:p-6"
+            aria-live="polite"
+          >
+            {loadedConversationKey !== conversationKey || messages.length === 0 ? (
+              <div className="m-auto max-w-xs text-center">
+                <div className="mx-auto flex size-14 items-center justify-center rounded-full bg-primary/10 text-primary">
+                  {activeMember ? <UserRound className="size-6" /> : <Users className="size-6" />}
+                </div>
+                <p className="mt-4 font-semibold">
+                  {loadedConversationKey !== conversationKey
+                    ? "در حال بارگیری پیام‌ها…"
+                    : "گفت‌وگو را شروع کنید"}
+                </p>
+                <p className="mt-1 text-sm leading-6 text-muted-foreground">
+                  {activeMember ? `پیام خصوصی برای ${activeMember.name} بنویسید.` : "پیام شما برای همهٔ همکاران ارسال می‌شود."}
+                </p>
+              </div>
+            ) : (
+              messages.map((message) => {
+                const ownMessage = message.authorId === user?.id;
+                return (
+                  <article
+                    key={message.id}
+                    className={`max-w-[88%] rounded-2xl border px-4 py-3 shadow-sm sm:max-w-[75%] ${
+                      ownMessage
+                        ? "self-start rounded-tr-sm border-primary/20 bg-primary/10"
+                        : "self-end rounded-tl-sm border-border bg-card"
+                    }`}
+                  >
+                    <div className="mb-1.5 flex flex-wrap items-center gap-x-3 gap-y-1">
+                      <span className="text-xs font-bold">{ownMessage ? "شما" : message.authorName}</span>
+                      <time className="text-[10px] text-muted-foreground">
+                        {new Intl.DateTimeFormat("fa-IR", { hour: "2-digit", minute: "2-digit" }).format(new Date(message.createdAt))}
+                      </time>
+                    </div>
+                    {message.text && <p className="whitespace-pre-wrap break-words text-sm leading-6">{message.text}</p>}
+                    {message.attachment && (
+                      <a
+                        href={message.attachment.url}
+                        target="_blank"
+                        rel="noreferrer"
+                        className="mt-2 flex items-center gap-2 rounded-lg border border-border bg-background/80 p-2 text-xs hover:bg-secondary"
+                      >
+                        {message.attachment.type.startsWith("image/") ? (
+                          <Image className="size-4 shrink-0 text-primary" />
+                        ) : (
+                          <FileText className="size-4 shrink-0 text-primary" />
+                        )}
+                        <span className="truncate">{message.attachment.name}</span>
+                      </a>
                     )}
-                    <span className="truncate">{message.attachment.name}</span>
-                  </a>
-                )}
-              </article>
-            );
-          })
-        )}
-      </div>
-
-      <form onSubmit={sendMessage} className="border-t border-border bg-card p-4 sm:p-5">
+                  </article>
+                );
+              })
+            )}
+          </div>
+          <form onSubmit={sendMessage} className="border-t border-border bg-card p-4 sm:p-5">
         {attachment && (
           <div className="mb-3 flex items-center gap-2 rounded-lg bg-secondary/70 px-3 py-2 text-xs">
             <Paperclip className="size-4 text-primary" />
@@ -348,7 +515,7 @@ function StaffChat() {
             <input
               type="file"
               className="sr-only"
-              disabled={!channel || sending}
+              disabled={!channel || sending || loadedConversationKey !== conversationKey}
               onChange={(event) => {
                 const file = event.target.files?.[0];
                 event.target.value = "";
@@ -369,21 +536,28 @@ function StaffChat() {
             aria-label="متن پیام"
             rows={1}
             maxLength={2000}
-            disabled={!channel || sending}
+            disabled={!channel || sending || loadedConversationKey !== conversationKey}
             className="max-h-32 min-h-10 flex-1 resize-y rounded-xl border border-input bg-background px-3 py-2.5 text-sm outline-none transition placeholder:text-muted-foreground focus:border-primary focus:ring-2 focus:ring-primary/15 disabled:opacity-60"
           />
           <Button
             type="submit"
             size="icon"
             aria-label="ارسال پیام"
-            disabled={!channel || sending || (!draft.trim() && !attachment)}
+            disabled={
+              !channel ||
+              sending ||
+              loadedConversationKey !== conversationKey ||
+              (!draft.trim() && !attachment)
+            }
             className="size-10 shrink-0 rounded-xl"
           >
             <Send className="size-4" />
           </Button>
         </div>
         <p className="mt-2 text-[11px] text-muted-foreground">فایل‌های پیوست تا ۱۰ مگابایت · گفت‌وگوی زنده پرسنل</p>
-      </form>
+        </form>
+        </div>
+      </div>
     </section>
   );
 }
