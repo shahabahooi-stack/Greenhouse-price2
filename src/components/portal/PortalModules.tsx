@@ -401,6 +401,7 @@ function StaffChat({ onClose }: { onClose: () => void }) {
     if (!user || !channel || (!draft.trim() && !attachment) || loadedConversationKey !== conversationKey) return;
     setSending(true);
     setError("");
+    let uploadedPath: string | null = null;
     try {
       if (attachment) {
         try {
@@ -410,6 +411,7 @@ function StaffChat({ onClose }: { onClose: () => void }) {
             .from("staff-chat")
             .upload(path, attachment, { upsert: false });
           if (uploadError) throw uploadError;
+          uploadedPath = path;
           const { data, error: urlError } = await supabase.storage
             .from("staff-chat")
             .createSignedUrl(path, 60 * 60);
@@ -430,8 +432,10 @@ function StaffChat({ onClose }: { onClose: () => void }) {
             .single();
           if (insertError) {
             await supabase.storage.from("staff-chat").remove([path]);
+            uploadedPath = null;
             throw insertError;
           }
+          uploadedPath = null;
           const hydrated = await hydrateStaffChatMessage(row, data.signedUrl);
           setMessagesByConversation((current) => {
             const existing = current[conversationKey] ?? [];
@@ -443,6 +447,13 @@ function StaffChat({ onClose }: { onClose: () => void }) {
           return;
         } catch (cause) {
           console.error("Unable to upload a staff chat attachment.", cause);
+          if (uploadedPath) {
+            const { error: cleanupError } = await supabase.storage
+              .from("staff-chat")
+              .remove([uploadedPath]);
+            if (cleanupError) console.error("Unable to remove an orphaned staff chat attachment.", cleanupError);
+            uploadedPath = null;
+          }
           if (!draft.trim()) {
             setError("آپلود فایل موقتاً در دسترس نیست؛ برای ارسال، متن پیام را وارد کنید.");
             return;
@@ -913,6 +924,30 @@ function StaffChat({ onClose }: { onClose: () => void }) {
         </form>
         </div>
       </div>
+      {lightboxUrl && (
+        <div
+          className="fixed inset-0 z-[80] flex items-center justify-center bg-black/90 p-4"
+          role="dialog"
+          aria-modal="true"
+          aria-label="پیش‌نمایش تصویر پیوست"
+          onClick={() => setLightboxUrl("")}
+        >
+          <button
+            type="button"
+            className="absolute left-4 top-4 rounded-full bg-white/10 p-2 text-white hover:bg-white/20"
+            aria-label="بستن پیش‌نمایش تصویر"
+            onClick={() => setLightboxUrl("")}
+          >
+            <X className="size-5" />
+          </button>
+          <img
+            src={lightboxUrl}
+            alt="پیش‌نمایش تصویر"
+            className="max-h-full max-w-full rounded-lg object-contain"
+            onClick={(event) => event.stopPropagation()}
+          />
+        </div>
+      )}
     </section>
   );
 }
@@ -923,7 +958,7 @@ export function FloatingStaffChat() {
   return (
     <div className="print:hidden">
       <div
-        className={`fixed bottom-20 left-3 z-[60] h-[min(600px,calc(100dvh-7rem))] w-[min(420px,calc(100vw-1.5rem))] origin-bottom-left transition-all duration-200 sm:bottom-24 sm:left-6 ${
+        className={`fixed bottom-20 left-3 z-[60] h-[min(600px,calc(100dvh-7rem))] w-[min(760px,calc(100vw-1.5rem))] origin-bottom-left transition-all duration-200 sm:bottom-24 sm:left-6 ${
           open
             ? "translate-y-0 scale-100 opacity-100"
             : "pointer-events-none invisible translate-y-3 scale-95 opacity-0"
