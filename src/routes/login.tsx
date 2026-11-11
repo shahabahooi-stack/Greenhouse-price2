@@ -5,6 +5,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { lovable } from "@/integrations/lovable";
 import { supabase } from "@/integrations/supabase/client";
+import { appRoles, roleLabels, type AppRole } from "@/integrations/supabase/roles";
 import { oauthReturnPath } from "@/lib/oauth-return-path";
 import companyLogo from "@/assets/proforma/company-logo.png.asset.json";
 import "@lovable.dev/cloud-auth-js/styles.css";
@@ -36,11 +37,21 @@ function Login() {
   const [identifier, setIdentifier] = useState("");
   const [password, setPassword] = useState("");
   const [passwordPreview, setPasswordPreview] = useState(false);
+  const [mode, setMode] = useState<"login" | "register">("login");
+  const [pendingApproval, setPendingApproval] = useState(false);
+  const [success, setSuccess] = useState("");
+  const [displayName, setDisplayName] = useState("");
+  const [username, setUsername] = useState("");
+  const [email, setEmail] = useState("");
+  const [registrationPassword, setRegistrationPassword] = useState("");
+  const [requestedRole, setRequestedRole] = useState<AppRole>("sales");
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setBusy(true);
     setError("");
+    setSuccess("");
+    setPendingApproval(false);
     try {
       const response = await fetch("/api/login", {
         method: "POST",
@@ -48,6 +59,16 @@ function Login() {
         body: JSON.stringify({ identifier, password }),
       });
       const payload: unknown = await response.json();
+      if (
+        !response.ok &&
+        typeof payload === "object" &&
+        payload !== null &&
+        "pendingApproval" in payload &&
+        payload.pendingApproval === true
+      ) {
+        setPendingApproval(true);
+        return;
+      }
       if (
         !response.ok ||
         typeof payload !== "object" ||
@@ -74,6 +95,49 @@ function Login() {
       window.location.assign(next);
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "ورود انجام نشد؛ دوباره تلاش کنید.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function register(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    setBusy(true);
+    setError("");
+    setSuccess("");
+    try {
+      const response = await fetch("/api/login", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          action: "register",
+          email,
+          username,
+          displayName,
+          password: registrationPassword,
+          requestedRole,
+        }),
+      });
+      const payload: unknown = await response.json();
+      if (!response.ok) {
+        const message =
+          typeof payload === "object" &&
+          payload !== null &&
+          "error" in payload &&
+          typeof payload.error === "string"
+            ? payload.error
+            : "ثبت‌نام انجام نشد؛ اطلاعات را بررسی کنید.";
+        throw new Error(message);
+      }
+      setSuccess(
+        "درخواست عضویت شما با موفقیت ثبت شد. دسترسی شما پس از تأیید مدیر سامانه فعال خواهد شد.",
+      );
+      setDisplayName("");
+      setUsername("");
+      setEmail("");
+      setRegistrationPassword("");
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : "ثبت‌نام انجام نشد؛ دوباره تلاش کنید.");
     } finally {
       setBusy(false);
     }
@@ -120,93 +184,210 @@ function Login() {
             className="rounded-lg border border-amber-500/30 bg-amber-500/10 p-3 text-sm leading-6 text-amber-900"
             role="status"
           >
-            ورود انجام شد اما برای این حساب نقشی تعریف نشده است. از مدیر سامانه بخواهید دسترسی شما
-            را تعیین کند.
+            حساب شما در انتظار تأیید مدیر سامانه است.
           </p>
         )}
-        <form className="space-y-4" autoComplete="on" onSubmit={submit}>
-          <label className="block space-y-2 text-sm font-medium">
-            نام کاربری یا ایمیل
-            <Input
-              name="username"
-              autoComplete="username"
-              required
-              maxLength={254}
-              value={identifier}
-              onChange={(event) => setIdentifier(event.target.value)}
-            />
-          </label>
-          <label className="block space-y-2 text-sm font-medium">
-            رمز عبور
-            <span className="relative block">
-              <Input
-                name="password"
-                type={passwordPreview ? "text" : "password"}
-                autoComplete="current-password"
-                className="pl-10"
-                required
-                maxLength={256}
-                value={password}
-                onChange={(event) => setPassword(event.target.value)}
-              />
-              <button
-                type="button"
-                aria-label={passwordPreview ? "پنهان‌کردن رمز عبور" : "نمایش رمز با نگه‌داشتن"}
-                title="برای دیدن رمز نگه دارید"
-                className="absolute left-2 top-1/2 -translate-y-1/2 rounded p-1 text-muted-foreground hover:text-foreground"
-                onPointerDown={(event) => {
-                  event.preventDefault();
-                  setPasswordPreview(true);
-                }}
-                onPointerUp={() => setPasswordPreview(false)}
-                onPointerLeave={() => setPasswordPreview(false)}
-                onPointerCancel={() => setPasswordPreview(false)}
-                onKeyDown={(event) => {
-                  if (event.key === " ") setPasswordPreview(true);
-                }}
-                onKeyUp={(event) => {
-                  if (event.key === " ") setPasswordPreview(false);
-                }}
-                onBlur={() => setPasswordPreview(false)}
-              >
-                {passwordPreview ? (
-                  <EyeOff className="size-4" aria-hidden="true" />
-                ) : (
-                  <Eye className="size-4" aria-hidden="true" />
-                )}
-              </button>
-            </span>
-          </label>
-          {error && (
-            <p role="alert" className="text-sm text-destructive">
-              {error}
-            </p>
-          )}
-          <Button className="w-full" disabled={busy} type="submit">
-            {busy ? "در حال ورود…" : "ورود امن"}
-          </Button>
-        </form>
-        <div className="border-t border-border pt-4">
-          <p className="mb-3 text-center text-xs text-muted-foreground">
-            یا ورود با حساب سازمانی متصل‌شده
-          </p>
-          <div className="grid gap-2 sm:grid-cols-2">
-            <Button
-              className="lovable-auth-button"
-              variant="outline"
-              disabled={busy}
-              onClick={() => login("lovable")}
-            >
-              ورود با Lovable
-            </Button>
-            <Button variant="outline" disabled={busy} onClick={() => login("google")}>
-              ادامه با Google
-            </Button>
-          </div>
+        <div className="grid grid-cols-2 rounded-xl bg-secondary/70 p-1">
+          <button
+            type="button"
+            className={`rounded-lg px-3 py-2.5 text-sm font-semibold transition ${
+              mode === "login" ? "bg-card text-foreground shadow-sm" : "text-muted-foreground"
+            }`}
+            onClick={() => {
+              setMode("login");
+              setError("");
+              setSuccess("");
+            }}
+          >
+            ورود پرسنل
+          </button>
+          <button
+            type="button"
+            className={`rounded-lg px-3 py-2.5 text-sm font-semibold transition ${
+              mode === "register" ? "bg-card text-foreground shadow-sm" : "text-muted-foreground"
+            }`}
+            onClick={() => {
+              setMode("register");
+              setError("");
+              setSuccess("");
+            }}
+          >
+            ثبت‌نام پرسنل جدید
+          </button>
         </div>
-        <p className="text-center text-xs text-muted-foreground">
-          ثبت‌نام عمومی غیرفعال است؛ برای ایجاد حساب با مدیر سامانه تماس بگیرید.
-        </p>
+        {pendingApproval && mode === "login" && (
+          <p
+            className="rounded-lg border border-amber-500/30 bg-amber-500/10 p-3 text-sm leading-6 text-amber-900"
+            role="status"
+          >
+            حساب شما در انتظار تأیید مدیر سامانه است.
+          </p>
+        )}
+        {success && (
+          <p
+            className="rounded-lg border border-emerald-500/30 bg-emerald-500/10 p-3 text-sm leading-6 text-emerald-800"
+            role="status"
+          >
+            {success}
+          </p>
+        )}
+        {mode === "login" ? (
+          <form className="space-y-4" autoComplete="on" onSubmit={submit}>
+            <label className="block space-y-2 text-sm font-medium">
+              نام کاربری یا ایمیل
+              <Input
+                name="username"
+                autoComplete="username"
+                required
+                maxLength={254}
+                value={identifier}
+                onChange={(event) => setIdentifier(event.target.value)}
+              />
+            </label>
+            <label className="block space-y-2 text-sm font-medium">
+              رمز عبور
+              <span className="relative block">
+                <Input
+                  name="password"
+                  type={passwordPreview ? "text" : "password"}
+                  autoComplete="current-password"
+                  className="pl-10"
+                  required
+                  maxLength={256}
+                  value={password}
+                  onChange={(event) => setPassword(event.target.value)}
+                />
+                <button
+                  type="button"
+                  aria-label={passwordPreview ? "پنهان‌کردن رمز عبور" : "نمایش رمز با نگه‌داشتن"}
+                  title="برای دیدن رمز نگه دارید"
+                  className="absolute left-2 top-1/2 -translate-y-1/2 rounded p-1 text-muted-foreground hover:text-foreground"
+                  onPointerDown={(event) => {
+                    event.preventDefault();
+                    setPasswordPreview(true);
+                  }}
+                  onPointerUp={() => setPasswordPreview(false)}
+                  onPointerLeave={() => setPasswordPreview(false)}
+                  onPointerCancel={() => setPasswordPreview(false)}
+                  onKeyDown={(event) => {
+                    if (event.key === " ") setPasswordPreview(true);
+                  }}
+                  onKeyUp={(event) => {
+                    if (event.key === " ") setPasswordPreview(false);
+                  }}
+                  onBlur={() => setPasswordPreview(false)}
+                >
+                  {passwordPreview ? (
+                    <EyeOff className="size-4" aria-hidden="true" />
+                  ) : (
+                    <Eye className="size-4" aria-hidden="true" />
+                  )}
+                </button>
+              </span>
+            </label>
+            {error && (
+              <p role="alert" className="text-sm text-destructive">
+                {error}
+              </p>
+            )}
+            <Button className="w-full" disabled={busy} type="submit">
+              {busy ? "در حال ورود…" : "ورود امن"}
+            </Button>
+          </form>
+        ) : (
+          <form className="space-y-4" autoComplete="on" onSubmit={register}>
+            <label className="block space-y-2 text-sm font-medium">
+              نام و نام خانوادگی
+              <Input
+                autoComplete="name"
+                required
+                maxLength={100}
+                value={displayName}
+                onChange={(event) => setDisplayName(event.target.value)}
+              />
+            </label>
+            <label className="block space-y-2 text-sm font-medium">
+              نام کاربری انتخابی
+              <Input
+                autoComplete="username"
+                required
+                minLength={3}
+                maxLength={40}
+                pattern="[a-zA-Z0-9._-]+"
+                value={username}
+                onChange={(event) => setUsername(event.target.value.toLowerCase())}
+              />
+            </label>
+            <label className="block space-y-2 text-sm font-medium">
+              ایمیل کاری
+              <Input
+                type="email"
+                autoComplete="email"
+                required
+                maxLength={254}
+                value={email}
+                onChange={(event) => setEmail(event.target.value)}
+              />
+            </label>
+            <label className="block space-y-2 text-sm font-medium">
+              واحد سازمانی درخواستی
+              <select
+                className="h-10 w-full rounded-md border border-input bg-background px-3"
+                value={requestedRole}
+                onChange={(event) => setRequestedRole(event.target.value as AppRole)}
+              >
+                {appRoles.filter((role) => role !== "admin").map((role) => (
+                  <option key={role} value={role}>
+                    {roleLabels[role]}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <label className="block space-y-2 text-sm font-medium">
+              رمز عبور
+              <Input
+                type="password"
+                autoComplete="new-password"
+                required
+                minLength={8}
+                maxLength={256}
+                value={registrationPassword}
+                onChange={(event) => setRegistrationPassword(event.target.value)}
+              />
+            </label>
+            {error && (
+              <p role="alert" className="text-sm text-destructive">
+                {error}
+              </p>
+            )}
+            <Button className="w-full" disabled={busy} type="submit">
+              {busy ? "در حال ثبت درخواست…" : "ثبت درخواست عضویت"}
+            </Button>
+            <p className="text-center text-xs leading-5 text-muted-foreground">
+              دسترسی سامانه پس از بررسی و تأیید مدیر ارشد فعال می‌شود.
+            </p>
+          </form>
+        )}
+        {mode === "login" && (
+          <div className="border-t border-border pt-4">
+            <p className="mb-3 text-center text-xs text-muted-foreground">
+              یا ورود با حساب سازمانی متصل‌شده
+            </p>
+            <div className="grid gap-2 sm:grid-cols-2">
+              <Button
+                className="lovable-auth-button"
+                variant="outline"
+                disabled={busy}
+                onClick={() => login("lovable")}
+              >
+                ورود با Lovable
+              </Button>
+              <Button variant="outline" disabled={busy} onClick={() => login("google")}>
+                ادامه با Google
+              </Button>
+            </div>
+          </div>
+        )}
       </section>
     </main>
   );

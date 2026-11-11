@@ -9,7 +9,7 @@ const credentialsSchema = z.object({
   password: z.string().min(1).max(256),
 });
 
-const createUserSchema = z.object({
+const registrationSchema = z.object({
   email: z
     .string()
     .trim()
@@ -22,13 +22,17 @@ const createUserSchema = z.object({
     .toLowerCase()
     .regex(/^[a-z0-9._-]{3,40}$/),
   displayName: z.string().trim().min(1).max(100),
-  role: z.enum(appRoles),
+  requestedRole: z.enum(appRoles).refine((role) => role !== "admin"),
+  password: z.string().min(8).max(256),
 });
 
-const updateRoleSchema = z.object({
+const updateUserSchema = z.object({
   userId: z.string().uuid(),
-  role: z.enum(appRoles),
+  role: z.enum(appRoles).optional(),
+  displayName: z.string().trim().min(1).max(100).optional(),
+  action: z.enum(["approve", "reset_password"]).optional(),
 });
+const deleteUserSchema = z.object({ userId: z.string().uuid() });
 
 function json(body: unknown, status = 200) {
   return Response.json(body, { status, headers: { "Cache-Control": "no-store" } });
@@ -51,6 +55,63 @@ export async function handlePortalLogin(request: Request) {
     payload = await request.json();
   } catch {
     return json({ error: "اطلاعات ورود معتبر نیست." }, 400);
+  }
+
+  if (
+    typeof payload === "object" &&
+    payload !== null &&
+    "action" in payload &&
+    payload.action === "register"
+  ) {
+    const parsedRegistration = registrationSchema.safeParse(payload);
+    if (!parsedRegistration.success) {
+      return json({ error: "نام، نام کاربری، ایمیل، واحد درخواستی و رمز عبور را بررسی کنید." }, 400);
+    }
+
+    const { email, username, displayName, requestedRole, password } = parsedRegistration.data;
+    const [emailLookup, usernameLookup] = await Promise.all([
+      supabaseAdmin.from("profiles").select("user_id").eq("email", email).maybeSingle(),
+      supabaseAdmin.from("profiles").select("user_id").eq("username", username).maybeSingle(),
+    ]);
+    if (emailLookup.error || usernameLookup.error) {
+      console.error(
+        "Unable to check for an existing portal registration.",
+        emailLookup.error ?? usernameLookup.error,
+      );
+      return json({ error: "بررسی اطلاعات ثبت‌نام ممکن نیست." }, 503);
+    }
+    if (emailLookup.data || usernameLookup.data) {
+      return json({ error: "ایمیل یا نام کاربری قبلاً ثبت شده است." }, 409);
+    }
+
+    const { data: created, error: createError } = await supabaseAdmin.auth.admin.createUser({
+      email,
+      password,
+      email_confirm: true,
+      user_metadata: { username, display_name: displayName, requested_role: requestedRole },
+    });
+    if (createError || !created.user) {
+      console.error("Unable to create a pending portal registration.", createError);
+      return json({ error: "ثبت‌نام انجام نشد؛ اطلاعات ایمیل را بررسی کنید." }, 502);
+    }
+
+    const { error: profileError } = await supabaseAdmin.from("profiles").insert({
+      user_id: created.user.id,
+      email,
+      username,
+      display_name: displayName,
+    });
+    if (profileError) {
+      console.error("Unable to create the pending portal profile.", profileError);
+      const { error: rollbackError } = await supabaseAdmin.auth.admin.deleteUser(created.user.id);
+      if (rollbackError) console.error("Unable to roll back the incomplete registration.", rollbackError);
+      return json({ error: "ثبت درخواست عضویت کامل نشد." }, 503);
+    }
+
+    return json({
+      success: true,
+      message: "درخواست عضویت شما با موفقیت ثبت شد. دسترسی شما پس از تأیید مدیر سامانه فعال خواهد شد.",
+    }, 201);
   }
 
   const parsed = credentialsSchema.safeParse(payload);
@@ -79,6 +140,22 @@ export async function handlePortalLogin(request: Request) {
   });
   const { data, error } = await authClient.auth.signInWithPassword({ email, password });
   if (error || !data.session) return json({ error: "نام کاربری یا رمز عبور نادرست است." }, 401);
+
+  const { data: assignment, error: roleError } = await supabaseAdmin
+    .from("user_roles")
+    .select("role")
+    .eq("user_id", data.user.id)
+    .maybeSingle();
+  if (roleError) {
+    console.error("Unable to check approval status during login.", roleError);
+    return json({ error: "بررسی وضعیت تأیید حساب ممکن نیست." }, 503);
+  }
+  if (!assignment) {
+    return json({
+      error: "حساب شما در انتظار تأیید مدیر سامانه است.",
+      pendingApproval: true,
+    }, 403);
+  }
 
   const { error: auditError } = await supabaseAdmin.from("activity_logs").insert({
     actor_id: data.user.id,
@@ -175,74 +252,52 @@ export async function handleAdminUsers(request: Request) {
       return json({ error: "فهرست کاربران بارگیری نشد." }, 503);
     }
     const roleByUser = new Map(roles.map((item) => [item.user_id, item.role]));
-    return json({
-      users: profiles.map((profile) => ({
+    const users: {
+      user_id: string;
+      email: string;
+      username: string;
+      display_name: string;
+      created_at: string;
+      role: AppRole | null;
+      requested_role: AppRole | null;
+    }[] = profiles.map((profile) => ({
         ...profile,
         role: roleByUser.get(profile.user_id) ?? null,
-      })),
+        requested_role: null,
+      }));
+    const pendingUsers = users.filter((user) => user.role === null);
+    const pendingMetadata = await Promise.all(
+      pendingUsers.map(async (user) => {
+        const { data, error } = await supabaseAdmin.auth.admin.getUserById(user.user_id);
+        if (error) {
+          console.error("Unable to read a pending user's requested role.", error);
+          return { userId: user.user_id, error };
+        }
+        const requestedRole = data.user?.user_metadata?.["requested_role"];
+        return {
+          userId: user.user_id,
+          role:
+            typeof requestedRole === "string"
+              ? appRoles.find((role) => role !== "admin" && role === requestedRole) ?? null
+              : null,
+        };
+      }),
+    );
+    if (pendingMetadata.some((result) => "error" in result)) {
+      return json({ error: "جزئیات درخواست‌های عضویت بارگیری نشد." }, 503);
+    }
+    const requestedRoleByUser = new Map<string, AppRole | null>();
+    for (const result of pendingMetadata) {
+      if ("role" in result) requestedRoleByUser.set(result.userId, result.role);
+    }
+    for (const user of pendingUsers) {
+      user.requested_role = requestedRoleByUser.get(user.user_id) ?? null;
+    }
+    return json({
+      users,
+      approvedUsers: users.filter((user) => user.role !== null),
+      pendingRequests: users.filter((user) => user.role === null),
     });
-  }
-
-  if (request.method === "POST") {
-    let payload: unknown;
-    try {
-      payload = await request.json();
-    } catch {
-      return json({ error: "اطلاعات کاربر معتبر نیست." }, 400);
-    }
-    const parsed = createUserSchema.safeParse(payload);
-    if (!parsed.success) return json({ error: "ایمیل، نام کاربری، نام و نقش را بررسی کنید." }, 400);
-
-    const { email, username, displayName, role } = parsed.data;
-    const [emailLookup, usernameLookup] = await Promise.all([
-      supabaseAdmin.from("profiles").select("user_id").eq("email", email).maybeSingle(),
-      supabaseAdmin.from("profiles").select("user_id").eq("username", username).maybeSingle(),
-    ]);
-    if (emailLookup.error || usernameLookup.error) {
-      console.error(
-        "Unable to check for an existing portal user.",
-        emailLookup.error ?? usernameLookup.error,
-      );
-      return json({ error: "بررسی تکراری نبودن کاربر ممکن نیست." }, 503);
-    }
-    if (emailLookup.data || usernameLookup.data) {
-      return json({ error: "ایمیل یا نام کاربری قبلاً ثبت شده است." }, 409);
-    }
-
-    const { data: invitation, error: inviteError } =
-      await supabaseAdmin.auth.admin.inviteUserByEmail(email, {
-        data: { username, display_name: displayName },
-      });
-    if (inviteError || !invitation.user) {
-      console.error("Unable to invite a portal user.", inviteError);
-      return json({ error: "دعوت کاربر انجام نشد؛ تنظیمات ایمیل سامانه را بررسی کنید." }, 502);
-    }
-
-    const userId = invitation.user.id;
-    const { error: profileError } = await supabaseAdmin.from("profiles").insert({
-      user_id: userId,
-      email,
-      username,
-      display_name: displayName,
-    });
-    const { error: roleError } = profileError
-      ? { error: profileError }
-      : await supabaseAdmin.from("user_roles").insert({ user_id: userId, role });
-
-    if (profileError || roleError) {
-      console.error("Unable to finish portal user provisioning.", profileError ?? roleError);
-      const { error: rollbackError } = await supabaseAdmin.auth.admin.deleteUser(userId);
-      if (rollbackError)
-        console.error("Unable to roll back the incomplete invited user.", rollbackError);
-      return json({ error: "ثبت حساب کامل نشد؛ کاربر ساخته‌شده حذف شد." }, 503);
-    }
-
-    await logAdminAction(authorization.user, "invite", userId, {
-      email,
-      username,
-      role,
-    });
-    return json({ success: true });
   }
 
   if (request.method === "PATCH") {
@@ -250,14 +305,48 @@ export async function handleAdminUsers(request: Request) {
     try {
       payload = await request.json();
     } catch {
-      return json({ error: "تغییر نقش معتبر نیست." }, 400);
+      return json({ error: "درخواست ویرایش کاربر معتبر نیست." }, 400);
     }
-    const parsed = updateRoleSchema.safeParse(payload);
-    if (!parsed.success) return json({ error: "کاربر یا نقش معتبر نیست." }, 400);
-    const { userId, role } = parsed.data;
-    if (userId === authorization.user.id && role !== "admin") {
+    const parsed = updateUserSchema.safeParse(payload);
+    if (!parsed.success) return json({ error: "کاربر، نام یا نقش معتبر نیست." }, 400);
+    const { userId, role, displayName, action } = parsed.data;
+    if (action === "reset_password") {
+      const { data: profile, error: profileError } = await supabaseAdmin
+        .from("profiles")
+        .select("email")
+        .eq("user_id", userId)
+        .maybeSingle();
+      if (profileError) {
+        console.error("Unable to read the target user's email for recovery.", profileError);
+        return json({ error: "ایمیل کاربر خوانده نشد." }, 503);
+      }
+      if (!profile) return json({ error: "کاربر موردنظر پیدا نشد." }, 404);
+      const { error: recoveryError } = await supabaseAdmin.auth.resetPasswordForEmail(profile.email);
+      if (recoveryError) {
+        console.error("Unable to send a portal password recovery email.", recoveryError);
+        return json({ error: "ارسال ایمیل بازیابی رمز عبور انجام نشد." }, 502);
+      }
+      await logAdminAction(authorization.user, "password_recovery_sent", userId, {});
+      return json({ success: true });
+    }
+
+    if (!role && !displayName) {
+      return json({ error: "برای ویرایش، نام یا نقش کاربر را مشخص کنید." }, 400);
+    }
+    if (userId === authorization.user.id && role && role !== "admin") {
       return json({ error: "نقش مدیر ارشد خودتان را نمی‌توانید حذف کنید." }, 409);
     }
+
+    const { data: profile, error: profileError } = await supabaseAdmin
+      .from("profiles")
+      .select("user_id")
+      .eq("user_id", userId)
+      .maybeSingle();
+    if (profileError) {
+      console.error("Unable to read the target portal profile.", profileError);
+      return json({ error: "اطلاعات کاربر خوانده نشد." }, 503);
+    }
+    if (!profile) return json({ error: "کاربر موردنظر پیدا نشد." }, 404);
 
     const { data: target, error: targetError } = await supabaseAdmin
       .from("user_roles")
@@ -268,20 +357,70 @@ export async function handleAdminUsers(request: Request) {
       console.error("Unable to read the target user's role.", targetError);
       return json({ error: "نقش فعلی کاربر خوانده نشد." }, 503);
     }
-    if (!target) return json({ error: "کاربر موردنظر پیدا نشد." }, 404);
-    const { error } = await supabaseAdmin
-      .from("user_roles")
-      .update({ role, updated_at: new Date().toISOString() })
-      .eq("user_id", userId);
-    if (error) {
-      console.error("Unable to update a portal user's role.", error);
-      return json({ error: "تغییر نقش ذخیره نشد." }, 503);
+    if (displayName) {
+      const { error } = await supabaseAdmin
+        .from("profiles")
+        .update({ display_name: displayName })
+        .eq("user_id", userId);
+      if (error) {
+        console.error("Unable to update a portal user's display name.", error);
+        return json({ error: "نام کاربر ذخیره نشد." }, 503);
+      }
+    }
+    if (role) {
+      const result = target
+        ? await supabaseAdmin
+            .from("user_roles")
+            .update({ role, updated_at: new Date().toISOString() })
+            .eq("user_id", userId)
+        : await supabaseAdmin.from("user_roles").insert({ user_id: userId, role });
+      if (result.error) {
+        console.error("Unable to assign a portal user's role.", result.error);
+        return json({ error: "تغییر نقش ذخیره نشد." }, 503);
+      }
     }
 
-    await logAdminAction(authorization.user, "role_changed", userId, {
-      from: target.role,
-      to: role,
+    await logAdminAction(authorization.user, action === "approve" ? "user_approved" : "user_updated", userId, {
+      ...(target?.role ? { from: target.role } : {}),
+      ...(role ? { to: role } : {}),
+      ...(displayName ? { display_name: displayName } : {}),
     });
+    return json({ success: true });
+  }
+
+  if (request.method === "DELETE") {
+    let payload: unknown;
+    try {
+      payload = await request.json();
+    } catch {
+      return json({ error: "درخواست حذف کاربر معتبر نیست." }, 400);
+    }
+    const parsed = deleteUserSchema.safeParse(payload);
+    if (!parsed.success) return json({ error: "شناسهٔ کاربر معتبر نیست." }, 400);
+    const { userId } = parsed.data;
+    if (userId === authorization.user.id) {
+      return json({ error: "مدیر ارشد نمی‌تواند حساب خودش را حذف کند." }, 409);
+    }
+
+    const { data: profile, error: profileError } = await supabaseAdmin
+      .from("profiles")
+      .select("email")
+      .eq("user_id", userId)
+      .maybeSingle();
+    if (profileError) {
+      console.error("Unable to read the target user before deletion.", profileError);
+      return json({ error: "اطلاعات کاربر خوانده نشد." }, 503);
+    }
+    if (!profile) return json({ error: "کاربر موردنظر پیدا نشد." }, 404);
+
+    await logAdminAction(authorization.user, "user_access_revoked", userId, {
+      email: profile.email,
+    });
+    const { error: deleteError } = await supabaseAdmin.auth.admin.deleteUser(userId);
+    if (deleteError) {
+      console.error("Unable to delete a portal user.", deleteError);
+      return json({ error: "حذف دسترسی کاربر انجام نشد." }, 503);
+    }
     return json({ success: true });
   }
 

@@ -5,12 +5,17 @@ import {
   FileText,
   FolderKanban,
   Image,
+  KeyRound,
   MessageCircle,
   Paperclip,
+  Pencil,
   Plus,
   RefreshCw,
+  Search,
   Send,
   Users,
+  UserCheck,
+  UserX,
   X,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -918,27 +923,27 @@ const adminUserSchema = z.object({
   display_name: z.string(),
   created_at: z.string(),
   role: z.enum(appRoles).nullable(),
+  requested_role: z.enum(appRoles).nullable().optional(),
 });
 const usersResponseSchema = z.object({ users: z.array(adminUserSchema) });
 type ManagedUser = z.infer<typeof adminUserSchema>;
-type UserForm = { email: string; username: string; displayName: string; role: AppRole };
 
 export function UsersModule({ auth }: { auth: PortalAuth }) {
   const [users, setUsers] = useState<ManagedUser[]>([]);
-  const [form, setForm] = useState<UserForm>({
-    email: "",
-    username: "",
-    displayName: "",
-    role: "sales",
-  });
   const [loading, setLoading] = useState(true);
-  const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [message, setMessage] = useState("");
   const [profilePhotoBusy, setProfilePhotoBusy] = useState(false);
   const [profilePhoto, setProfilePhoto] = useState("");
+  const [search, setSearch] = useState("");
+  const [roleFilter, setRoleFilter] = useState<AppRole | "all">("all");
+  const [editingUser, setEditingUser] = useState<ManagedUser | null>(null);
+  const [editDisplayName, setEditDisplayName] = useState("");
+  const [editRole, setEditRole] = useState<AppRole>("sales");
+  const [approvalRoles, setApprovalRoles] = useState<Record<string, AppRole>>({});
+  const [savingUser, setSavingUser] = useState(false);
 
-  const apiRequest = useCallback(async (method: "GET" | "POST" | "PATCH", body?: unknown) => {
+  const apiRequest = useCallback(async (method: "GET" | "PATCH" | "DELETE", body?: unknown) => {
     const { data, error: sessionError } = await supabase.auth.getSession();
     if (sessionError) throw sessionError;
     const token = data.session?.access_token;
@@ -1005,6 +1010,112 @@ export function UsersModule({ auth }: { auth: PortalAuth }) {
       active = false;
     };
   }, [auth.userId]);
+
+  const approvedUsers = users.filter((user) => user.role !== null);
+  const pendingUsers = users.filter((user) => user.role === null);
+  const searchableUsers = approvedUsers.filter((user) => {
+    const query = search.trim().toLocaleLowerCase();
+    const matchesSearch =
+      !query ||
+      [user.display_name, user.username, user.email].some((value) =>
+        value.toLocaleLowerCase().includes(query),
+      );
+    return matchesSearch && (roleFilter === "all" || user.role === roleFilter);
+  });
+  const countByLabel = (pattern: RegExp) =>
+    approvedUsers.filter((user) => user.role !== null && pattern.test(roleLabels[user.role])).length;
+  const kpis = [
+    { title: "کل پرسنل تأییدشده", count: approvedUsers.length, icon: Users },
+    {
+      title: "کارشناسان فروش",
+      count: countByLabel(/فروش/),
+      icon: Activity,
+    },
+    {
+      title: "تیم فنی",
+      count: countByLabel(/فنی|مهندس/),
+      icon: FolderKanban,
+    },
+    {
+      title: "کارخانه و کارگاه",
+      count: countByLabel(/کارخانه|کارگاه/),
+      icon: RefreshCw,
+    },
+  ];
+
+  function startEditing(user: ManagedUser) {
+    setEditingUser(user);
+    setEditDisplayName(user.display_name);
+    setEditRole(user.role ?? "sales");
+    setError("");
+    setMessage("");
+  }
+
+  async function saveUser(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!editingUser) return;
+    setSavingUser(true);
+    setError("");
+    setMessage("");
+    try {
+      await apiRequest("PATCH", {
+        userId: editingUser.user_id,
+        displayName: editDisplayName,
+        role: editRole,
+        action: editingUser.role === null ? "approve" : undefined,
+      });
+      setEditingUser(null);
+      setMessage("مشخصات و نقش پرسنل ذخیره شد.");
+      await loadUsers();
+    } catch (cause) {
+      console.error("Unable to update a portal user.", cause);
+      setError(cause instanceof Error ? cause.message : "ذخیرهٔ تغییرات انجام نشد.");
+    } finally {
+      setSavingUser(false);
+    }
+  }
+
+  async function approveUser(user: ManagedUser) {
+    setError("");
+    setMessage("");
+    try {
+      await apiRequest("PATCH", {
+        userId: user.user_id,
+        role: approvalRoles[user.user_id] ?? user.requested_role ?? "sales",
+        action: "approve",
+      });
+      setMessage(`درخواست ${user.display_name} تأیید شد.`);
+      await loadUsers();
+    } catch (cause) {
+      console.error("Unable to approve a portal user.", cause);
+      setError(cause instanceof Error ? cause.message : "تأیید درخواست انجام نشد.");
+    }
+  }
+
+  async function rejectUser(user: ManagedUser) {
+    setError("");
+    setMessage("");
+    try {
+      await apiRequest("DELETE", { userId: user.user_id });
+      setMessage(`درخواست ${user.display_name} رد و حساب حذف شد.`);
+      await loadUsers();
+    } catch (cause) {
+      console.error("Unable to reject a portal user.", cause);
+      setError(cause instanceof Error ? cause.message : "رد درخواست انجام نشد.");
+    }
+  }
+
+  async function sendPasswordRecovery(user: ManagedUser) {
+    setError("");
+    setMessage("");
+    try {
+      await apiRequest("PATCH", { userId: user.user_id, action: "reset_password" });
+      setMessage(`پیوند بازیابی رمز عبور برای ${user.email} ارسال شد.`);
+    } catch (cause) {
+      console.error("Unable to send a portal password recovery link.", cause);
+      setError(cause instanceof Error ? cause.message : "ارسال پیوند بازیابی انجام نشد.");
+    }
+  }
 
   async function updateProfilePhoto(event: FormEvent<HTMLInputElement>) {
     const input = event.currentTarget;
@@ -1075,10 +1186,23 @@ export function UsersModule({ auth }: { auth: PortalAuth }) {
     <div>
       <PageHeading
         title="مدیریت کاربران و پرسنل"
-        description="حساب جدید فقط با دعوت مدیر ارشد ایجاد می‌شود؛ ثبت‌نام عمومی در پورتال وجود ندارد."
+        description="درخواست‌های عضویت را بررسی کنید و اطلاعات و دسترسی سازمانی پرسنل را مدیریت کنید."
       />
       {error && <Notice message={error} error />}
       {message && <Notice message={message} />}
+      <div className="mb-6 grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+        {kpis.map(({ title, count, icon: Icon }) => (
+          <article key={title} className="rounded-xl border border-border bg-card p-4 shadow-sm">
+            <div className="flex items-center justify-between gap-3">
+              <p className="text-sm text-muted-foreground">{title}</p>
+              <span className="flex size-9 items-center justify-center rounded-xl bg-primary/10 text-primary">
+                <Icon className="size-4" />
+              </span>
+            </div>
+            <p className="mt-3 font-display text-2xl font-extrabold">{loading ? "—" : fa(count)}</p>
+          </article>
+        ))}
+      </div>
       <section className="mb-6 flex flex-wrap items-center gap-4 rounded-xl border border-border bg-card p-4 sm:p-5">
         {profilePhoto ? (
           <img
@@ -1110,91 +1234,110 @@ export function UsersModule({ auth }: { auth: PortalAuth }) {
           />
         </label>
       </section>
-      <form
-        onSubmit={inviteUser}
-        className="mb-6 rounded-xl border border-border bg-card p-4 sm:p-5"
-      >
-        <h2 className="mb-4 flex items-center gap-2 font-display font-bold">
-          <Users className="size-4 text-primary" />
-          دعوت کاربر جدید
-        </h2>
-        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-          <label className="space-y-1.5 text-sm font-medium">
-            ایمیل کاری
-            <Input
-              type="email"
-              required
-              maxLength={254}
-              value={form.email}
-              onChange={(event) =>
-                setForm((previous) => ({ ...previous, email: event.target.value }))
-              }
-            />
-          </label>
-          <label className="space-y-1.5 text-sm font-medium">
-            نام کاربری
-            <Input
-              required
-              minLength={3}
-              maxLength={40}
-              pattern="[a-zA-Z0-9._-]+"
-              value={form.username}
-              onChange={(event) =>
-                setForm((previous) => ({ ...previous, username: event.target.value.toLowerCase() }))
-              }
-            />
-          </label>
-          <label className="space-y-1.5 text-sm font-medium">
-            نام و نام خانوادگی
-            <Input
-              required
-              maxLength={100}
-              value={form.displayName}
-              onChange={(event) =>
-                setForm((previous) => ({ ...previous, displayName: event.target.value }))
-              }
-            />
-          </label>
-          <label className="space-y-1.5 text-sm font-medium">
-            نقش سازمانی
-            <select
-              className="h-9 w-full rounded-md border border-input bg-background px-3"
-              value={form.role}
-              onChange={(event) =>
-                setForm((previous) => ({ ...previous, role: event.target.value as AppRole }))
-              }
-            >
-              {appRoles.map((role) => (
-                <option key={role} value={role}>
-                  {roleLabels[role]}
-                </option>
-              ))}
-            </select>
-          </label>
+      <section className="mb-6 overflow-hidden rounded-xl border border-amber-500/30 bg-amber-500/[0.04]">
+        <div className="flex items-center justify-between gap-3 border-b border-amber-500/20 p-4">
+          <div>
+            <h2 className="font-display font-bold">درخواست‌های جدید در انتظار تأیید</h2>
+            <p className="mt-1 text-sm text-muted-foreground">برای هر درخواست، واحد سازمانی مناسب را تعیین کنید.</p>
+          </div>
+          <span className="rounded-full bg-amber-500/10 px-3 py-1 text-sm font-bold text-amber-800">
+            {fa(pendingUsers.length)}
+          </span>
         </div>
-        <Button type="submit" className="mt-4" disabled={busy}>
-          {busy ? "در حال ارسال دعوت…" : "ارسال دعوت‌نامه"}
-        </Button>
-        <p className="mt-2 text-xs leading-5 text-muted-foreground">
-          کاربر با پیوند ایمیلی حسابش را فعال می‌کند و سپس با نام کاربری یا ایمیل وارد می‌شود.
-        </p>
-      </form>
+        {loading ? (
+          <p className="p-6 text-center text-sm text-muted-foreground">در حال بارگیری درخواست‌ها…</p>
+        ) : pendingUsers.length === 0 ? (
+          <p className="p-6 text-center text-sm text-muted-foreground">درخواست جدیدی در انتظار بررسی نیست.</p>
+        ) : (
+          <div className="divide-y divide-amber-500/15">
+            {pendingUsers.map((user) => (
+              <div key={user.user_id} className="flex flex-wrap items-center gap-3 p-4">
+                <div className="min-w-0 flex-1">
+                  <p className="truncate font-semibold">{user.display_name}</p>
+                  <p className="mt-1 text-xs text-muted-foreground" dir="ltr">{user.username} · {user.email}</p>
+                </div>
+                <select
+                  aria-label={`نقش درخواستی ${user.display_name}`}
+                  className="h-9 min-w-36 rounded-md border border-input bg-background px-2 text-sm"
+                  value={approvalRoles[user.user_id] ?? user.requested_role ?? "sales"}
+                  onChange={(event) =>
+                    setApprovalRoles((current) => ({
+                      ...current,
+                      [user.user_id]: event.target.value as AppRole,
+                    }))
+                  }
+                >
+                  {appRoles.filter((role) => role !== "admin").map((role) => (
+                    <option key={role} value={role}>{roleLabels[role]}</option>
+                  ))}
+                </select>
+                <p className="w-full text-xs text-muted-foreground">
+                  واحد درخواستی: {user.requested_role ? roleLabels[user.requested_role] : "بدون تعیین"}
+                </p>
+                <Button type="button" size="sm" onClick={() => void approveUser(user)}>
+                  <UserCheck className="ml-1 size-4" />
+                  تأیید و تعیین نقش
+                </Button>
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="outline"
+                  className="text-destructive hover:text-destructive"
+                  onClick={() => void rejectUser(user)}
+                >
+                  <UserX className="ml-1 size-4" />
+                  رد درخواست
+                </Button>
+              </div>
+            ))}
+          </div>
+        )}
+      </section>
       <section className="overflow-hidden rounded-xl border border-border bg-card">
-        <div className="border-b border-border p-4">
-          <h2 className="font-display font-bold">کاربران سامانه</h2>
+        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border p-4">
+          <div>
+            <h2 className="font-display font-bold">پرسنل تأییدشده</h2>
+            <p className="mt-1 text-xs text-muted-foreground">جست‌وجو و مدیریت دسترسی اعضای سازمان</p>
+          </div>
+          <span className="text-xs text-muted-foreground">{fa(searchableUsers.length)} نفر</span>
+        </div>
+        <div className="grid gap-3 border-b border-border p-4 sm:grid-cols-[minmax(220px,1fr)_220px]">
+          <label className="relative">
+            <Search className="pointer-events-none absolute right-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
+            <Input
+              value={search}
+              onChange={(event) => setSearch(event.target.value)}
+              placeholder="جست‌وجو در نام، نام کاربری یا ایمیل…"
+              aria-label="جست‌وجوی پرسنل"
+              className="pr-9"
+            />
+          </label>
+          <select
+            aria-label="فیلتر نقش سازمانی"
+            className="h-10 rounded-md border border-input bg-background px-3 text-sm"
+            value={roleFilter}
+            onChange={(event) =>
+              setRoleFilter(event.target.value === "all" ? "all" : (event.target.value as AppRole))
+            }
+          >
+            <option value="all">همهٔ نقش‌ها</option>
+            {appRoles.map((role) => (
+              <option key={role} value={role}>{roleLabels[role]}</option>
+            ))}
+          </select>
         </div>
         {loading ? (
           <p className="p-8 text-center text-sm text-muted-foreground">در حال بارگیری کاربران…</p>
-        ) : users.length === 0 ? (
+        ) : searchableUsers.length === 0 ? (
           <p className="p-8 text-center text-sm text-muted-foreground">
-            کاربری برای نمایش وجود ندارد.
+            پرسنلی با این مشخصات پیدا نشد.
           </p>
         ) : (
           <div className="overflow-x-auto">
-            <table className="w-full min-w-[700px] text-right text-sm">
+            <table className="w-full min-w-[920px] text-right text-sm">
               <thead className="bg-secondary/60 text-xs text-muted-foreground">
                 <tr>
-                  {["نام", "نام کاربری", "ایمیل", "نقش", "تاریخ ایجاد"].map((label) => (
+                  {["نام", "نام کاربری", "ایمیل", "نقش سازمانی", "تاریخ عضویت", "عملیات"].map((label) => (
                     <th key={label} className="px-4 py-3">
                       {label}
                     </th>
@@ -1202,7 +1345,7 @@ export function UsersModule({ auth }: { auth: PortalAuth }) {
                 </tr>
               </thead>
               <tbody className="divide-y divide-border">
-                {users.map((user) => (
+                {searchableUsers.map((user) => (
                   <tr key={user.user_id}>
                     <td className="px-4 py-3 font-semibold">
                       <span className="flex items-center gap-2">
@@ -1227,26 +1370,26 @@ export function UsersModule({ auth }: { auth: PortalAuth }) {
                     <td className="px-4 py-3" dir="ltr">
                       {user.email}
                     </td>
-                    <td className="px-4 py-3">
-                      <select
-                        aria-label={`نقش ${user.display_name || user.username}`}
-                        className="h-9 rounded-md border border-input bg-background px-2"
-                        disabled={user.user_id === auth.userId}
-                        value={user.role ?? ""}
-                        onChange={(event) =>
-                          void changeRole(user.user_id, event.target.value as AppRole)
-                        }
-                      >
-                        {!user.role && <option value="">بدون نقش</option>}
-                        {appRoles.map((role) => (
-                          <option key={role} value={role}>
-                            {roleLabels[role]}
-                          </option>
-                        ))}
-                      </select>
-                    </td>
+                    <td className="px-4 py-3">{user.role ? roleLabels[user.role] : "—"}</td>
                     <td className="whitespace-nowrap px-4 py-3 text-xs text-muted-foreground">
                       {faDate(user.created_at)}
+                    </td>
+                    <td className="px-4 py-3">
+                      <div className="flex items-center gap-2">
+                        <Button type="button" size="sm" variant="outline" onClick={() => startEditing(user)}>
+                          <Pencil className="ml-1 size-3.5" />
+                          ویرایش کاربر
+                        </Button>
+                        <Button
+                          type="button"
+                          size="sm"
+                          variant="outline"
+                          onClick={() => void sendPasswordRecovery(user)}
+                        >
+                          <KeyRound className="ml-1 size-3.5" />
+                          ارسال لینک رمز
+                        </Button>
+                      </div>
                     </td>
                   </tr>
                 ))}
@@ -1255,6 +1398,72 @@ export function UsersModule({ auth }: { auth: PortalAuth }) {
           </div>
         )}
       </section>
+      {editingUser && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4"
+          onMouseDown={(event) => {
+            if (event.target === event.currentTarget && !savingUser) setEditingUser(null);
+          }}
+        >
+          <section
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="edit-user-title"
+            className="w-full max-w-md rounded-2xl border border-border bg-card p-5 shadow-xl"
+          >
+            <div className="mb-5 flex items-center justify-between gap-3">
+              <div>
+                <h2 id="edit-user-title" className="font-display text-lg font-bold">ویرایش کاربر</h2>
+                <p className="mt-1 text-xs text-muted-foreground">{editingUser.email}</p>
+              </div>
+              <button
+                type="button"
+                aria-label="بستن پنجره"
+                className="rounded-lg p-2 text-muted-foreground hover:bg-secondary"
+                disabled={savingUser}
+                onClick={() => setEditingUser(null)}
+              >
+                <X className="size-4" />
+              </button>
+            </div>
+            <form className="space-y-4" onSubmit={(event) => void saveUser(event)}>
+              <label className="block space-y-2 text-sm font-medium">
+                نام و نام خانوادگی
+                <Input
+                  required
+                  maxLength={100}
+                  value={editDisplayName}
+                  onChange={(event) => setEditDisplayName(event.target.value)}
+                />
+              </label>
+              <label className="block space-y-2 text-sm font-medium">
+                نقش سازمانی
+                <select
+                  className="h-10 w-full rounded-md border border-input bg-background px-3"
+                  value={editRole}
+                  disabled={editingUser.user_id === auth.userId}
+                  onChange={(event) => setEditRole(event.target.value as AppRole)}
+                >
+                  {appRoles.map((role) => (
+                    <option key={role} value={role}>{roleLabels[role]}</option>
+                  ))}
+                </select>
+                {editingUser.user_id === auth.userId && (
+                  <span className="block text-xs text-muted-foreground">نقش مدیر ارشد قابل تغییر نیست.</span>
+                )}
+              </label>
+              <div className="flex justify-end gap-2 pt-2">
+                <Button type="button" variant="outline" disabled={savingUser} onClick={() => setEditingUser(null)}>
+                  انصراف
+                </Button>
+                <Button type="submit" disabled={savingUser}>
+                  {savingUser ? "در حال ذخیره…" : "ذخیره تغییرات"}
+                </Button>
+              </div>
+            </form>
+          </section>
+        </div>
+      )}
     </div>
   );
 }
