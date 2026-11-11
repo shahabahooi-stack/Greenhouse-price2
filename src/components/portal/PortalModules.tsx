@@ -140,10 +140,10 @@ function isChatMessage(value: unknown): value is ChatMessage {
   if (typeof message.attachment !== "object" || message.attachment === null) return false;
   const attachment = message.attachment as Record<string, unknown>;
   return (
-    typeof attachment.name === "string" &&
-    typeof attachment.type === "string" &&
-    typeof attachment.url === "string" &&
-    typeof attachment.size === "number"
+    typeof attachment['name'] === "string" &&
+    typeof attachment['type'] === "string" &&
+    typeof attachment['url'] === "string" &&
+    typeof attachment['size'] === "number"
   );
 }
 
@@ -151,18 +151,18 @@ function isStaffChatRow(value: unknown): value is StaffChatRow {
   if (typeof value !== "object" || value === null) return false;
   const row = value as Record<string, unknown>;
   return (
-    typeof row.id === "string" &&
-    typeof row.conversation_key === "string" &&
-    typeof row.sender_id === "string" &&
-    typeof row.sender_name === "string" &&
-    (typeof row.text === "string" || row.text === null) &&
-    (typeof row.attachment_url === "string" || row.attachment_url === null) &&
-    (typeof row.attachment_name === "string" || row.attachment_name === null) &&
-    (typeof row.attachment_type === "string" || row.attachment_type === null) &&
-    (typeof row.attachment_size === "number" || row.attachment_size === null) &&
-    typeof row.is_edited === "boolean" &&
-    typeof row.is_deleted === "boolean" &&
-    typeof row.created_at === "string"
+    typeof row['id'] === "string" &&
+    typeof row['conversation_key'] === "string" &&
+    typeof row['sender_id'] === "string" &&
+    typeof row['sender_name'] === "string" &&
+    (typeof row['text'] === "string" || row['text'] === null) &&
+    (typeof row['attachment_url'] === "string" || row['attachment_url'] === null) &&
+    (typeof row['attachment_name'] === "string" || row['attachment_name'] === null) &&
+    (typeof row['attachment_type'] === "string" || row['attachment_type'] === null) &&
+    (typeof row['attachment_size'] === "number" || row['attachment_size'] === null) &&
+    typeof row['is_edited'] === "boolean" &&
+    typeof row['is_deleted'] === "boolean" &&
+    typeof row['created_at'] === "string"
   );
 }
 
@@ -227,8 +227,8 @@ function StaffChat({ onClose }: { onClose: () => void }) {
       setUser({
         id: data.user.id,
         name:
-          (typeof metadata?.display_name === "string" && metadata.display_name) ||
-          (typeof metadata?.full_name === "string" && metadata.full_name) ||
+          (typeof metadata?.['display_name'] === "string" && metadata['display_name']) ||
+          (typeof metadata?.['full_name'] === "string" && metadata['full_name']) ||
           data.user.email ||
           "همکار",
       });
@@ -439,7 +439,7 @@ function StaffChat({ onClose }: { onClose: () => void }) {
               text: draft.trim() || null,
               attachment_url: path,
               attachment_name: attachment.name,
-              attachment_type: attachment.type || "application/octet-stream",
+              attachment_type: attachment['type'] || "application/octet-stream",
               attachment_size: attachment.size,
             })
             .select("*")
@@ -517,11 +517,11 @@ function StaffChat({ onClose }: { onClose: () => void }) {
   }
 
   async function hydrateStaffChatMessage(row: StaffChatRow, signedUrl?: string): Promise<ChatMessage> {
-    let url = signedUrl ?? row.attachment_url ?? "";
-    if (row.attachment_url && !row.is_deleted && !signedUrl) {
+    let url = signedUrl ?? row['attachment_url'] ?? "";
+    if (row['attachment_url'] && !row['is_deleted'] && !signedUrl) {
       const { data, error: urlError } = await supabase.storage
         .from("staff-chat")
-        .createSignedUrl(row.attachment_url, 60 * 60);
+        .createSignedUrl(row['attachment_url'], 60 * 60);
       if (urlError) {
         console.error("Unable to create a signed staff chat attachment URL.", urlError);
         url = "";
@@ -530,20 +530,20 @@ function StaffChat({ onClose }: { onClose: () => void }) {
       }
     }
     return {
-      id: row.id,
-      authorId: row.sender_id,
-      authorName: row.sender_name,
-      text: row.is_deleted ? "" : row.text ?? "",
-      createdAt: row.created_at,
-      isEdited: row.is_edited,
-      isDeleted: row.is_deleted,
-      ...(!row.is_deleted && row.attachment_url && row.attachment_name && row.attachment_type
+      id: row['id'],
+      authorId: row['sender_id'],
+      authorName: row['sender_name'],
+      text: row['is_deleted'] ? "" : row['text'] ?? "",
+      createdAt: row['created_at'],
+      isEdited: row['is_edited'],
+      isDeleted: row['is_deleted'],
+      ...(!row['is_deleted'] && row['attachment_url'] && row['attachment_name'] && row['attachment_type']
         ? {
             attachment: {
-              name: row.attachment_name,
-              type: row.attachment_type,
+              name: row['attachment_name'],
+              type: row['attachment_type'],
               url,
-              size: row.attachment_size ?? 0,
+              size: row['attachment_size'] ?? 0,
             },
           }
         : {}),
@@ -829,7 +829,7 @@ function StaffChat({ onClose }: { onClose: () => void }) {
                         <>
                           {message.text && <p className="whitespace-pre-wrap break-words text-xs leading-5">{message.text}</p>}
                           {message.attachment && (
-                            message.attachment.type.startsWith("image/") && message.attachment.url ? (
+                            message.attachment.type.startsWith("image/") && message.attachment['url'] ? (
                               <button
                                 type="button"
                                 className="group relative mt-2 block max-w-full overflow-hidden rounded-xl"
@@ -847,7 +847,7 @@ function StaffChat({ onClose }: { onClose: () => void }) {
                               </button>
                             ) : (
                               <a
-                                href={message.attachment.url || undefined}
+                                href={message.attachment['url'] || undefined}
                                 target="_blank"
                                 rel="noreferrer"
                                 className="mt-2 flex items-center gap-2 rounded-lg border border-border/70 bg-background/80 p-2 text-xs text-foreground hover:bg-secondary"
@@ -871,7 +871,7 @@ function StaffChat({ onClose }: { onClose: () => void }) {
           <div className="mb-3 flex items-center gap-2 rounded-lg bg-secondary/70 px-3 py-2 text-xs">
             <Paperclip className="size-4 text-primary" />
             <span className="min-w-0 flex-1 truncate">{attachment.name}</span>
-            <span className="text-muted-foreground">{fa(Math.max(1, Math.round(attachment.size / 1024)))} کیلوبایت</span>
+            <span className="text-muted-foreground">{fa(Math.max(1, Math.round(attachment['size'] / 1024)))} کیلوبایت</span>
             <button type="button" aria-label="حذف فایل پیوست" onClick={() => setAttachment(null)}>
               <X className="size-4" />
             </button>
@@ -1497,18 +1497,18 @@ export function ActivityModule() {
               </thead>
               <tbody className="divide-y divide-border">
                 {rows.map((row) => (
-                  <tr key={row.id}>
+                  <tr key={row['id']}>
                     <td className="whitespace-nowrap px-4 py-3 text-xs">
-                      {faDate(row.created_at)}
+                      {faDate(row['created_at'])}
                     </td>
-                    <td className="px-4 py-3">{row.actor_email || "سامانه"}</td>
-                    <td className="px-4 py-3">{row.action}</td>
+                    <td className="px-4 py-3">{row['actor_email'] || "سامانه"}</td>
+                    <td className="px-4 py-3">{row['action']}</td>
                     <td className="px-4 py-3">
-                      {row.entity_type} ·{" "}
-                      <span className="text-xs text-muted-foreground">{row.entity_id}</span>
+                      {row['entity_type']} ·{" "}
+                      <span className="text-xs text-muted-foreground">{row['entity_id']}</span>
                     </td>
                     <td className="max-w-72 px-4 py-3 text-xs text-muted-foreground" dir="auto">
-                      {JSON.stringify(row.details)}
+                      {JSON.stringify(row['details'])}
                     </td>
                   </tr>
                 ))}
@@ -1753,24 +1753,6 @@ export function UsersModule({ auth }: { auth: PortalAuth }) {
       setError(cause instanceof Error ? cause.message : "ذخیرهٔ تصویر پرسنلی انجام نشد.");
     } finally {
       setProfilePhotoBusy(false);
-    }
-  }
-
-  async function inviteUser(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    setBusy(true);
-    setError("");
-    setMessage("");
-    try {
-      await apiRequest("POST", form);
-      setForm({ email: "", username: "", displayName: "", role: "sales" });
-      setMessage("دعوت‌نامهٔ کاربر ارسال و نقش سازمانی ثبت شد.");
-      await loadUsers();
-    } catch (cause) {
-      console.error("Unable to invite a portal user.", cause);
-      setError(cause instanceof Error ? cause.message : "دعوت کاربر انجام نشد.");
-    } finally {
-      setBusy(false);
     }
   }
 
