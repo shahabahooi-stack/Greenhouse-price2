@@ -303,7 +303,7 @@ function StaffChat({ onClose }: { onClose: () => void }) {
     return () => {
       active = false;
       setOnlineUsers([]);
-      void Promise.resolve(supabase.removeChannel(presenceChannel);
+      void supabase.removeChannel(presenceChannel);
     };
   }, [user]);
 
@@ -351,7 +351,7 @@ function StaffChat({ onClose }: { onClose: () => void }) {
       if (status === "SUBSCRIBED") {
         setChannel(messageChannel);
         setConnecting(false);
-        void staffChatClient
+        void Promise.resolve(staffChatClient
           .from("staff_chat_messages")
           .select("*")
           .eq("conversation_key", conversationKey)
