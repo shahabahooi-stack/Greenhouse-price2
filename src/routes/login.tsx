@@ -1,5 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useState, type FormEvent } from "react";
+import { Eye, EyeOff } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { lovable } from "@/integrations/lovable";
@@ -34,6 +35,7 @@ function Login() {
   const [error, setError] = useState("");
   const [identifier, setIdentifier] = useState("");
   const [password, setPassword] = useState("");
+  const [passwordPreview, setPasswordPreview] = useState(false);
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -122,10 +124,11 @@ function Login() {
             را تعیین کند.
           </p>
         )}
-        <form className="space-y-4" onSubmit={submit}>
+        <form className="space-y-4" autoComplete="on" onSubmit={submit}>
           <label className="block space-y-2 text-sm font-medium">
             نام کاربری یا ایمیل
             <Input
+              name="username"
               autoComplete="username"
               required
               maxLength={254}
@@ -135,14 +138,44 @@ function Login() {
           </label>
           <label className="block space-y-2 text-sm font-medium">
             رمز عبور
-            <Input
-              type="password"
-              autoComplete="current-password"
-              required
-              maxLength={256}
-              value={password}
-              onChange={(event) => setPassword(event.target.value)}
-            />
+            <span className="relative block">
+              <Input
+                name="password"
+                type={passwordPreview ? "text" : "password"}
+                autoComplete="current-password"
+                className="pl-10"
+                required
+                maxLength={256}
+                value={password}
+                onChange={(event) => setPassword(event.target.value)}
+              />
+              <button
+                type="button"
+                aria-label={passwordPreview ? "پنهان‌کردن رمز عبور" : "نمایش رمز با نگه‌داشتن"}
+                title="برای دیدن رمز نگه دارید"
+                className="absolute left-2 top-1/2 -translate-y-1/2 rounded p-1 text-muted-foreground hover:text-foreground"
+                onPointerDown={(event) => {
+                  event.preventDefault();
+                  setPasswordPreview(true);
+                }}
+                onPointerUp={() => setPasswordPreview(false)}
+                onPointerLeave={() => setPasswordPreview(false)}
+                onPointerCancel={() => setPasswordPreview(false)}
+                onKeyDown={(event) => {
+                  if (event.key === " ") setPasswordPreview(true);
+                }}
+                onKeyUp={(event) => {
+                  if (event.key === " ") setPasswordPreview(false);
+                }}
+                onBlur={() => setPasswordPreview(false)}
+              >
+                {passwordPreview ? (
+                  <EyeOff className="size-4" aria-hidden="true" />
+                ) : (
+                  <Eye className="size-4" aria-hidden="true" />
+                )}
+              </button>
+            </span>
           </label>
           {error && (
             <p role="alert" className="text-sm text-destructive">

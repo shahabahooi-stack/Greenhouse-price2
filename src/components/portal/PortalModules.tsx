@@ -249,8 +249,6 @@ export function ProjectsModule({ role }: { role: AppRole }) {
   const [projects, setProjects] = useState<Project[]>([]);
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
-  const [profilePhotoBusy, setProfilePhotoBusy] = useState(false);
-  const [profilePhoto, setProfilePhoto] = useState("");
   const [error, setError] = useState("");
   const [message, setMessage] = useState("");
   const canEdit = role === "admin" || role === "sales";
@@ -588,6 +586,8 @@ export function UsersModule({ auth }: { auth: PortalAuth }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [message, setMessage] = useState("");
+  const [profilePhotoBusy, setProfilePhotoBusy] = useState(false);
+  const [profilePhoto, setProfilePhoto] = useState("");
 
   const apiRequest = useCallback(async (method: "GET" | "POST" | "PATCH", body?: unknown) => {
     const { data, error: sessionError } = await supabase.auth.getSession();
@@ -646,7 +646,7 @@ export function UsersModule({ auth }: { auth: PortalAuth }) {
         return;
       }
       if (data.user?.id === auth.userId) {
-        const photo = data.user.user_metadata?.profile_photo;
+        const photo = data.user.user_metadata?.["profile_photo"];
         if (typeof photo === "string" && photo.startsWith("data:image/")) {
           setProfilePhoto(photo);
         }
