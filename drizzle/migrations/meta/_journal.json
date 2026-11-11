@@ -29,6 +29,13 @@
       "when": 1794345226922,
       "tag": "0003_erp_operations",
       "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1794425341971,
+      "tag": "0004_staff_chat_system",
+      "breakpoints": true
     }
   ]
 }
