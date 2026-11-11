@@ -120,7 +120,7 @@ type ChatMessage = {
   createdAt: string;
   isEdited: boolean;
   isDeleted: boolean;
-  attachment?: { name: string; type: string; url: string; size: number };
+  attachment?: { name: string; type: string; url: string; size: number; downloadUrl?: string };
 };
 
 function isChatMessage(value: unknown): value is ChatMessage {
@@ -165,6 +165,20 @@ function isStaffChatRow(value: unknown): value is StaffChatRow {
     typeof row['is_deleted'] === "boolean" &&
     typeof row['created_at'] === "string"
   );
+}
+
+function describeChatError(cause: unknown): string {
+  const e = cause as { message?: string; error?: string; statusCode?: string | number; status?: number } | null;
+  const raw = (e?.message || e?.error || (typeof cause === "string" ? cause : "") || "").trim();
+  const lower = raw.toLowerCase();
+  const status = Number(e?.statusCode ?? e?.status ?? 0);
+  let friendly = "ارسال فایل انجام نشد";
+  if (lower.includes("row-level security") || lower.includes("violates row") || status === 403) friendly = "دسترسی شما به این گفت‌وگو مجاز نیست";
+  else if (status === 413 || lower.includes("maximum") || lower.includes("too large")) friendly = "حجم فایل از حد مجاز (۱۵ مگابایت) بیشتر است";
+  else if (lower.includes("jwt") || lower.includes("expired") || status === 401) friendly = "نشست شما منقضی شده؛ خارج و دوباره وارد شوید";
+  else if (lower.includes("mime") || lower.includes("not allowed")) friendly = "نوع این فایل مجاز نیست";
+  else if (lower.includes("failed to fetch") || lower.includes("networkerror") || lower.includes("load failed")) friendly = "ارتباط با سرور قطع شد؛ فیلترشکن یا اینترنت را بررسی کنید";
+  return raw && !friendly.includes(raw) ? `${friendly} (${raw})` : friendly;
 }
 
 function initials(name: string) {
@@ -420,11 +434,20 @@ function StaffChat({ onClose }: { onClose: () => void }) {
     try {
       if (attachment) {
         try {
-          const safeName = attachment.name.replace(/[^\w.-]/g, "_").slice(-120) || "attachment";
+          const { data: sessionData } = await supabase.auth.getSession();
+          const expiresAt = sessionData.session?.expires_at ?? 0;
+          if (!sessionData.session || expiresAt - Math.floor(Date.now() / 1000) < 60) {
+            const { error: refreshError } = await supabase.auth.refreshSession();
+            if (refreshError) throw new Error(`نشست کاربری منقضی شده؛ دوباره وارد شوید. (${refreshError.message})`);
+          }
+          const dot = attachment.name.lastIndexOf(".");
+          const ext = dot > 0 ? attachment.name.slice(dot + 1).toLowerCase().replace(/[^a-z0-9]/g, "").slice(0, 10) : "";
+          const base = (dot > 0 ? attachment.name.slice(0, dot) : attachment.name).replace(/[^a-zA-Z0-9_-]+/g, "_").replace(/^_+|_+$/g, "").slice(0, 60) || "file";
+          const safeName = ext ? `${base}.${ext}` : base;
           const path = `${conversationKey}/${user.id}-${crypto.randomUUID()}-${safeName}`;
           const { error: uploadError } = await supabase.storage
             .from("staff-chat")
-            .upload(path, attachment, { upsert: false });
+            .upload(path, attachment, { upsert: false, contentType: attachment['type'] || "application/octet-stream" });
           if (uploadError) throw uploadError;
           uploadedPath = path;
           const { data, error: urlError } = await supabase.storage
@@ -469,7 +492,7 @@ function StaffChat({ onClose }: { onClose: () => void }) {
             if (cleanupError) console.error("Unable to remove an orphaned staff chat attachment.", cleanupError);
             uploadedPath = null;
           }
-          setError("ارسال فایل انجام نشد؛ اینترنت را بررسی و دوباره تلاش کنید.");
+          setError(describeChatError(cause));
           return;
         }
       }
@@ -527,6 +550,13 @@ function StaffChat({ onClose }: { onClose: () => void }) {
         url = data.signedUrl;
       }
     }
+    let downloadUrl = "";
+    if (row['attachment_url'] && !row['is_deleted']) {
+      const { data: dl } = await supabase.storage
+        .from("staff-chat")
+        .createSignedUrl(row['attachment_url'], 60 * 60 * 24 * 7, { download: row['attachment_name'] || true });
+      downloadUrl = dl?.signedUrl ?? "";
+    }
     return {
       id: row['id'],
       authorId: row['sender_id'],
@@ -541,6 +571,7 @@ function StaffChat({ onClose }: { onClose: () => void }) {
               name: row['attachment_name'],
               type: row['attachment_type'],
               url,
+              downloadUrl,
               size: row['attachment_size'] ?? 0,
             },
           }
@@ -548,23 +579,15 @@ function StaffChat({ onClose }: { onClose: () => void }) {
     };
   }
 
-  async function downloadAttachment(name: string, url: string) {
-    try {
-      const response = await fetch(url);
-      if (!response.ok) throw new Error(String(response.status));
-      const blob = await response.blob();
-      const objectUrl = URL.createObjectURL(blob);
-      const link = document.createElement("a");
-      link.href = objectUrl;
-      link.download = name;
-      document.body.appendChild(link);
-      link.click();
-      link.remove();
-      setTimeout(() => URL.revokeObjectURL(objectUrl), 10000);
-    } catch (cause) {
-      console.error("Unable to download a staff chat attachment.", cause);
-      window.open(url, "_blank", "noopener");
-    }
+  function downloadAttachment(name: string, url: string, downloadUrl?: string) {
+    const link = document.createElement("a");
+    link.href = downloadUrl || url;
+    link.download = name;
+    link.rel = "noopener";
+    if (!downloadUrl) link.target = "_blank";
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
   }
 
   async function saveEditedMessage(messageId: string) {
@@ -865,16 +888,12 @@ function StaffChat({ onClose }: { onClose: () => void }) {
                             ) : null
                           )}
                           {message.attachment && message.attachment.type.startsWith("image/") && message.attachment['url'] && (
-                            <button
-                              type="button"
-                              className="mt-1 flex items-center gap-1 text-[10px] font-semibold underline opacity-90"
-                              onClick={() => {
-                                const att = message.attachment;
-                                if (att?.url) void downloadAttachment(att.name, att.url);
-                              }}
-                            >
-                              <Download className="size-3" /> دریافت تصویر
-                            </button>
+                            <div className="mt-1 flex gap-3 text-[10px] font-semibold">
+                              <a href={message.attachment.url} target="_blank" rel="noopener noreferrer" className="underline opacity-90">مشاهده</a>
+                              <a href={message.attachment.downloadUrl || message.attachment.url} download={message.attachment.name} className="flex items-center gap-1 underline opacity-90">
+                                <Download className="size-3" /> دریافت فایل
+                              </a>
+                            </div>
                           )}
                           {message.attachment && !(message.attachment.type.startsWith("image/") && message.attachment['url']) && (
                             (
@@ -883,17 +902,18 @@ function StaffChat({ onClose }: { onClose: () => void }) {
                                 target="_blank"
                                 rel="noreferrer"
                                 download={message.attachment.name}
-                                onClick={(event) => {
-                                  const att = message.attachment;
-                                  if (!att?.url) return;
-                                  event.preventDefault();
-                                  void downloadAttachment(att.name, att.url);
-                                }}
                                 className="mt-2 flex items-center gap-2 rounded-lg border border-border/70 bg-background/80 p-2 text-xs text-foreground hover:bg-secondary"
                               >
                                 <FileText className="size-4 shrink-0 text-primary" />
                                 <span className="min-w-0 flex-1 truncate">{message.attachment.name}</span>
                                 <span className="shrink-0 text-[9px] text-muted-foreground">{formatFileSize(message.attachment.size)}</span>
+                              </a>
+                            )
+                          )}
+                          {message.attachment && !(message.attachment.type.startsWith("image/") && message.attachment['url']) && message.attachment.url && (
+                            (
+                              <a href={message.attachment.downloadUrl || message.attachment.url} download={message.attachment.name} className="mt-1 flex items-center gap-1 text-[10px] font-semibold underline opacity-90">
+                                <Download className="size-3" /> دریافت فایل
                               </a>
                             )
                           )}
@@ -996,7 +1016,7 @@ function StaffChat({ onClose }: { onClose: () => void }) {
             className="absolute right-4 top-4 flex items-center gap-1 rounded-full bg-white/10 px-3 py-2 text-xs text-white hover:bg-white/20"
             onClick={(event) => {
               event.stopPropagation();
-              void downloadAttachment("image", lightboxUrl);
+              downloadAttachment("image", lightboxUrl);
             }}
           >
             <Download className="size-4" /> دریافت
