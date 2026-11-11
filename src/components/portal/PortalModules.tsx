@@ -428,7 +428,7 @@ function StaffChat({ onClose }: { onClose: () => void }) {
           uploadedPath = path;
           const { data, error: urlError } = await supabase.storage
             .from("staff-chat")
-            .createSignedUrl(path, 60 * 60);
+            .createSignedUrl(path, 60 * 60 * 24 * 7);
           if (urlError) throw urlError;
           const { data: row, error: insertError } = await staffChatClient
             .from("staff_chat_messages")
@@ -468,11 +468,8 @@ function StaffChat({ onClose }: { onClose: () => void }) {
             if (cleanupError) console.error("Unable to remove an orphaned staff chat attachment.", cleanupError);
             uploadedPath = null;
           }
-          if (!draft.trim()) {
-            setError("آپلود فایل موقتاً در دسترس نیست؛ برای ارسال، متن پیام را وارد کنید.");
-            return;
-          }
-          setError("آپلود فایل موقتاً در دسترس نیست، اما پیام متنی ارسال شد");
+          setError("ارسال فایل انجام نشد؛ اینترنت را بررسی و دوباره تلاش کنید.");
+          return;
         }
       }
 
@@ -521,7 +518,7 @@ function StaffChat({ onClose }: { onClose: () => void }) {
     if (row['attachment_url'] && !row['is_deleted'] && !signedUrl) {
       const { data, error: urlError } = await supabase.storage
         .from("staff-chat")
-        .createSignedUrl(row['attachment_url'], 60 * 60);
+        .createSignedUrl(row['attachment_url'], 60 * 60 * 24 * 7);
       if (urlError) {
         console.error("Unable to create a signed staff chat attachment URL.", urlError);
         url = "";
@@ -870,7 +867,7 @@ function StaffChat({ onClose }: { onClose: () => void }) {
         {attachment && (
           <div className="mb-3 flex items-center gap-2 rounded-lg bg-secondary/70 px-3 py-2 text-xs">
             <Paperclip className="size-4 text-primary" />
-            <span className="min-w-0 flex-1 truncate">{attachment.name}</span>
+            <span className="min-w-0 flex-1 truncate">{sending ? "در حال ارسال… " : ""}{attachment.name}</span>
             <span className="text-muted-foreground">{fa(Math.max(1, Math.round(attachment['size'] / 1024)))} کیلوبایت</span>
             <button type="button" aria-label="حذف فایل پیوست" onClick={() => setAttachment(null)}>
               <X className="size-4" />
@@ -883,11 +880,11 @@ function StaffChat({ onClose }: { onClose: () => void }) {
             <span className="sr-only">پیوست فایل</span>
             <input
               type="file"
+              accept="image/*,application/pdf,.pdf"
               className="sr-only"
               disabled={!channel || sending || loadedConversationKey !== conversationKey}
               onChange={(event) => {
                 const file = event.target.files?.[0];
-                event.target.value = "";
                 if (!file) return;
                 if (file.size > 15 * 1024 * 1024) {
                   setError("حجم فایل پیوست نباید بیشتر از ۱۵ مگابایت باشد.");
