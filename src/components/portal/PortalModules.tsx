@@ -80,6 +80,7 @@ function isChatMessage(value: unknown): value is ChatMessage {
 
 function StaffChat() {
   const [messages, setMessages] = useState<ChatMessage[]>([]);
+  const [cacheReady, setCacheReady] = useState(false);
   const [draft, setDraft] = useState("");
   const [attachment, setAttachment] = useState<File | null>(null);
   const [user, setUser] = useState<{ id: string; name: string } | null>(null);
@@ -89,6 +90,20 @@ function StaffChat() {
   const [sending, setSending] = useState(false);
   const [error, setError] = useState("");
   const [scrollElement, setScrollElement] = useState<HTMLDivElement | null>(null);
+
+  useEffect(() => {
+    try {
+      const cached: unknown = JSON.parse(
+        window.localStorage.getItem("staff_chat_cached_messages") ?? "[]",
+      );
+      if (!Array.isArray(cached)) throw new Error("Cached staff chat messages are invalid.");
+      setMessages(cached.filter(isChatMessage).slice(-100));
+    } catch (cause) {
+      console.error("Unable to load cached staff chat messages.", cause);
+      setError("پیام‌های ذخیره‌شدهٔ گفت‌وگو بارگیری نشدند.");
+    }
+    setCacheReady(true);
+  }, []);
 
   useEffect(() => {
     let active = true;
@@ -117,7 +132,10 @@ function StaffChat() {
       });
 
       currentChannel = supabase.channel("staff-chat", {
-        config: { private: true, presence: { key: data.user.id } },
+        config: {
+          broadcast: { ack: true },
+          presence: { key: data.user.id },
+        },
       });
       currentChannel
         .on("broadcast", { event: "message" }, ({ payload }) => {
@@ -157,6 +175,19 @@ function StaffChat() {
   }, []);
 
   useEffect(() => {
+    if (!cacheReady) return;
+    try {
+      window.localStorage.setItem(
+        "staff_chat_cached_messages",
+        JSON.stringify(messages.slice(-100)),
+      );
+    } catch (cause) {
+      console.error("Unable to cache staff chat messages.", cause);
+      setError("ذخیرهٔ محلی پیام‌های گفت‌وگو ممکن نشد.");
+    }
+  }, [cacheReady, messages]);
+
+  useEffect(() => {
     if (scrollElement) scrollElement.scrollTop = scrollElement.scrollHeight;
   }, [messages, scrollElement]);
 
@@ -168,17 +199,26 @@ function StaffChat() {
     try {
       let messageAttachment: ChatMessage["attachment"];
       if (attachment) {
-        const safeName = attachment.name.replace(/[^\w.-]/g, "_").slice(-120) || "attachment";
-        const path = `${user.id}/${crypto.randomUUID()}-${safeName}`;
-        const { error: uploadError } = await supabase.storage
-          .from("staff-chat")
-          .upload(path, attachment, { upsert: false });
-        if (uploadError) throw uploadError;
-        const { data, error: urlError } = await supabase.storage
-          .from("staff-chat")
-          .createSignedUrl(path, 60 * 60);
-        if (urlError) throw urlError;
-        messageAttachment = { name: attachment.name, type: attachment.type, url: data.signedUrl };
+        try {
+          const safeName = attachment.name.replace(/[^\w.-]/g, "_").slice(-120) || "attachment";
+          const path = `${user.id}/${crypto.randomUUID()}-${safeName}`;
+          const { error: uploadError } = await supabase.storage
+            .from("staff-chat")
+            .upload(path, attachment, { upsert: false });
+          if (uploadError) throw uploadError;
+          const { data, error: urlError } = await supabase.storage
+            .from("staff-chat")
+            .createSignedUrl(path, 60 * 60);
+          if (urlError) throw urlError;
+          messageAttachment = { name: attachment.name, type: attachment.type, url: data.signedUrl };
+        } catch (cause) {
+          console.error("Unable to upload a staff chat attachment.", cause);
+          if (!draft.trim()) {
+            setError("آپلود فایل موقتاً در دسترس نیست؛ برای ارسال، متن پیام را وارد کنید.");
+            return;
+          }
+          setError("آپلود فایل موقتاً در دسترس نیست، اما پیام متنی ارسال شد");
+        }
       }
 
       const message: ChatMessage = {
