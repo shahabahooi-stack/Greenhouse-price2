@@ -303,7 +303,7 @@ function StaffChat({ onClose }: { onClose: () => void }) {
     return () => {
       active = false;
       setOnlineUsers([]);
-      void supabase.removeChannel(presenceChannel);
+      void Promise.resolve(supabase.removeChannel(presenceChannel);
     };
   }, [user]);
 
@@ -376,7 +376,7 @@ function StaffChat({ onClose }: { onClose: () => void }) {
               console.error("Unable to prepare staff chat history.", cause);
               if (active) setError("آماده‌سازی پیام‌های گفتگو انجام نشد.");
             }
-          })
+          }))
           .catch((cause: unknown) => {
             console.error("Unable to load staff chat history.", cause);
             if (active) setError("پیام‌های گفتگو بارگیری نشدند.");
