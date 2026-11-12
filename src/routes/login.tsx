@@ -166,12 +166,12 @@ function Login() {
       dir="rtl"
     >
       <LoginStarfield />
-      <section className="relative z-10 w-full max-w-md space-y-6 rounded-2xl border border-border/60 bg-card/90 p-6 shadow-2xl backdrop-blur-md sm:p-8">
+      <section className="relative z-10 w-full max-w-sm space-y-5 rounded-2xl border border-white/20 bg-card/55 p-5 shadow-2xl backdrop-blur-xl backdrop-saturate-150 sm:p-6">
         <div className="space-y-4 text-center">
           <img
             src={companyLogo.url}
             alt="کیان کشت یاران توس"
-            className="mx-auto h-20 w-40 object-contain"
+            className="mx-auto h-14 w-28 rounded-md object-contain"
           />
           <div>
             <p className="text-sm font-semibold text-primary">پورتال سازمانی</p>
