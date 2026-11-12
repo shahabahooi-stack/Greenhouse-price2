@@ -166,7 +166,7 @@ function Login() {
       dir="rtl"
     >
       <LoginStarfield />
-      <section className="dark relative z-10 w-full max-w-sm space-y-5 rounded-2xl border border-border/50 bg-card/30 text-foreground p-5 shadow-2xl backdrop-blur-xl backdrop-saturate-150 sm:p-6">
+      <section className="dark relative z-10 w-full max-w-sm space-y-5 rounded-2xl border border-border/50 bg-card/30 text-foreground p-5 shadow-2xl backdrop-blur-[3px] sm:p-6">
         <div className="space-y-4 text-center">
           <img
             src={companyLogo.url}
