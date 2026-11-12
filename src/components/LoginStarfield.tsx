@@ -46,11 +46,18 @@ export function LoginStarfield() {
       geo.setAttribute("aPalette", new THREE.BufferAttribute(pal, 1));
       geo.setAttribute("aBright", new THREE.BufferAttribute(bright, 1));
 
+      let U!: {
+        uTime: { value: number }; uSize: { value: number }; uOpacity: { value: number };
+        uDrift: { value: number }; uDepth: { value: number }; uCursor: { value: InstanceType<typeof THREE.Vector3> };
+        uActivity: { value: number }; uColorA: { value: InstanceType<typeof THREE.Color> };
+        uColorB: { value: InstanceType<typeof THREE.Color> }; uColorC: { value: InstanceType<typeof THREE.Color> };
+        uBrightness: { value: number };
+      };
       const mat = new THREE.ShaderMaterial({
         transparent: true,
         depthWrite: false,
         blending: THREE.AdditiveBlending,
-        uniforms: {
+        uniforms: (U = {
           uTime: { value: 0 },
           uSize: { value: 50 * renderer.getPixelRatio() },
           uOpacity: { value: 0 },
@@ -62,7 +69,7 @@ export function LoginStarfield() {
           uColorB: { value: new THREE.Color("#5fe6a0") },
           uColorC: { value: new THREE.Color("#eafff2") },
           uBrightness: { value: 1.85 },
-        },
+        }),
         vertexShader: `
           uniform float uTime, uSize, uDrift, uDepth, uActivity;
           uniform vec3 uCursor, uColorA, uColorB, uColorC;
@@ -126,9 +133,9 @@ export function LoginStarfield() {
         const dt = Math.min(0.05, t - t0);
         t0 = t;
         const speed = reduce ? 0.15 : 1;
-        mat.uniforms.uTime.value = t;
-        mat.uniforms.uDrift.value += dt * 2.35 * speed;
-        mat.uniforms.uOpacity.value = Math.min(1, Math.max(0, (now - start - 300) / 1400)) * 2;
+        U.uTime.value = t;
+        U.uDrift.value += dt * 2.35 * speed;
+        U.uOpacity.value = Math.min(1, Math.max(0, (now - start - 300) / 1400)) * 2;
         group.rotation.z += dt * 0.03 * speed;
 
         ndc.sx += (ndc.x - ndc.sx) * 0.06;
@@ -143,15 +150,15 @@ export function LoginStarfield() {
         }
         world.lerp(target, 0.12);
         const want = ndc.active && now - ndc.last < 3000 ? 1 : 0;
-        mat.uniforms.uActivity.value += (want - mat.uniforms.uActivity.value) * 0.06;
-        mat.uniforms.uCursor.value.copy(world);
+        U.uActivity.value += (want - U.uActivity.value) * 0.06;
+        U.uCursor.value.copy(world);
 
         camera.position.set(ndc.sx * 0.6, ndc.sy * 0.6, 5);
         camera.lookAt(ndc.sx * 0.6, ndc.sy * 0.6, -10);
         renderer.render(scene, camera);
       };
       frame();
-      host.dataset.sceneReady = "true";
+      host.dataset["sceneReady"] = "true";
 
       cleanup = () => {
         cancelAnimationFrame(raf);
