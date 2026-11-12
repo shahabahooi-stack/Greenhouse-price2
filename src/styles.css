@@ -370,3 +370,29 @@
   .invoice-active .invoice-page { zoom: 1; width: 210mm; height: 297mm; margin: 0; box-shadow: none; break-after: page; print-color-adjust: exact; -webkit-print-color-adjust: exact; }
   .invoice-active .invoice-page:last-child { break-after: auto; }
 }
+
+/* Ascend-inspired: frosted glass, mint neon edges, staggered reveal */
+.calculation-screen .calc-results .rounded-2xl,
+.calculation-screen [data-testid^=bom-] { position: relative; background: oklch(1 0 0 / 0.72); backdrop-filter: blur(16px) saturate(150%); }
+.dark .calculation-screen .calc-results .rounded-2xl,
+.dark .calculation-screen [data-testid^=bom-] { backdrop-filter: blur(16px) saturate(150%); }
+.calculation-screen [data-testid^=bom-]::before {
+  content: ""; position: absolute; inset-inline: 0; top: 0; height: 3px; z-index: 2; pointer-events: none;
+  background: linear-gradient(90deg, transparent, oklch(0.86 0.16 160), oklch(0.78 0.18 155), transparent);
+  box-shadow: 0 0 14px oklch(0.82 0.17 158 / 0.7);
+  transform-origin: right; animation: calc-neon-fill 900ms cubic-bezier(.2,.8,.2,1) both;
+}
+.calculation-screen [data-testid^=bom-] li { animation: calc-enter 420ms cubic-bezier(.2,.8,.2,1) both; }
+.calculation-screen [data-testid^=bom-] li:nth-child(2) { animation-delay: 40ms; }
+.calculation-screen [data-testid^=bom-] li:nth-child(3) { animation-delay: 80ms; }
+.calculation-screen [data-testid^=bom-] li:nth-child(4) { animation-delay: 120ms; }
+.calculation-screen [data-testid^=bom-] li:nth-child(n+5) { animation-delay: 160ms; }
+@media (hover: hover) {
+  .calculation-screen [data-testid^=bom-]:hover { box-shadow: 0 0 0 1px oklch(0.8 0.17 158 / 0.5), 0 18px 40px -18px oklch(0.6 0.17 158 / 0.55); }
+  .calculation-screen [data-testid^=bom-] li:hover { background: color-mix(in oklch, var(--primary) 7%, transparent); }
+}
+@keyframes calc-neon-fill { from { transform: scaleX(0); opacity: 0; } to { transform: scaleX(1); opacity: 1; } }
+@media (prefers-reduced-motion: reduce) {
+  .calculation-screen [data-testid^=bom-]::before,
+  .calculation-screen [data-testid^=bom-] li { animation: none; }
+}
