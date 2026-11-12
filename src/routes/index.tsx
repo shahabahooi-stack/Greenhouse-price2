@@ -762,10 +762,11 @@ function CalculatorWorkspace({ initialTab = "calc" }: { initialTab?: "calc" | "p
               <div className="calc-intro flex flex-wrap items-end justify-between gap-5 border-b border-border pb-6">
                 <div>
                   <p className="mb-2 flex items-center gap-2 text-xs font-semibold text-muted-foreground"><ScanLine className="size-4 text-primary" /> مشخصات پروژه</p>
-                  <h2 className="font-display text-2xl font-extrabold">محاسبات گلخانه</h2>
+                  <h2 className="font-display text-3xl font-extrabold">محاسبات گلخانه</h2>
                 </div>
-                <div className="flex items-center gap-4">
-                  <Ruler className="size-6 text-primary" />
+                <div className="calc-intro-metric flex items-center gap-4">
+                  <span className="calc-live" data-state={invalidDimensions ? "idle" : "live"} key={invalidDimensions ? "idle" : m2} role="status"><span className="calc-live-dot" />{invalidDimensions ? "در انتظار ابعاد معتبر" : "محاسبه زنده"}</span>
+                  <Ruler className="size-6" />
                   <div><p className="text-xs text-muted-foreground">مساحت پروژه</p><p className="mt-1 font-display text-2xl font-bold">{invalidDimensions ? "—" : <CalculationNumber value={m2} />} <span className="text-xs font-medium text-muted-foreground">متر مربع</span></p></div>
                 </div>
               </div>

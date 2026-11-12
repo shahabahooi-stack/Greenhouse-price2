@@ -24,7 +24,7 @@ export function CalculationNumber({ value, decimals = 0 }: { value: number; deci
     return () => cancelAnimationFrame(frame);
   }, [value]);
   return (
-    <span className="calc-number" aria-label={new Intl.NumberFormat("fa-IR", { maximumFractionDigits: decimals }).format(value)}>
+    <span className="calc-number" data-moving={display !== value} aria-label={new Intl.NumberFormat("fa-IR", { maximumFractionDigits: decimals }).format(value)}>
       <span aria-hidden="true">{new Intl.NumberFormat("fa-IR", { maximumFractionDigits: decimals }).format(display)}</span>
     </span>
   );
