@@ -1,4 +1,5 @@
 import { useEffect, useRef } from "react";
+import * as THREE from "three";
 
 // Lightweight starfield tunnel for the login screen (three.js loaded in the browser only).
 export function LoginStarfield() {
@@ -11,7 +12,7 @@ export function LoginStarfield() {
     let cleanup = () => {};
     const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
-    void import("three").then((THREE) => {
+    void Promise.resolve().then(() => {
       if (disposed) return;
       const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: false });
       renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
