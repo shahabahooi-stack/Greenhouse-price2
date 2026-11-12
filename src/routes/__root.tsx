@@ -16,6 +16,7 @@ import { reportLovableError } from "../lib/lovable-error-reporting";
 import { registerAppServiceWorker } from "../lib/pwa-register";
 import { supabase } from "@/integrations/supabase/client";
 import { PortalAuthProvider, type PortalAuth } from "@/components/portal/auth-context";
+import { CustomCursor } from "@/components/CustomCursor";
 
 function NotFoundComponent() {
   return (
@@ -196,6 +197,7 @@ function RootComponent() {
     <QueryClientProvider client={queryClient}>
       <PortalAuthProvider value={portalAuth ?? null}>
         {/* Required: nested routes render here. Removing <Outlet /> breaks all child routes. */}
+        <CustomCursor />
         <Outlet />
       </PortalAuthProvider>
     </QueryClientProvider>
