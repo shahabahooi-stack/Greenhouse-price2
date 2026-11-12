@@ -192,6 +192,97 @@
 @media (max-width: 600px) { .invoice-page { zoom: 0.46; } }
 @media (max-width: 390px) { .invoice-page { zoom: 0.40; } }
 @page { size: A4; margin: 0; }
+.calculation-screen {
+  --background: oklch(0.978 0.004 155);
+  --foreground: oklch(0.26 0.018 155);
+  --card: oklch(1 0 0);
+  --card-foreground: var(--foreground);
+  --primary: oklch(0.39 0.068 154);
+  --primary-foreground: oklch(0.99 0.002 155);
+  --secondary: oklch(0.95 0.01 155);
+  --secondary-foreground: oklch(0.32 0.035 155);
+  --muted: oklch(0.94 0.006 155);
+  --muted-foreground: oklch(0.49 0.015 155);
+  --border: oklch(0.9 0.01 155);
+  --input: oklch(0.87 0.012 155);
+  --ring: oklch(0.58 0.095 155);
+  --calc-warning: oklch(0.965 0.032 88);
+  --calc-warning-ink: oklch(0.41 0.055 70);
+  --calc-shadow: 0 8px 24px -12px oklch(0.28 0.03 155 / 0.18);
+  --calc-focus: 0 0 0 4px oklch(0.58 0.095 155 / 0.12);
+  --calc-total-shadow: 0 12px 28px -16px oklch(0.3 0.07 155 / 0.45);
+}
+.dark .calculation-screen {
+  --background: oklch(0.19 0.014 155);
+  --foreground: oklch(0.95 0.006 155);
+  --card: oklch(0.23 0.016 155);
+  --primary: oklch(0.75 0.1 155);
+  --primary-foreground: oklch(0.2 0.02 155);
+  --secondary: oklch(0.29 0.025 155);
+  --secondary-foreground: oklch(0.91 0.01 155);
+  --muted: oklch(0.28 0.016 155);
+  --muted-foreground: oklch(0.74 0.012 155);
+  --border: oklch(0.36 0.018 155);
+  --input: var(--border);
+  --calc-warning: oklch(0.3 0.035 88);
+  --calc-warning-ink: oklch(0.87 0.06 88);
+}
+.calculation-screen > header { border-top-width: 2px; box-shadow: none; }
+.calculation-screen > header h1 { color: var(--foreground); }
+.calculation-screen nav button { transition: background-color 180ms, color 180ms, transform 180ms; }
+.calculation-screen nav button[aria-current=page] { box-shadow: var(--calc-shadow); }
+.calculation-screen .calc-workspace { animation: calc-enter 380ms ease-out both; }
+.calculation-screen .calc-workspace aside > div:nth-child(2) { padding-bottom: 28px; }
+.calculation-screen .calc-workspace aside > div:nth-child(2) > h2 { margin-bottom: 24px; }
+.calculation-screen .calc-workspace aside > div:nth-child(2) > label { margin-bottom: 20px; }
+.calculation-screen .calc-workspace input,
+.calculation-screen .calc-workspace select { transition: border-color 180ms, box-shadow 180ms, background-color 180ms; }
+.calculation-screen .calc-workspace input:focus,
+.calculation-screen .calc-workspace select:focus { box-shadow: var(--calc-focus); border-color: var(--primary); }
+.calculation-screen .calc-workspace button { transition: transform 220ms cubic-bezier(.2,.8,.2,1), background-color 180ms, box-shadow 180ms; }
+.calculation-screen .calc-workspace button:active { transform: scale(.975); }
+.calculation-screen .calc-workspace button[aria-pressed=true] { box-shadow: var(--calc-shadow); }
+.calculation-screen .calc-selection { padding: 16px; box-shadow: none; transition: transform 220ms, border-color 220ms, box-shadow 220ms, background-color 220ms; }
+.calculation-screen .calc-selection > label { min-height: 30px; gap: 12px; }
+.calculation-screen .calc-selection > label svg { width: 20px; height: 20px; }
+.calculation-screen .calc-selection[data-selected=true] { border-inline-start: 3px solid var(--primary); background: var(--card); box-shadow: var(--calc-shadow); }
+.calculation-screen .calc-selection-details { animation: calc-enter 240ms ease-out both; padding-top: 14px; margin-top: 14px; }
+.calculation-screen button[role=checkbox][data-state=checked] svg { animation: calc-check 260ms cubic-bezier(.2,1.6,.4,1) both; }
+.calculation-screen .calc-price-warning { background: var(--calc-warning); color: var(--calc-warning-ink); border-color: color-mix(in oklch, var(--calc-warning-ink) 20%, transparent); }
+.calculation-screen .calc-price-warning button { color: inherit; }
+.calculation-screen .calc-submit { min-height: 52px; border-radius: 8px; box-shadow: var(--calc-total-shadow); }
+.calculation-screen .calc-results > * { animation: calc-enter 380ms ease-out both; }
+.calculation-screen .calc-results > :nth-child(2) { animation-delay: 50ms; }
+.calculation-screen .calc-results > :nth-child(3) { animation-delay: 100ms; }
+.calculation-screen .calc-results > :nth-child(n+4) { animation-delay: 150ms; }
+.calculation-screen .calc-results .rounded-2xl { border-radius: 8px; box-shadow: none; }
+.calculation-screen .calc-total { border-radius: 8px; box-shadow: var(--calc-total-shadow); }
+.calculation-screen [data-testid^=bom-] { box-shadow: none; }
+.calculation-screen [data-testid^=bom-] li { transition: background-color 180ms; }
+.calc-number { display: inline-block; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+@media (hover: hover) {
+  .calculation-screen .calc-selection:hover { transform: translateY(-2px); box-shadow: var(--calc-shadow); }
+  .calculation-screen .calc-submit:hover { transform: translateY(-2px); }
+  .calculation-screen [data-testid^=bom-] li:hover { background: var(--secondary); }
+}
+@media (min-width: 768px) {
+  .calculation-screen .calc-workspace aside > div:nth-child(2) { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 20px 24px; }
+  .calculation-screen .calc-workspace aside > div:nth-child(2) > h2,
+  .calculation-screen .calc-workspace aside > div:nth-child(2) > div { grid-column: 1 / -1; }
+  .calculation-screen .calc-workspace aside > div:nth-child(2) > label { margin-bottom: 0; }
+}
+@media (max-width: 480px) {
+  .calculation-screen .calc-workspace { padding-inline: 12px; }
+  .calculation-screen .calc-selection { padding: 12px; }
+  .calculation-screen .calc-submit { font-size: 12px; gap: 8px; }
+  .calculation-screen .calc-total { padding: 20px; }
+}
+@keyframes calc-enter { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
+@keyframes calc-check { from { transform: scale(.5); } to { transform: scale(1); } }
+@media (prefers-reduced-motion: reduce) {
+  .calculation-screen *, .calculation-screen *::before, .calculation-screen *::after { animation: none !important; transition: none !important; scroll-behavior: auto !important; }
+  .calculation-screen .calc-selection:hover, .calculation-screen .calc-submit:hover, .calculation-screen .calc-workspace button:active { transform: none; }
+}
 .purchase-table thead { display: table-header-group; }
 @media print {
   .purchase-active { background: var(--invoice-paper); color: var(--invoice-ink); }
