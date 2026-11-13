@@ -64,11 +64,11 @@ export const onlyDigits = (v: string) => digits(v).replace(/\D/g, '');
 
 export function validateSupplier(s: { name: string; mobile: string; sheba: string; card_number: string; national_id: string }) {
   const errors: Record<string, string> = {};
-  if (!s.name.trim()) errors.name = 'نام تأمین‌کننده الزامی است.';
-  if (s.mobile && !/^09\d{9}$/.test(onlyDigits(s.mobile))) errors.mobile = 'موبایل باید ۱۱ رقم و با ۰۹ شروع شود.';
-  if (s.sheba && !/^\d{24}$/.test(onlyDigits(s.sheba))) errors.sheba = 'شبا باید ۲۴ رقم پس از IR باشد.';
-  if (s.card_number && !/^\d{16}$/.test(onlyDigits(s.card_number))) errors.card_number = 'شماره کارت باید ۱۶ رقم باشد.';
-  if (s.national_id && !/^(\d{10}|\d{11})$/.test(onlyDigits(s.national_id))) errors.national_id = 'کد ملی ۱۰ رقم یا شناسه ملی ۱۱ رقم است.';
+  if (!s.name.trim()) errors['name'] = 'نام تأمین‌کننده الزامی است.';
+  if (s.mobile && !/^09\d{9}$/.test(onlyDigits(s.mobile))) errors['mobile'] = 'موبایل باید ۱۱ رقم و با ۰۹ شروع شود.';
+  if (s.sheba && !/^\d{24}$/.test(onlyDigits(s.sheba))) errors['sheba'] = 'شبا باید ۲۴ رقم پس از IR باشد.';
+  if (s.card_number && !/^\d{16}$/.test(onlyDigits(s.card_number))) errors['card_number'] = 'شماره کارت باید ۱۶ رقم باشد.';
+  if (s.national_id && !/^(\d{10}|\d{11})$/.test(onlyDigits(s.national_id))) errors['national_id'] = 'کد ملی ۱۰ رقم یا شناسه ملی ۱۱ رقم است.';
   return errors;
 }
 

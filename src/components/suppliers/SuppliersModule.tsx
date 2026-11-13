@@ -18,7 +18,7 @@ const sel = 'h-10 w-full rounded-md border border-input bg-background px-2 text-
 const empty: SupplierForm = { name: '', contact_person: '', national_id: '', economic_code: '', mobile: '', phone: '', email: '', website: '', province: '', city: '', address: '', bank_name: '', account_holder: '', card_number: '', sheba: '', payment_terms: 'cash', categories: [], brands: '', rating: 3, is_active: true, notes: '' };
 const catTitle = (id: string) => supplierCategories.find(c => c.id === id)?.title ?? id;
 
-function Field({ label, error, children }: { label: string; error?: string; children: ReactNode }) {
+function Field({ label, error, children }: { label: string; error?: string | undefined; children: ReactNode }) {
   return <label className="block text-xs font-semibold">{label}<div className="mt-1">{children}</div>{error && <span className="mt-1 block text-destructive">{error}</span>}</label>;
 }
 
@@ -129,14 +129,14 @@ export function SuppliersModule({ role }: { role: AppRole }) {
         <form onSubmit={save} className="space-y-5">
           <fieldset className="space-y-3"><legend className="mb-2 text-sm font-bold text-primary">اطلاعات هویتی</legend>
             <div className="grid gap-3 sm:grid-cols-2">
-              <Field label="نام شرکت / فروشگاه *" error={errors.name}><Input value={form.name} onChange={e => set('name', e.target.value)} /></Field>
+              <Field label="نام شرکت / فروشگاه *" error={errors['name']}><Input value={form.name} onChange={e => set('name', e.target.value)} /></Field>
               <Field label="نام رابط / مدیر فروش"><Input value={form.contact_person} onChange={e => set('contact_person', e.target.value)} /></Field>
-              <Field label="کد ملی / شناسه ملی" error={errors.national_id}><Input dir="ltr" inputMode="numeric" value={form.national_id} onChange={e => set('national_id', e.target.value)} /></Field>
+              <Field label="کد ملی / شناسه ملی" error={errors['national_id']}><Input dir="ltr" inputMode="numeric" value={form.national_id} onChange={e => set('national_id', e.target.value)} /></Field>
               <Field label="کد اقتصادی"><Input dir="ltr" inputMode="numeric" value={form.economic_code} onChange={e => set('economic_code', e.target.value)} /></Field>
             </div></fieldset>
           <fieldset className="space-y-3"><legend className="mb-2 text-sm font-bold text-primary">اطلاعات تماس</legend>
             <div className="grid gap-3 sm:grid-cols-2">
-              <Field label="موبایل" error={errors.mobile}><Input dir="ltr" inputMode="tel" placeholder="09xxxxxxxxx" value={form.mobile} onChange={e => set('mobile', e.target.value)} /></Field>
+              <Field label="موبایل" error={errors['mobile']}><Input dir="ltr" inputMode="tel" placeholder="09xxxxxxxxx" value={form.mobile} onChange={e => set('mobile', e.target.value)} /></Field>
               <Field label="تلفن ثابت"><Input dir="ltr" inputMode="tel" value={form.phone} onChange={e => set('phone', e.target.value)} /></Field>
               <Field label="ایمیل"><Input dir="ltr" type="email" value={form.email} onChange={e => set('email', e.target.value)} /></Field>
               <Field label="وب‌سایت / صفحه"><Input dir="ltr" value={form.website} onChange={e => set('website', e.target.value)} /></Field>
@@ -148,8 +148,8 @@ export function SuppliersModule({ role }: { role: AppRole }) {
             <div className="grid gap-3 sm:grid-cols-2">
               <Field label="نام بانک"><Input value={form.bank_name} onChange={e => set('bank_name', e.target.value)} /></Field>
               <Field label="نام صاحب حساب"><Input value={form.account_holder} onChange={e => set('account_holder', e.target.value)} /></Field>
-              <Field label="شماره کارت" error={errors.card_number}><Input dir="ltr" inputMode="numeric" value={formatCard(form.card_number)} onChange={e => set('card_number', onlyDigits(e.target.value).slice(0, 16))} /></Field>
-              <Field label="شماره شبا (بدون IR)" error={errors.sheba}><div className="flex" dir="ltr"><span className="flex items-center rounded-l-md border border-r-0 border-input bg-secondary px-2 text-sm">IR</span><Input className="rounded-l-none" inputMode="numeric" value={form.sheba} onChange={e => set('sheba', onlyDigits(e.target.value).slice(0, 24))} /></div></Field>
+              <Field label="شماره کارت" error={errors['card_number']}><Input dir="ltr" inputMode="numeric" value={formatCard(form.card_number)} onChange={e => set('card_number', onlyDigits(e.target.value).slice(0, 16))} /></Field>
+              <Field label="شماره شبا (بدون IR)" error={errors['sheba']}><div className="flex" dir="ltr"><span className="flex items-center rounded-l-md border border-r-0 border-input bg-secondary px-2 text-sm">IR</span><Input className="rounded-l-none" inputMode="numeric" value={form.sheba} onChange={e => set('sheba', onlyDigits(e.target.value).slice(0, 24))} /></div></Field>
               <Field label="شیوهٔ تسویهٔ معمول"><select className={sel} value={form.payment_terms} onChange={e => set('payment_terms', e.target.value)}>{Object.entries(paymentTerms).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select></Field>
             </div></fieldset>
           <fieldset><legend className="mb-2 text-sm font-bold text-primary">رسته‌های کاری (اقلام قابل تأمین)</legend>
