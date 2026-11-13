@@ -3,7 +3,7 @@ import { appRoles, canAccessModule } from "./roles";
 
 describe("portal role access", () => {
   it("defines the five assigned portal roles", () => {
-    expect(appRoles).toEqual(["admin", "sales", "engineering", "factory", "procurement"]);
+    expect(appRoles).toEqual(["admin", "sales", "engineering", "factory", "procurement", "accountant"]);
   });
 
   it("reserves audit, pricing, and user administration for admins", () => {
@@ -23,5 +23,14 @@ describe("portal role access", () => {
       );
     }
     expect(canAccessModule(null, "dashboard")).toBe(false);
+  });
+});
+
+import { canAccessModule as can2 } from "./roles";
+describe("accountant role", () => {
+  it("opens the project ledger but not calculator or pricing", () => {
+    expect(can2("accountant", "ledger")).toBe(true);
+    expect(can2("accountant", "calculator")).toBe(false);
+    expect(can2("accountant", "pricing")).toBe(false);
   });
 });

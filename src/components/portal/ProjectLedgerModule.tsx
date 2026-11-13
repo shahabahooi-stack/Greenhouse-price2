@@ -26,6 +26,9 @@ export function ledgerSummary(txs: Tx[], contract: number | null) {
 
 export function ProjectLedgerModule({ role }: { role: AppRole }) {
   const isAdmin = role === "admin";
+  const seesInformal = isAdmin || role === "accountant";
+  const [files, setFiles] = useState<File[]>([]);
+  const [busy, setBusy] = useState(false);
   const [projects, setProjects] = useState<Project[]>([]);
   const [projectId, setProjectId] = useState("");
   const [txs, setTxs] = useState<Tx[]>([]);
@@ -75,12 +78,24 @@ export function ProjectLedgerModule({ role }: { role: AppRole }) {
     const due = form.method === "cheque" ? parsePersianDate(form.due) : null;
     if (!projectId || !date || !amount) return setError("پروژه، تاریخ شمسی معتبر و مبلغ را وارد کنید.");
     if (form.method === "cheque" && !due) return setError("سررسید چک را به تاریخ شمسی وارد کنید.");
+    const bad = files.find((f) => !["image/jpeg", "image/png", "image/webp", "application/pdf"].includes(f.type) || f.size > 10 * 1024 * 1024);
+    if (bad) return setError("پیوست باید عکس یا PDF و حداکثر ۱۰ مگابایت باشد.");
+    setBusy(true);
+    const paths: string[] = [];
+    for (const f of files) {
+      const path = `${projectId}/${crypto.randomUUID()}.${f.name.split(".").pop() || "bin"}`;
+      const { error: ue } = await supabase.storage.from("finance-docs").upload(path, f, { contentType: f.type });
+      if (ue) { setBusy(false); return setError("بارگذاری پیوست انجام نشد؛ اینترنت را بررسی و دوباره تلاش کنید."); }
+      paths.push(path);
+    }
     const { error: e2 } = await supabase.from("project_transactions").insert({
-      project_id: projectId, tx_date: date, direction: form.direction, is_official: isAdmin ? form.official : true,
+      project_id: projectId, tx_date: date, direction: form.direction, is_official: seesInformal ? form.official : true, attachment_paths: paths,
       amount_rial: amount, method: form.method, reference_no: form.ref.trim(), cheque_due_date: due,
       counterparty: form.party.trim(), counterparty_type: form.partyType, category: form.category, description: form.desc.trim(),
     });
+    setBusy(false);
     if (e2) return setError("ثبت سند انجام نشد؛ دسترسی را بررسی کنید.");
+    setFiles([]);
     setForm((f) => ({ ...f, amount: "", ref: "", due: "", desc: "" }));
     setMsg("سند ثبت شد.");
     void load();
@@ -103,6 +118,12 @@ export function ProjectLedgerModule({ role }: { role: AppRole }) {
     const blob = new Blob(["\uFEFF" + [head.join(","), ...lines].join("\n")], { type: "text/csv;charset=utf-8" });
     const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = name; a.click();
   }
+  async function openAttachment(path: string) {
+    const { data, error: se } = await supabase.storage.from("finance-docs").createSignedUrl(path, 600);
+    if (se || !data) return setError("پیوست باز نشد.");
+    window.open(data.signedUrl, "_blank", "noopener");
+  }
+
   async function exportAll() {
     const { data } = await supabase.from("project_transactions").select("*").order("tx_date");
     exportCsv(data ?? [], "ledger-all-projects.csv");
@@ -141,7 +162,7 @@ export function ProjectLedgerModule({ role }: { role: AppRole }) {
         <Input value={form.date} onChange={(e) => set("date", e.target.value)} placeholder="تاریخ ۱۴۰۵/۰۸/۲۲" />
         <select className={sel} value={form.direction} onChange={(e) => set("direction", e.target.value as "in" | "out")}>
           <option value="in">دریافتی</option><option value="out">پرداختی</option></select>
-        {isAdmin && <select className={sel} value={form.official ? "1" : "0"} onChange={(e) => set("official", e.target.value === "1")}>
+        {seesInformal && <select className={sel} value={form.official ? "1" : "0"} onChange={(e) => set("official", e.target.value === "1")}>
           <option value="1">رسمی (با فاکتور)</option><option value="0">غیررسمی</option></select>}
         <Input inputMode="numeric" value={form.amount} onChange={(e) => set("amount", e.target.value)} placeholder="مبلغ (ریال)" />
         <select className={sel} value={form.method} onChange={(e) => set("method", e.target.value as keyof typeof methods)}>
@@ -154,11 +175,13 @@ export function ProjectLedgerModule({ role }: { role: AppRole }) {
         <select className={sel} value={form.category} onChange={(e) => set("category", e.target.value as keyof typeof categories)}>
           {Object.entries(categories).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select>
         <Input className="md:col-span-2" value={form.desc} onChange={(e) => set("desc", e.target.value)} placeholder="توضیح" />
-        <Button type="submit">ثبت سند</Button>
+        <label className="flex items-center gap-2 text-xs text-muted-foreground md:col-span-2">پیوست رسید/فاکتور (عکس یا PDF):
+          <input type="file" multiple accept="image/jpeg,image/png,image/webp,application/pdf" onChange={(e) => setFiles(Array.from(e.target.files ?? []).slice(0, 5))} /></label>
+        <Button type="submit" disabled={busy}>{busy ? "در حال ثبت…" : "ثبت سند"}</Button>
       </form>
 
       <div className="flex gap-1">
-        {(["all", "official", "informal"] as const).filter((f) => isAdmin || f !== "informal").map((f) => (
+        {(["all", "official", "informal"] as const).filter((f) => seesInformal || f !== "informal").map((f) => (
           <Button key={f} size="sm" variant={filter === f ? "default" : "outline"} onClick={() => setFilter(f)}>
             {{ all: "همه", official: "رسمی", informal: "غیررسمی" }[f]}</Button>))}
       </div>
@@ -176,7 +199,8 @@ export function ProjectLedgerModule({ role }: { role: AppRole }) {
                 <td className="p-2">{methods[t.method as keyof typeof methods]}{t.reference_no && ` · ${t.reference_no}`}{t.cheque_due_date && ` · سررسید ${formatPersianDate(t.cheque_due_date)}`}</td>
                 <td className="p-2">{t.counterparty}</td>
                 <td className="p-2">{categories[t.category as keyof typeof categories]}</td>
-                <td className="p-2">{t.voided_at ? `ابطال: ${t.void_reason}` : t.description}</td>
+                <td className="p-2">{t.voided_at ? `ابطال: ${t.void_reason}` : t.description}
+                  {t.attachment_paths.map((p, i) => <button key={p} type="button" className="mr-1 text-xs text-primary underline" onClick={() => void openAttachment(p)}>پیوست {fa(i + 1)}</button>)}</td>
                 <td className="p-2">{isAdmin && !t.voided_at && <Button size="sm" variant="ghost" onClick={() => void voidTx(t)}>ابطال</Button>}</td>
               </tr>))}
           </tbody>
