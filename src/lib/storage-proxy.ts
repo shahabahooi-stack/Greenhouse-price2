@@ -2,19 +2,21 @@ import { supabase } from "@/integrations/supabase/client";
 
 type Bucket = "finance-docs" | "site-log-photos";
 
-async function bearer() {
+// Token is sent in the body (not a header) to stay under the preview host's header size limit.
+async function token() {
   const { data } = await supabase.auth.getSession();
   const t = data.session?.access_token;
   if (!t) throw new Error("no session");
-  return { Authorization: `Bearer ${t}` };
+  return t;
 }
 
 /** Uploads through this site's own server so phones never talk to the storage host directly. */
 export async function uploadViaServer(bucket: Bucket, path: string, file: File): Promise<boolean> {
   try {
     const fd = new FormData();
-    fd.append("bucket", bucket); fd.append("path", path); fd.append("file", file);
-    const res = await fetch("/api/public/storage", { method: "POST", headers: await bearer(), body: fd });
+    fd.append("token", await token()); fd.append("bucket", bucket); fd.append("path", path); fd.append("file", file);
+    const res = await fetch("/api/public/storage", { method: "POST", body: fd });
+    if (!res.ok) console.error("upload via server rejected", res.status, await res.text().catch(() => ""));
     return res.ok;
   } catch (e) { console.error("upload via server failed", e); return false; }
 }
@@ -22,9 +24,11 @@ export async function uploadViaServer(bucket: Bucket, path: string, file: File):
 /** Downloads through this site's server and returns a local blob URL (or "" on failure). */
 export async function fileUrlViaServer(bucket: Bucket, path: string): Promise<string> {
   try {
-    const q = new URLSearchParams({ bucket, path });
-    const res = await fetch(`/api/public/storage?${q}`, { headers: await bearer() });
-    if (!res.ok) return "";
+    const res = await fetch("/api/public/storage", {
+      method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ token: await token(), bucket, path }),
+    });
+    if (!res.ok) { console.error("file read via server rejected", res.status); return ""; }
     return URL.createObjectURL(await res.blob());
   } catch { return ""; }
 }
