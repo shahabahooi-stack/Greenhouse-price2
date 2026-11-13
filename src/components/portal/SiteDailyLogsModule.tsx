@@ -3,7 +3,7 @@ import { Camera, ImagePlus } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { supabase } from "@/integrations/supabase/client";
-import { uploadViaServer, fileUrlViaServer, fileExt } from "@/lib/storage-proxy";
+import { uploadViaServer, fileUrlViaServer, fileExt, isAllowedUpload } from "@/lib/storage-proxy";
 import type { Database } from "@/integrations/supabase/types";
 import { formatPersianDate, parsePersianDate, todayPersianDate } from "@/lib/erp-operations";
 import type { AppRole } from "@/integrations/supabase/roles";
@@ -107,20 +107,16 @@ export function SiteDailyLogsModule({ role }: { role: AppRole }) {
       return;
     }
     const invalidFile = files.find(
-      (file) =>
-        !["image/jpeg", "image/png", "image/webp"].includes(file.type) ||
-        file.size > 10 * 1024 * 1024,
-    );
+(file) => !isAllowedUpload(file, false));
     if (invalidFile) {
-      setError("تصاویر باید JPG، PNG یا WebP و حداکثر ۱۰ مگابایت باشند.");
+      setError("فقط عکس با حداکثر ۱۰ مگابایت مجاز است.");
       return;
     }
 
     setBusy(true);
     const logId = globalThis.crypto.randomUUID();
     const paths = files.map((file, index) => {
-      const extension =
-        file.type === "image/png" ? "png" : file.type === "image/webp" ? "webp" : "jpg";
+      const extension = fileExt(file);
       return `${projectId}/${logId}/${index + 1}-${globalThis.crypto.randomUUID()}.${extension}`;
     });
     const { error: insertError } = await supabase.from("site_daily_logs").insert({
