@@ -12,6 +12,7 @@ import {
   Users,
   ClipboardList,
   BookOpenText,
+  Store,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import companyLogo from "@/assets/proforma/company-logo.png.asset.json";
@@ -36,6 +37,7 @@ const navigation: { id: PortalModule; label: string; icon: typeof Calculator }[]
   { id: "finance", label: "قراردادها و چک‌ها", icon: WalletCards },
   { id: "site-logs", label: "گزارش روزانهٔ کارگاه", icon: ClipboardList },
   { id: "ledger", label: "مستندات مالی پروژه‌ها", icon: BookOpenText },
+  { id: "suppliers", label: "تأمین‌کنندگان و استعلام", icon: Store },
 ];
 
 export function PortalShell({

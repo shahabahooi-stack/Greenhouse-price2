@@ -74,7 +74,7 @@ export default defineConfig({
     // Prebundle newly used UI dependencies with React on startup, rather than
     // introducing a second optimized React graph during the first page render.
     optimizeDeps: {
-      include: ["@radix-ui/react-checkbox", "@radix-ui/react-slot", "lucide-react", "hyperformula"],
+      include: ["@radix-ui/react-checkbox", "@radix-ui/react-slot", "@radix-ui/react-dialog", "@radix-ui/react-tabs", "lucide-react", "hyperformula"],
     },
   },
   tanstackStart: {

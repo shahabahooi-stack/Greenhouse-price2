@@ -11,7 +11,8 @@ export type PortalModule =
   | "logistics"
   | "finance"
   | "site-logs"
-  | "ledger";
+  | "ledger"
+  | "suppliers";
 
 export const roleLabels: Record<AppRole, string> = {
   admin: "مدیر ارشد",
@@ -33,6 +34,7 @@ const moduleAccess: Record<PortalModule, readonly AppRole[]> = {
   finance: ["admin", "sales"],
   "site-logs": ["admin", "sales", "engineering", "factory"],
   ledger: ["admin", "accountant", "sales", "procurement"],
+  suppliers: ["admin", "procurement", "engineering", "sales"],
 };
 
 export function canAccessModule(role: AppRole | null, module: PortalModule): boolean {

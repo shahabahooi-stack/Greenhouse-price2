@@ -57,6 +57,13 @@
       "when": 1794581714071,
       "tag": "0007_ledger_attachments_accountant",
       "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "7",
+      "when": 1794586130766,
+      "tag": "0008_suppliers_and_quotes",
+      "breakpoints": true
     }
   ]
 }
