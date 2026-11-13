@@ -95,6 +95,7 @@ import { canAccessModule } from "@/integrations/supabase/roles";
 import { LogisticsModule } from "@/components/portal/LogisticsModule";
 import { FinancialModules } from "@/components/portal/FinancialModules";
 import { SiteDailyLogsModule } from "@/components/portal/SiteDailyLogsModule";
+import { ProjectLedgerModule } from "@/components/portal/ProjectLedgerModule";
 import { LOGISTICS_BOM_STORAGE_KEY, normalizeDateDigits } from "@/lib/erp-operations";
 
 export const Route = createFileRoute("/")({
@@ -112,6 +113,7 @@ export const Route = createFileRoute("/")({
           "logistics",
           "finance",
           "site-logs",
+          "ledger",
         ] as const
       ).find((value) => value === search["module"]) ?? "dashboard",
   }),
@@ -170,6 +172,8 @@ function Index() {
         <FinancialModules />
       ) : module === "site-logs" ? (
         <SiteDailyLogsModule role={auth.role} />
+      ) : module === "ledger" ? (
+        <ProjectLedgerModule role={auth.role} />
       ) : (
         <UsersModule auth={auth} />
       )}

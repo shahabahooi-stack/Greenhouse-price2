@@ -216,6 +216,74 @@ export type Database = {
           },
         ]
       }
+      project_transactions: {
+        Row: {
+          amount_rial: number
+          category: string
+          cheque_due_date: string | null
+          counterparty: string
+          counterparty_type: string
+          created_at: string
+          created_by: string | null
+          description: string
+          direction: string
+          id: string
+          is_official: boolean
+          method: string
+          project_id: string
+          reference_no: string
+          tx_date: string
+          void_reason: string | null
+          voided_at: string | null
+        }
+        Insert: {
+          amount_rial: number
+          category?: string
+          cheque_due_date?: string | null
+          counterparty?: string
+          counterparty_type?: string
+          created_at?: string
+          created_by?: string | null
+          description?: string
+          direction: string
+          id?: string
+          is_official?: boolean
+          method: string
+          project_id: string
+          reference_no?: string
+          tx_date?: string
+          void_reason?: string | null
+          voided_at?: string | null
+        }
+        Update: {
+          amount_rial?: number
+          category?: string
+          cheque_due_date?: string | null
+          counterparty?: string
+          counterparty_type?: string
+          created_at?: string
+          created_by?: string | null
+          description?: string
+          direction?: string
+          id?: string
+          is_official?: boolean
+          method?: string
+          project_id?: string
+          reference_no?: string
+          tx_date?: string
+          void_reason?: string | null
+          voided_at?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "project_transactions_project_id_fkey"
+            columns: ["project_id"]
+            isOneToOne: false
+            referencedRelation: "projects"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       projects: {
         Row: {
           area_sqm: number | null
