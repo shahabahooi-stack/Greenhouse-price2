@@ -547,7 +547,13 @@ export type Database = {
       peek_invoice_number: { Args: { p_year: number }; Returns: number }
     }
     Enums: {
-      app_role: "admin" | "sales" | "engineering" | "factory" | "procurement"
+      app_role:
+        | "admin"
+        | "sales"
+        | "engineering"
+        | "factory"
+        | "procurement"
+        | "accountant"
       contract_status: "draft" | "active" | "completed" | "cancelled"
       payment_status: "pending" | "paid" | "bounced"
     }
@@ -677,7 +683,14 @@ export type CompositeTypes<
 export const Constants = {
   public: {
     Enums: {
-      app_role: ["admin", "sales", "engineering", "factory", "procurement"],
+      app_role: [
+        "admin",
+        "sales",
+        "engineering",
+        "factory",
+        "procurement",
+        "accountant",
+      ],
       contract_status: ["draft", "active", "completed", "cancelled"],
       payment_status: ["pending", "paid", "bounced"],
     },

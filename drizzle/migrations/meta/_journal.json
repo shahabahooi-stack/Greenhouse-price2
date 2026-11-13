@@ -43,6 +43,13 @@
       "when": 1794581211133,
       "tag": "0005_project_transactions",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1794581693854,
+      "tag": "0006_add_accountant_role",
+      "breakpoints": true
     }
   ]
 }
