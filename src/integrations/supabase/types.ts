@@ -219,6 +219,7 @@ export type Database = {
       project_transactions: {
         Row: {
           amount_rial: number
+          attachment_paths: string[]
           category: string
           cheque_due_date: string | null
           counterparty: string
@@ -238,6 +239,7 @@ export type Database = {
         }
         Insert: {
           amount_rial: number
+          attachment_paths?: string[]
           category?: string
           cheque_due_date?: string | null
           counterparty?: string
@@ -257,6 +259,7 @@ export type Database = {
         }
         Update: {
           amount_rial?: number
+          attachment_paths?: string[]
           category?: string
           cheque_due_date?: string | null
           counterparty?: string
