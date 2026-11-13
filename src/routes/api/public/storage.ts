@@ -22,7 +22,7 @@ function check(bucket: unknown, path: unknown): string | null {
   return null;
 }
 
-export const Route = createFileRoute("/api/storage")({
+export const Route = createFileRoute("/api/public/storage")({
   server: {
     handlers: {
       POST: async ({ request }) => {

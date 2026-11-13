@@ -17,9 +17,9 @@ import { Route as Char91DotwellKnownChar93OauthProtectedResourceRouteImport } fr
 import { Route as ApiAiReviewRouteImport } from './routes/api.ai-review'
 import { Route as ApiLoginRouteImport } from './routes/api.login'
 import { Route as ApiProjectLocationRouteImport } from './routes/api.project-location'
-import { Route as ApiStorageRouteImport } from './routes/api/storage'
 import { Route as DotlovableOauthConsentRouteImport } from './routes/[.]lovable.oauth.consent'
 import { Route as ApiAdminUsersRouteImport } from './routes/api.admin.users'
+import { Route as ApiPublicStorageRouteImport } from './routes/api/public/storage'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
@@ -62,11 +62,6 @@ const ApiProjectLocationRoute = ApiProjectLocationRouteImport.update({
   path: '/api/project-location',
   getParentRoute: () => rootRouteImport,
 } as any)
-const ApiStorageRoute = ApiStorageRouteImport.update({
-  id: '/api/storage',
-  path: '/api/storage',
-  getParentRoute: () => rootRouteImport,
-} as any)
 const DotlovableOauthConsentRoute = DotlovableOauthConsentRouteImport.update({
   id: '/.lovable/oauth/consent',
   path: '/.lovable/oauth/consent',
@@ -75,6 +70,11 @@ const DotlovableOauthConsentRoute = DotlovableOauthConsentRouteImport.update({
 const ApiAdminUsersRoute = ApiAdminUsersRouteImport.update({
   id: '/api/admin/users',
   path: '/api/admin/users',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiPublicStorageRoute = ApiPublicStorageRouteImport.update({
+  id: '/api/public/storage',
+  path: '/api/public/storage',
   getParentRoute: () => rootRouteImport,
 } as any)
 
@@ -87,9 +87,9 @@ export interface FileRoutesByFullPath {
   '/api/ai-review': typeof ApiAiReviewRoute
   '/api/login': typeof ApiLoginRoute
   '/api/project-location': typeof ApiProjectLocationRoute
-  '/api/storage': typeof ApiStorageRoute
   '/.lovable/oauth/consent': typeof DotlovableOauthConsentRoute
   '/api/admin/users': typeof ApiAdminUsersRoute
+  '/api/public/storage': typeof ApiPublicStorageRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
@@ -100,9 +100,9 @@ export interface FileRoutesByTo {
   '/api/ai-review': typeof ApiAiReviewRoute
   '/api/login': typeof ApiLoginRoute
   '/api/project-location': typeof ApiProjectLocationRoute
-  '/api/storage': typeof ApiStorageRoute
   '/.lovable/oauth/consent': typeof DotlovableOauthConsentRoute
   '/api/admin/users': typeof ApiAdminUsersRoute
+  '/api/public/storage': typeof ApiPublicStorageRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -114,9 +114,9 @@ export interface FileRoutesById {
   '/api/ai-review': typeof ApiAiReviewRoute
   '/api/login': typeof ApiLoginRoute
   '/api/project-location': typeof ApiProjectLocationRoute
-  '/api/storage': typeof ApiStorageRoute
   '/.lovable/oauth/consent': typeof DotlovableOauthConsentRoute
   '/api/admin/users': typeof ApiAdminUsersRoute
+  '/api/public/storage': typeof ApiPublicStorageRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -129,9 +129,9 @@ export interface FileRouteTypes {
     | '/api/ai-review'
     | '/api/login'
     | '/api/project-location'
-    | '/api/storage'
     | '/.lovable/oauth/consent'
     | '/api/admin/users'
+    | '/api/public/storage'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
@@ -142,9 +142,9 @@ export interface FileRouteTypes {
     | '/api/ai-review'
     | '/api/login'
     | '/api/project-location'
-    | '/api/storage'
     | '/.lovable/oauth/consent'
     | '/api/admin/users'
+    | '/api/public/storage'
   id:
     | '__root__'
     | '/'
@@ -155,9 +155,9 @@ export interface FileRouteTypes {
     | '/api/ai-review'
     | '/api/login'
     | '/api/project-location'
-    | '/api/storage'
     | '/.lovable/oauth/consent'
     | '/api/admin/users'
+    | '/api/public/storage'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -169,9 +169,9 @@ export interface RootRouteChildren {
   ApiAiReviewRoute: typeof ApiAiReviewRoute
   ApiLoginRoute: typeof ApiLoginRoute
   ApiProjectLocationRoute: typeof ApiProjectLocationRoute
-  ApiStorageRoute: typeof ApiStorageRoute
   DotlovableOauthConsentRoute: typeof DotlovableOauthConsentRoute
   ApiAdminUsersRoute: typeof ApiAdminUsersRoute
+  ApiPublicStorageRoute: typeof ApiPublicStorageRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -232,13 +232,6 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiProjectLocationRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/api/storage': {
-      id: '/api/storage'
-      path: '/api/storage'
-      fullPath: '/api/storage'
-      preLoaderRoute: typeof ApiStorageRouteImport
-      parentRoute: typeof rootRouteImport
-    }
     '/.lovable/oauth/consent': {
       id: '/.lovable/oauth/consent'
       path: '/.lovable/oauth/consent'
@@ -251,6 +244,13 @@ declare module '@tanstack/react-router' {
       path: '/api/admin/users'
       fullPath: '/api/admin/users'
       preLoaderRoute: typeof ApiAdminUsersRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/public/storage': {
+      id: '/api/public/storage'
+      path: '/api/public/storage'
+      fullPath: '/api/public/storage'
+      preLoaderRoute: typeof ApiPublicStorageRouteImport
       parentRoute: typeof rootRouteImport
     }
   }
@@ -266,9 +266,9 @@ const rootRouteChildren: RootRouteChildren = {
   ApiAiReviewRoute: ApiAiReviewRoute,
   ApiLoginRoute: ApiLoginRoute,
   ApiProjectLocationRoute: ApiProjectLocationRoute,
-  ApiStorageRoute: ApiStorageRoute,
   DotlovableOauthConsentRoute: DotlovableOauthConsentRoute,
   ApiAdminUsersRoute: ApiAdminUsersRoute,
+  ApiPublicStorageRoute: ApiPublicStorageRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

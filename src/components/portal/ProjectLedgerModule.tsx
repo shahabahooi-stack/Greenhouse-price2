@@ -119,11 +119,11 @@ export function ProjectLedgerModule({ role }: { role: AppRole }) {
     const blob = new Blob(["\uFEFF" + [head.join(","), ...lines].join("\n")], { type: "text/csv;charset=utf-8" });
     const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = name; a.click();
   }
+  const [preview, setPreview] = useState<{ url: string; pdf: boolean } | null>(null);
   async function openAttachment(path: string) {
-    const w = window.open("", "_blank");
     const url = await fileUrlViaServer("finance-docs", path);
-    if (!url) { w?.close(); return setError("پیوست باز نشد."); }
-    if (w) w.location.href = url; else window.location.href = url;
+    if (!url) return setError("پیوست باز نشد.");
+    setPreview({ url, pdf: path.toLowerCase().endsWith(".pdf") });
   }
 
   async function exportAll() {
@@ -139,6 +139,14 @@ export function ProjectLedgerModule({ role }: { role: AppRole }) {
 
   return (
     <div className="space-y-4" dir="rtl">
+      {preview && (
+        <div className="fixed inset-0 z-50 flex flex-col bg-background/95 p-3" onClick={() => setPreview(null)}>
+          <div className="mb-2 flex gap-3"><button type="button" className="rounded border px-3 py-1 text-sm">بستن</button>
+            <a href={preview.url} download onClick={(e) => e.stopPropagation()} className="rounded border px-3 py-1 text-sm">دانلود</a></div>
+          {preview.pdf ? <iframe title="پیوست" src={preview.url} className="flex-1 rounded border bg-card" />
+            : <img src={preview.url} alt="پیوست" className="mx-auto max-h-full max-w-full object-contain" />}
+        </div>
+      )}
       <div className="flex flex-wrap items-center gap-2">
         <h1 className="text-xl font-bold">مستندات مالی پروژه‌ها</h1>
         <select className={sel} value={projectId} onChange={(e) => setProjectId(e.target.value)}>
