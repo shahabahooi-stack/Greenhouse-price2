@@ -507,6 +507,171 @@ export type Database = {
         }
         Relationships: []
       }
+      supplier_quotes: {
+        Row: {
+          brand: string
+          created_at: string
+          created_by: string | null
+          id: string
+          includes_vat: boolean
+          item_key: string
+          item_title: string
+          notes: string
+          payment_terms: string
+          project_id: string | null
+          quote_date: string
+          section: string
+          selected_at: string | null
+          selected_by: string | null
+          shipping_per_unit_toman: number
+          supplier_id: string
+          unit: string
+          unit_price_toman: number
+          valid_until: string
+        }
+        Insert: {
+          brand?: string
+          created_at?: string
+          created_by?: string | null
+          id?: string
+          includes_vat?: boolean
+          item_key: string
+          item_title: string
+          notes?: string
+          payment_terms?: string
+          project_id?: string | null
+          quote_date?: string
+          section?: string
+          selected_at?: string | null
+          selected_by?: string | null
+          shipping_per_unit_toman?: number
+          supplier_id: string
+          unit: string
+          unit_price_toman: number
+          valid_until: string
+        }
+        Update: {
+          brand?: string
+          created_at?: string
+          created_by?: string | null
+          id?: string
+          includes_vat?: boolean
+          item_key?: string
+          item_title?: string
+          notes?: string
+          payment_terms?: string
+          project_id?: string | null
+          quote_date?: string
+          section?: string
+          selected_at?: string | null
+          selected_by?: string | null
+          shipping_per_unit_toman?: number
+          supplier_id?: string
+          unit?: string
+          unit_price_toman?: number
+          valid_until?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "supplier_quotes_project_id_fkey"
+            columns: ["project_id"]
+            isOneToOne: false
+            referencedRelation: "projects"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "supplier_quotes_supplier_id_fkey"
+            columns: ["supplier_id"]
+            isOneToOne: false
+            referencedRelation: "suppliers"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      suppliers: {
+        Row: {
+          account_holder: string
+          address: string
+          bank_name: string
+          brands: string
+          card_number: string
+          categories: string[]
+          city: string
+          contact_person: string
+          created_at: string
+          created_by: string | null
+          economic_code: string
+          email: string
+          id: string
+          is_active: boolean
+          mobile: string
+          name: string
+          national_id: string
+          notes: string
+          payment_terms: string
+          phone: string
+          province: string
+          rating: number
+          sheba: string
+          updated_at: string
+          website: string
+        }
+        Insert: {
+          account_holder?: string
+          address?: string
+          bank_name?: string
+          brands?: string
+          card_number?: string
+          categories?: string[]
+          city?: string
+          contact_person?: string
+          created_at?: string
+          created_by?: string | null
+          economic_code?: string
+          email?: string
+          id?: string
+          is_active?: boolean
+          mobile?: string
+          name: string
+          national_id?: string
+          notes?: string
+          payment_terms?: string
+          phone?: string
+          province?: string
+          rating?: number
+          sheba?: string
+          updated_at?: string
+          website?: string
+        }
+        Update: {
+          account_holder?: string
+          address?: string
+          bank_name?: string
+          brands?: string
+          card_number?: string
+          categories?: string[]
+          city?: string
+          contact_person?: string
+          created_at?: string
+          created_by?: string | null
+          economic_code?: string
+          email?: string
+          id?: string
+          is_active?: boolean
+          mobile?: string
+          name?: string
+          national_id?: string
+          notes?: string
+          payment_terms?: string
+          phone?: string
+          province?: string
+          rating?: number
+          sheba?: string
+          updated_at?: string
+          website?: string
+        }
+        Relationships: []
+      }
       user_roles: {
         Row: {
           created_at: string
