@@ -3,6 +3,7 @@ import { Camera, ImagePlus } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { supabase } from "@/integrations/supabase/client";
+import { uploadViaServer, fileUrlViaServer, fileExt, isAllowedUpload } from "@/lib/storage-proxy";
 import type { Database } from "@/integrations/supabase/types";
 import { formatPersianDate, parsePersianDate, todayPersianDate } from "@/lib/erp-operations";
 import type { AppRole } from "@/integrations/supabase/roles";
@@ -80,14 +81,7 @@ export function SiteDailyLogsModule({ role }: { role: AppRole }) {
     const photoPaths = nextLogs.flatMap((log) => log.photo_paths);
     const signed = await Promise.all(
       photoPaths.map(async (path) => {
-        const { data, error: signedError } = await supabase.storage
-          .from("site-log-photos")
-          .createSignedUrl(path, 60 * 30);
-        if (signedError) {
-          console.error("Unable to create a signed site-log photo URL.", signedError);
-          return [path, ""] as const;
-        }
-        return [path, data.signedUrl] as const;
+        return [path, await fileUrlViaServer("site-log-photos", path)] as const;
       }),
     );
     setSignedPhotos(Object.fromEntries(signed));
@@ -113,20 +107,16 @@ export function SiteDailyLogsModule({ role }: { role: AppRole }) {
       return;
     }
     const invalidFile = files.find(
-      (file) =>
-        !["image/jpeg", "image/png", "image/webp"].includes(file.type) ||
-        file.size > 10 * 1024 * 1024,
-    );
+(file) => !isAllowedUpload(file, false));
     if (invalidFile) {
-      setError("تصاویر باید JPG، PNG یا WebP و حداکثر ۱۰ مگابایت باشند.");
+      setError("فقط عکس با حداکثر ۱۰ مگابایت مجاز است.");
       return;
     }
 
     setBusy(true);
     const logId = globalThis.crypto.randomUUID();
     const paths = files.map((file, index) => {
-      const extension =
-        file.type === "image/png" ? "png" : file.type === "image/webp" ? "webp" : "jpg";
+      const extension = fileExt(file);
       return `${projectId}/${logId}/${index + 1}-${globalThis.crypto.randomUUID()}.${extension}`;
     });
     const { error: insertError } = await supabase.from("site_daily_logs").insert({
@@ -148,11 +138,8 @@ export function SiteDailyLogsModule({ role }: { role: AppRole }) {
     for (const [index, file] of files.entries()) {
       const path = paths[index];
       if (!path) continue;
-      const { error: uploadError } = await supabase.storage
-        .from("site-log-photos")
-        .upload(path, file, { contentType: file.type, cacheControl: "3600", upsert: false });
-      if (uploadError) {
-        console.error("Unable to upload a site daily log photo.", uploadError);
+      const ok = await uploadViaServer("site-log-photos", path, file);
+      if (!ok) {
         if (uploaded.length) {
           const { error: cleanupError } = await supabase.storage
             .from("site-log-photos")
@@ -263,7 +250,7 @@ export function SiteDailyLogsModule({ role }: { role: AppRole }) {
                   <input
                     className="sr-only"
                     type="file"
-                    accept="image/jpeg,image/png,image/webp"
+                    accept="image/*"
                     multiple
                     onChange={(event) => setFiles(Array.from(event.target.files ?? []).slice(0, 6))}
                   />

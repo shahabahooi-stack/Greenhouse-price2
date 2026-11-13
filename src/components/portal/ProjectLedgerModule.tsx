@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useState, type FormEvent } from "react
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { supabase } from "@/integrations/supabase/client";
+import { uploadViaServer, fileUrlViaServer, fileExt, isAllowedUpload } from "@/lib/storage-proxy";
 import type { Database } from "@/integrations/supabase/types";
 import type { AppRole } from "@/integrations/supabase/roles";
 import { formatPersianDate, normalizeDateDigits, parsePersianDate, todayPersianDate } from "@/lib/erp-operations";
@@ -78,14 +79,14 @@ export function ProjectLedgerModule({ role }: { role: AppRole }) {
     const due = form.method === "cheque" ? parsePersianDate(form.due) : null;
     if (!projectId || !date || !amount) return setError("پروژه، تاریخ شمسی معتبر و مبلغ را وارد کنید.");
     if (form.method === "cheque" && !due) return setError("سررسید چک را به تاریخ شمسی وارد کنید.");
-    const bad = files.find((f) => !["image/jpeg", "image/png", "image/webp", "application/pdf"].includes(f.type) || f.size > 10 * 1024 * 1024);
+    const bad = files.find((f) => !isAllowedUpload(f, true));
     if (bad) return setError("پیوست باید عکس یا PDF و حداکثر ۱۰ مگابایت باشد.");
     setBusy(true);
     const paths: string[] = [];
     for (const f of files) {
-      const path = `${projectId}/${crypto.randomUUID()}.${f.name.split(".").pop() || "bin"}`;
-      const { error: ue } = await supabase.storage.from("finance-docs").upload(path, f, { contentType: f.type });
-      if (ue) { setBusy(false); return setError("بارگذاری پیوست انجام نشد؛ اینترنت را بررسی و دوباره تلاش کنید."); }
+      const path = `${projectId}/${crypto.randomUUID()}.${fileExt(f)}`;
+      const ok = await uploadViaServer("finance-docs", path, f);
+      if (!ok) { setBusy(false); return setError("بارگذاری پیوست انجام نشد؛ اینترنت را بررسی و دوباره تلاش کنید."); }
       paths.push(path);
     }
     const { error: e2 } = await supabase.from("project_transactions").insert({
@@ -119,9 +120,10 @@ export function ProjectLedgerModule({ role }: { role: AppRole }) {
     const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = name; a.click();
   }
   async function openAttachment(path: string) {
-    const { data, error: se } = await supabase.storage.from("finance-docs").createSignedUrl(path, 600);
-    if (se || !data) return setError("پیوست باز نشد.");
-    window.open(data.signedUrl, "_blank", "noopener");
+    const w = window.open("", "_blank");
+    const url = await fileUrlViaServer("finance-docs", path);
+    if (!url) { w?.close(); return setError("پیوست باز نشد."); }
+    if (w) w.location.href = url; else window.location.href = url;
   }
 
   async function exportAll() {
@@ -176,7 +178,7 @@ export function ProjectLedgerModule({ role }: { role: AppRole }) {
           {Object.entries(categories).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select>
         <Input className="md:col-span-2" value={form.desc} onChange={(e) => set("desc", e.target.value)} placeholder="توضیح" />
         <label className="flex items-center gap-2 text-xs text-muted-foreground md:col-span-2">پیوست رسید/فاکتور (عکس یا PDF):
-          <input type="file" multiple accept="image/jpeg,image/png,image/webp,application/pdf" onChange={(e) => setFiles(Array.from(e.target.files ?? []).slice(0, 5))} /></label>
+          <input type="file" multiple accept="image/*,application/pdf" onChange={(e) => setFiles(Array.from(e.target.files ?? []).slice(0, 5))} /></label>
         <Button type="submit" disabled={busy}>{busy ? "در حال ثبت…" : "ثبت سند"}</Button>
       </form>
 
