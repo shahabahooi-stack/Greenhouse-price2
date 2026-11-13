@@ -9,7 +9,7 @@ describe("portal role access", () => {
   it("reserves audit, pricing, and user administration for admins", () => {
     for (const role of appRoles) {
       expect(canAccessModule(role, "dashboard")).toBe(true);
-      expect(canAccessModule(role, "calculator")).toBe(true);
+      expect(canAccessModule(role, "calculator")).toBe(role !== "accountant");
       expect(canAccessModule(role, "projects")).toBe(true);
       expect(canAccessModule(role, "activity")).toBe(role === "admin");
       expect(canAccessModule(role, "pricing")).toBe(role === "admin");
