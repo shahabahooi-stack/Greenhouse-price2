@@ -17,6 +17,7 @@ import { registerAppServiceWorker } from "../lib/pwa-register";
 import { supabase } from "@/integrations/supabase/client";
 import { PortalAuthProvider, type PortalAuth } from "@/components/portal/auth-context";
 import { CustomCursor } from "@/components/CustomCursor";
+import { defaultModulePermissions, isAccessModule } from "@/integrations/supabase/roles";
 
 function NotFoundComponent() {
   return (
@@ -118,11 +119,42 @@ export const Route = createRootRouteWithContext<{
 
     const { data: profile, error: profileError } = await supabase
       .from("profiles")
-      .select("display_name")
+      .select("display_name,status,avatar_path")
       .eq("user_id", sessionData.session.user.id)
       .maybeSingle();
     if (profileError) {
       console.error("Unable to read the current user's profile.", profileError);
+      throw new Error("وضعیت پرسنلی بارگیری نشد؛ اتصال دیتابیس را بررسی کنید.");
+    }
+    if (profile?.status === "suspended") {
+      throw redirect({ to: "/login", search: { next: location.href, reason: "suspended" } });
+    }
+
+    const { data: permissionRows, error: permissionError } = await supabase
+      .from("user_module_permissions")
+      .select("module,allowed")
+      .eq("user_id", sessionData.session.user.id);
+    if (permissionError) {
+      console.error("Unable to read the current user's module permissions.", permissionError);
+      throw new Error("دسترسی‌های سامانه بارگیری نشد؛ صفحه را تازه‌سازی کنید.");
+    }
+    const permissions = defaultModulePermissions(assignment.role);
+    for (const permission of permissionRows ?? []) {
+      if (isAccessModule(permission.module)) permissions[permission.module] = permission.allowed;
+    }
+
+    const legacyPhoto = sessionData.session.user.user_metadata?.["profile_photo"];
+    let profilePhoto =
+      typeof legacyPhoto === "string" && legacyPhoto.startsWith("data:image/") ? legacyPhoto : "";
+    if (profile?.avatar_path) {
+      const { data: photo, error: photoError } = await supabase.storage
+        .from("profile-photos")
+        .createSignedUrl(profile.avatar_path, 60 * 60 * 24);
+      if (photoError) {
+        console.error("Unable to create the current user's profile photo URL.", photoError);
+      } else {
+        profilePhoto = photo.signedUrl;
+      }
     }
 
     return {
@@ -131,6 +163,8 @@ export const Route = createRootRouteWithContext<{
         email: sessionData.session.user.email ?? "",
         displayName: profile?.display_name || sessionData.session.user.email || "",
         role: assignment.role,
+        permissions,
+        profilePhoto,
       },
     };
   },

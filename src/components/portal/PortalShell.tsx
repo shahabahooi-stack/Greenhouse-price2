@@ -1,7 +1,6 @@
-import { useState, type ReactNode } from "react";
+import { useEffect, useState, type ChangeEvent, type ReactNode } from "react";
 import { Link } from "@tanstack/react-router";
 import {
-  Activity,
   Calculator,
   ChartNoAxesCombined,
   FolderKanban,
@@ -16,19 +15,18 @@ import { Button } from "@/components/ui/button";
 import companyLogo from "@/assets/proforma/company-logo.png.asset.json";
 import { supabase } from "@/integrations/supabase/client";
 import {
-  canAccessModule,
+  canAccessModuleForUser,
   roleLabels,
   type AppRole,
   type PortalModule,
 } from "@/integrations/supabase/roles";
 import type { PortalAuth } from "./auth-context";
-import { FloatingStaffChat } from "./PortalModules";
+import { FloatingStaffChat, saveProfilePhoto } from "./PortalModules";
 
 const navigation: { id: PortalModule; label: string; icon: typeof Calculator }[] = [
   { id: "dashboard", label: "داشبورد و گزارش‌ها", icon: ChartNoAxesCombined },
   { id: "calculator", label: "متره و محاسبات", icon: Calculator },
   { id: "projects", label: "پروژه‌ها و کارفرمایان", icon: FolderKanban },
-  { id: "activity", label: "رصد فعالیت‌ها", icon: Activity },
   { id: "pricing", label: "مدیریت قیمت‌های پایه", icon: Tags },
   { id: "users", label: "کاربران و پرسنل", icon: Users },
   { id: "logistics", label: "لجستیک و بارگیری", icon: Truck },
@@ -46,7 +44,26 @@ export function PortalShell({
   children: ReactNode;
 }) {
   const [logoutError, setLogoutError] = useState("");
-  const visibleNavigation = navigation.filter((item) => canAccessModule(auth.role, item.id));
+  const [profilePhoto, setProfilePhoto] = useState(auth.profilePhoto ?? "");
+  const [profilePhotoBusy, setProfilePhotoBusy] = useState(false);
+  const [profilePhotoError, setProfilePhotoError] = useState("");
+  const visibleNavigation = navigation.filter((item) =>
+    canAccessModuleForUser(auth.role, item.id, auth.permissions),
+  );
+
+  useEffect(() => {
+    setProfilePhoto(auth.profilePhoto ?? "");
+  }, [auth.profilePhoto]);
+
+  useEffect(() => {
+    const updatePhoto = (event: Event) => {
+      if (event instanceof CustomEvent && typeof event.detail === "string") {
+        setProfilePhoto(event.detail);
+      }
+    };
+    window.addEventListener("portal-profile-photo-updated", updatePhoto);
+    return () => window.removeEventListener("portal-profile-photo-updated", updatePhoto);
+  }, []);
 
   async function logout() {
     setLogoutError("");
@@ -57,6 +74,29 @@ export function PortalShell({
       return;
     }
     window.location.assign("/login");
+  }
+
+  async function updateProfilePhoto(event: ChangeEvent<HTMLInputElement>) {
+    const input = event.currentTarget;
+    const file = input.files?.[0];
+    input.value = "";
+    if (!file) return;
+    setProfilePhotoError("");
+    setProfilePhotoBusy(true);
+    try {
+      const signedPhoto = await saveProfilePhoto(file, auth.userId);
+      setProfilePhoto(signedPhoto);
+      window.dispatchEvent(
+        new CustomEvent("portal-profile-photo-updated", { detail: signedPhoto }),
+      );
+    } catch (cause) {
+      console.error("Unable to save the portal user's profile photo.", cause);
+      setProfilePhotoError(
+        cause instanceof Error ? cause.message : "ذخیرهٔ تصویر پرسنلی انجام نشد.",
+      );
+    } finally {
+      setProfilePhotoBusy(false);
+    }
   }
 
   const navItems = visibleNavigation.map(({ id, label, icon: Icon }) => (
@@ -92,6 +132,24 @@ export function PortalShell({
             </div>
           </div>
           <div className="flex min-w-0 items-center gap-3">
+            <label
+              className="relative flex size-9 shrink-0 cursor-pointer items-center justify-center overflow-hidden rounded-full bg-secondary text-sm font-bold text-muted-foreground focus-within:ring-2 focus-within:ring-primary"
+              title="برای تغییر تصویر پرسنلی کلیک کنید"
+            >
+              {profilePhoto ? (
+                <img src={profilePhoto} alt="" className="size-full object-cover" />
+              ) : (
+                <span aria-hidden="true">{auth.displayName.slice(0, 1) || "؟"}</span>
+              )}
+              <input
+                type="file"
+                accept="image/*"
+                aria-label="تغییر تصویر پرسنلی"
+                disabled={profilePhotoBusy}
+                onChange={(event) => void updateProfilePhoto(event)}
+                className="absolute inset-0 size-full cursor-pointer opacity-0"
+              />
+            </label>
             <div className="hidden text-left sm:block">
               <p className="max-w-48 truncate text-sm font-semibold">{auth.displayName}</p>
               <p className="text-xs text-muted-foreground">{roleLabels[auth.role]}</p>
@@ -118,7 +176,7 @@ export function PortalShell({
           </div>
           <nav
             aria-label="ناوبری اصلی"
-            className="flex max-h-[calc(100vh-160px)] flex-1 flex-col gap-1 overflow-y-auto scrollbar-thin"
+            className="flex max-h-[calc(100vh-140px)] flex-1 flex-col gap-1 overflow-y-auto pr-1 pl-1 scrollbar-thin"
           >
             {navItems}
           </nav>
@@ -129,12 +187,12 @@ export function PortalShell({
         <main className="min-w-0 px-4 py-5 sm:px-6 lg:px-8 lg:py-7">{children}</main>
       </div>
       <FloatingStaffChat />
-      {logoutError && (
+      {(logoutError || profilePhotoError) && (
         <p
           role="alert"
           className="fixed bottom-4 left-4 z-50 rounded-lg bg-destructive px-4 py-3 text-sm text-destructive-foreground shadow-lg"
         >
-          {logoutError}
+          {logoutError || profilePhotoError}
         </p>
       )}
     </div>

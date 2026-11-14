@@ -144,28 +144,55 @@ export type Database = {
       }
       profiles: {
         Row: {
+          avatar_path: string | null
           created_at: string
           display_name: string
           email: string
+          status: "active" | "suspended"
           updated_at: string
           user_id: string
           username: string
         }
         Insert: {
+          avatar_path?: string | null
           created_at?: string
           display_name?: string
           email: string
+          status?: "active" | "suspended"
           updated_at?: string
           user_id: string
           username: string
         }
         Update: {
+          avatar_path?: string | null
           created_at?: string
           display_name?: string
           email?: string
+          status?: "active" | "suspended"
           updated_at?: string
           user_id?: string
           username?: string
+        }
+        Relationships: []
+      }
+      user_module_permissions: {
+        Row: {
+          allowed: boolean
+          module: string
+          updated_at: string
+          user_id: string
+        }
+        Insert: {
+          allowed: boolean
+          module: string
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          allowed?: boolean
+          module?: string
+          updated_at?: string
+          user_id?: string
         }
         Relationships: []
       }

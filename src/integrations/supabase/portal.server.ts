@@ -2,7 +2,14 @@ import { createClient, type User } from "@supabase/supabase-js";
 import { z } from "zod";
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import type { Database } from "@/integrations/supabase/types";
-import { appRoles, type AppRole } from "@/integrations/supabase/roles";
+import {
+  appRoles,
+  canAccessModule,
+  defaultModulePermissions,
+  isAccessModule,
+  portalModules,
+  type AppRole,
+} from "@/integrations/supabase/roles";
 
 const credentialsSchema = z.object({
   identifier: z.string().trim().min(1).max(254),
@@ -30,7 +37,8 @@ const updateUserSchema = z.object({
   userId: z.string().uuid(),
   role: z.enum(appRoles).optional(),
   displayName: z.string().trim().min(1).max(100).optional(),
-  action: z.enum(["approve", "reset_password"]).optional(),
+  permissions: z.record(z.enum(portalModules), z.boolean()).optional(),
+  action: z.enum(["approve", "reset_password", "suspend", "activate"]).optional(),
 });
 const deleteUserSchema = z.object({ userId: z.string().uuid() });
 
@@ -150,6 +158,18 @@ export async function handlePortalLogin(request: Request) {
     console.error("Unable to check approval status during login.", roleError);
     return json({ error: "بررسی وضعیت تأیید حساب ممکن نیست." }, 503);
   }
+  const { data: profileStatus, error: profileStatusError } = await supabaseAdmin
+    .from("profiles")
+    .select("status")
+    .eq("user_id", data.user.id)
+    .maybeSingle();
+  if (profileStatusError) {
+    console.error("Unable to check the portal account status during login.", profileStatusError);
+    return json({ error: "وضعیت حساب کاربری بررسی نشد." }, 503);
+  }
+  if (profileStatus?.status === "suspended") {
+    return json({ error: "دسترسی این حساب توسط مدیر سامانه تعلیق شده است." }, 403);
+  }
   if (!assignment) {
     return json({
       error: "حساب شما در انتظار تأیید مدیر سامانه است.",
@@ -183,6 +203,22 @@ export async function authorizePortalUser(request: Request): Promise<Authorizati
     return { ok: false, response: json({ error: "نشست معتبر نیست؛ دوباره وارد شوید." }, 401) };
   }
 
+  const { data: profile, error: profileError } = await supabaseAdmin
+    .from("profiles")
+    .select("status")
+    .eq("user_id", userData.user.id)
+    .maybeSingle();
+  if (profileError) {
+    console.error("Unable to check the portal account status.", profileError);
+    return { ok: false, response: json({ error: "وضعیت حساب کاربری بررسی نشد." }, 503) };
+  }
+  if (!profile || profile.status === "suspended") {
+    return {
+      ok: false,
+      response: json({ error: "دسترسی این حساب فعال نیست." }, 403),
+    };
+  }
+
   const { data: assignment, error: roleError } = await supabaseAdmin
     .from("user_roles")
     .select("role")
@@ -214,6 +250,30 @@ async function authorizePortalAdmin(request: Request): Promise<Authorization> {
   return authorization;
 }
 
+async function hasOtherAdmin(userId: string) {
+  const { data: admins, error: roleError } = await supabaseAdmin
+    .from("user_roles")
+    .select("user_id")
+    .eq("role", "admin")
+    .neq("user_id", userId);
+  if (roleError) {
+    console.error("Unable to check for another portal administrator.", roleError);
+    throw new Error("وضعیت مدیران دیگر بررسی نشد.");
+  }
+  if (!admins?.length) return false;
+  const { data: activeAdmins, error: profileError } = await supabaseAdmin
+    .from("profiles")
+    .select("user_id")
+    .in("user_id", admins.map((admin) => admin.user_id))
+    .eq("status", "active")
+    .limit(1);
+  if (profileError) {
+    console.error("Unable to check active portal administrators.", profileError);
+    throw new Error("وضعیت مدیران دیگر بررسی نشد.");
+  }
+  return (activeAdmins?.length ?? 0) > 0;
+}
+
 async function logAdminAction(
   actor: User,
   action: string,
@@ -239,32 +299,63 @@ export async function handleAdminUsers(request: Request) {
   if (!authorization.ok) return authorization.response;
 
   if (request.method === "GET") {
-    const [{ data: profiles, error: profileError }, { data: roles, error: rolesError }] =
+    const [
+      { data: profiles, error: profileError },
+      { data: roles, error: rolesError },
+      { data: permissionRows, error: permissionError },
+    ] =
       await Promise.all([
         supabaseAdmin
           .from("profiles")
-          .select("user_id,email,username,display_name,created_at")
+          .select("user_id,email,username,display_name,created_at,status,avatar_path")
           .order("created_at", { ascending: false }),
         supabaseAdmin.from("user_roles").select("user_id,role"),
+        supabaseAdmin.from("user_module_permissions").select("user_id,module,allowed"),
       ]);
-    if (profileError || rolesError) {
-      console.error("Unable to load portal user records.", profileError ?? rolesError);
+    if (profileError || rolesError || permissionError) {
+      console.error(
+        "Unable to load portal user records.",
+        profileError ?? rolesError ?? permissionError,
+      );
       return json({ error: "فهرست کاربران بارگیری نشد." }, 503);
     }
     const roleByUser = new Map(roles.map((item) => [item.user_id, item.role]));
+    const permissionsByUser = new Map<string, Map<string, boolean>>();
+    for (const permission of permissionRows ?? []) {
+      const current = permissionsByUser.get(permission.user_id) ?? new Map<string, boolean>();
+      if (isAccessModule(permission.module)) current.set(permission.module, permission.allowed);
+      permissionsByUser.set(permission.user_id, current);
+    }
     const users: {
       user_id: string;
       email: string;
       username: string;
       display_name: string;
       created_at: string;
+      status: "active" | "suspended";
+      avatar_path: string | null;
       role: AppRole | null;
       requested_role: AppRole | null;
+      permissions: ReturnType<typeof defaultModulePermissions>;
     }[] = profiles.map((profile) => ({
-        ...profile,
-        role: roleByUser.get(profile.user_id) ?? null,
-        requested_role: null,
-      }));
+      ...profile,
+      role: roleByUser.get(profile.user_id) ?? null,
+      requested_role: null,
+      permissions: (() => {
+        const role = roleByUser.get(profile.user_id) ?? null;
+        const permissions = defaultModulePermissions(role);
+        const saved = permissionsByUser.get(profile.user_id);
+        if (saved && role !== "admin") {
+          for (const module of portalModules) {
+            const allowed = saved.get(module);
+            if (allowed !== undefined) {
+              permissions[module] = allowed && canAccessModule(role, module);
+            }
+          }
+        }
+        return permissions;
+      })(),
+    }));
     const pendingUsers = users.filter((user) => user.role === null);
     const pendingMetadata = await Promise.all(
       pendingUsers.map(async (user) => {
@@ -308,8 +399,8 @@ export async function handleAdminUsers(request: Request) {
       return json({ error: "درخواست ویرایش کاربر معتبر نیست." }, 400);
     }
     const parsed = updateUserSchema.safeParse(payload);
-    if (!parsed.success) return json({ error: "کاربر، نام یا نقش معتبر نیست." }, 400);
-    const { userId, role, displayName, action } = parsed.data;
+    if (!parsed.success) return json({ error: "کاربر، نام، نقش یا دسترسی معتبر نیست." }, 400);
+    const { userId, role, displayName, permissions, action } = parsed.data;
     if (action === "reset_password") {
       const { data: profile, error: profileError } = await supabaseAdmin
         .from("profiles")
@@ -330,8 +421,51 @@ export async function handleAdminUsers(request: Request) {
       return json({ success: true });
     }
 
-    if (!role && !displayName) {
-      return json({ error: "برای ویرایش، نام یا نقش کاربر را مشخص کنید." }, 400);
+    if (action === "suspend" || action === "activate") {
+      if (action === "suspend" && userId === authorization.user.id) {
+        return json({ error: "مدیر ارشد نمی‌تواند حساب خودش را تعلیق کند." }, 409);
+      }
+      const { data: targetRole, error: targetRoleError } = await supabaseAdmin
+        .from("user_roles")
+        .select("role")
+        .eq("user_id", userId)
+        .maybeSingle();
+      if (targetRoleError) {
+        console.error("Unable to read the target role before changing account status.", targetRoleError);
+        return json({ error: "نقش کاربر پیش از تغییر وضعیت خوانده نشد." }, 503);
+      }
+      if (action === "suspend" && targetRole?.role === "admin") {
+        try {
+          if (!(await hasOtherAdmin(userId))) {
+            return json({ error: "تعلیق آخرین مدیر ارشد ممکن نیست." }, 409);
+          }
+        } catch {
+          return json({ error: "وضعیت مدیران دیگر بررسی نشد." }, 503);
+        }
+      }
+      const status = action === "suspend" ? "suspended" : "active";
+      const { data: updatedProfile, error: statusError } = await supabaseAdmin
+        .from("profiles")
+        .update({ status })
+        .eq("user_id", userId)
+        .select("user_id")
+        .maybeSingle();
+      if (statusError) {
+        console.error("Unable to change a portal user's account status.", statusError);
+        return json({ error: "تغییر وضعیت حساب کاربر ذخیره نشد." }, 503);
+      }
+      if (!updatedProfile) return json({ error: "کاربر موردنظر پیدا نشد." }, 404);
+      await logAdminAction(
+        authorization.user,
+        action === "suspend" ? "user_suspended" : "user_activated",
+        userId,
+        { status },
+      );
+      return json({ success: true });
+    }
+
+    if (!role && !displayName && !permissions) {
+      return json({ error: "برای ویرایش، نام، نقش یا دسترسی کاربر را مشخص کنید." }, 400);
     }
     if (userId === authorization.user.id && role && role !== "admin") {
       return json({ error: "نقش مدیر ارشد خودتان را نمی‌توانید حذف کنید." }, 409);
@@ -339,7 +473,7 @@ export async function handleAdminUsers(request: Request) {
 
     const { data: profile, error: profileError } = await supabaseAdmin
       .from("profiles")
-      .select("user_id")
+      .select("user_id,status")
       .eq("user_id", userId)
       .maybeSingle();
     if (profileError) {
@@ -379,11 +513,50 @@ export async function handleAdminUsers(request: Request) {
         return json({ error: "تغییر نقش ذخیره نشد." }, 503);
       }
     }
+    if (action === "approve" && profile.status !== "active") {
+      const { error: statusError } = await supabaseAdmin
+        .from("profiles")
+        .update({ status: "active" })
+        .eq("user_id", userId);
+      if (statusError) {
+        console.error("Unable to activate an approved portal user.", statusError);
+        return json({ error: "حساب تأییدشده فعال نشد." }, 503);
+      }
+    }
+    if (permissions) {
+      const effectiveRole = role ?? target?.role ?? null;
+      const rows = portalModules.map((module) => ({
+        user_id: userId,
+        module,
+        allowed:
+          effectiveRole === "admin" ||
+          (permissions[module] && canAccessModule(effectiveRole, module)),
+        updated_at: new Date().toISOString(),
+      }));
+      const { error: permissionWriteError } = await supabaseAdmin
+        .from("user_module_permissions")
+        .upsert(rows, { onConflict: "user_id,module" });
+      if (permissionWriteError) {
+        console.error("Unable to save per-user portal module permissions.", permissionWriteError);
+        return json({ error: "دسترسی‌های فردی ذخیره نشدند؛ سایر تغییرات را بررسی کنید." }, 503);
+      }
+    }
 
     await logAdminAction(authorization.user, action === "approve" ? "user_approved" : "user_updated", userId, {
       ...(target?.role ? { from: target.role } : {}),
       ...(role ? { to: role } : {}),
       ...(displayName ? { display_name: displayName } : {}),
+      ...(permissions
+        ? {
+            permissions: portalModules.map((module) => ({
+              module,
+              allowed:
+                (role ?? target?.role) === "admin" ||
+                (permissions[module] &&
+                  canAccessModule(role ?? target?.role ?? null, module)),
+            })),
+          }
+        : {}),
     });
     return json({ success: true });
   }
@@ -404,7 +577,7 @@ export async function handleAdminUsers(request: Request) {
 
     const { data: profile, error: profileError } = await supabaseAdmin
       .from("profiles")
-      .select("email")
+      .select("email,avatar_path")
       .eq("user_id", userId)
       .maybeSingle();
     if (profileError) {
@@ -413,6 +586,25 @@ export async function handleAdminUsers(request: Request) {
     }
     if (!profile) return json({ error: "کاربر موردنظر پیدا نشد." }, 404);
 
+    const { data: targetRole, error: targetRoleError } = await supabaseAdmin
+      .from("user_roles")
+      .select("role")
+      .eq("user_id", userId)
+      .maybeSingle();
+    if (targetRoleError) {
+      console.error("Unable to read the target role before deletion.", targetRoleError);
+      return json({ error: "نقش کاربر پیش از حذف خوانده نشد." }, 503);
+    }
+    if (targetRole?.role === "admin") {
+      try {
+        if (!(await hasOtherAdmin(userId))) {
+          return json({ error: "حذف آخرین مدیر ارشد ممکن نیست." }, 409);
+        }
+      } catch {
+        return json({ error: "وضعیت مدیران دیگر بررسی نشد." }, 503);
+      }
+    }
+
     await logAdminAction(authorization.user, "user_access_revoked", userId, {
       email: profile.email,
     });
@@ -420,6 +612,15 @@ export async function handleAdminUsers(request: Request) {
     if (deleteError) {
       console.error("Unable to delete a portal user.", deleteError);
       return json({ error: "حذف دسترسی کاربر انجام نشد." }, 503);
+    }
+    if (profile.avatar_path) {
+      const { error: photoDeleteError } = await supabaseAdmin.storage
+        .from("profile-photos")
+        .remove([profile.avatar_path]);
+      if (photoDeleteError) {
+        console.error("Unable to clean up a deleted portal user's profile photo.", photoDeleteError);
+        return json({ error: "حساب کاربر حذف شد، اما پاک‌سازی تصویر پرسنلی انجام نشد." }, 503);
+      }
     }
     return json({ success: true });
   }

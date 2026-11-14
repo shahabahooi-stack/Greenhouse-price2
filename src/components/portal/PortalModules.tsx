@@ -28,9 +28,20 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { supabase } from "@/integrations/supabase/client";
-import { appRoles, roleLabels, type AppRole } from "@/integrations/supabase/roles";
+import {
+  appRoles,
+  canAccessModule,
+  canAccessModuleForUser,
+  defaultModulePermissions,
+  moduleLabels,
+  portalModules,
+  roleLabels,
+  type AppRole,
+  type ModulePermissions,
+} from "@/integrations/supabase/roles";
 import type { Database } from "@/integrations/supabase/types";
 import type { PortalAuth } from "./auth-context";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 
 type Project = {
   id: string;
@@ -191,7 +202,9 @@ function formatFileSize(size: number) {
 
 function StaffChat({ onClose }: { onClose: () => void }) {
   const [messagesByConversation, setMessagesByConversation] = useState<Record<string, ChatMessage[]>>({});
-  const [members, setMembers] = useState<{ id: string; name: string; username: string }[]>([]);
+  const [members, setMembers] = useState<
+    { id: string; name: string; username: string; avatarUrl?: string }[]
+  >([]);
   const [onlineUsers, setOnlineUsers] = useState<string[]>([]);
   const [activeConversation, setActiveConversation] = useState<string>("general");
   const [mobileChatOpen, setMobileChatOpen] = useState(false);
@@ -203,7 +216,7 @@ function StaffChat({ onClose }: { onClose: () => void }) {
   const [searchOpen, setSearchOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState("");
   const [lightboxUrl, setLightboxUrl] = useState("");
-  const [user, setUser] = useState<{ id: string; name: string } | null>(null);
+  const [user, setUser] = useState<{ id: string; name: string; avatarUrl?: string } | null>(null);
   const [channel, setChannel] = useState<ReturnType<typeof supabase.channel> | null>(null);
   const [connecting, setConnecting] = useState(true);
   const [sending, setSending] = useState(false);
@@ -239,6 +252,7 @@ function StaffChat({ onClose }: { onClose: () => void }) {
         return;
       }
       const metadata = data.user.user_metadata;
+      const legacyPhoto = metadata?.["profile_photo"];
       setUser({
         id: data.user.id,
         name:
@@ -246,25 +260,50 @@ function StaffChat({ onClose }: { onClose: () => void }) {
           (typeof metadata?.['full_name'] === "string" && metadata['full_name']) ||
           data.user.email ||
           "همکار",
+        ...(typeof legacyPhoto === "string" && legacyPhoto.startsWith("data:image/")
+          ? { avatarUrl: legacyPhoto }
+          : {}),
       });
       void supabase
         .from("profiles")
-        .select("user_id,display_name,username")
+        .select("user_id,display_name,username,avatar_path")
+        .eq("status", "active")
         .order("display_name", { ascending: true })
-        .then(({ data: profiles, error: profileError }) => {
+        .then(async ({ data: profiles, error: profileError }) => {
           if (!active) return;
           if (profileError) {
             console.error("Unable to load staff chat colleagues.", profileError);
             setError("فهرست همکاران برای گفت‌وگو بارگیری نشد.");
             return;
           }
+          const enrichedProfiles = await Promise.all(
+            (profiles ?? []).map(async (profile) => {
+              if (!profile.avatar_path) return { ...profile, avatarUrl: "" };
+              const { data: signedPhoto, error: photoError } = await supabase.storage
+                .from("profile-photos")
+                .createSignedUrl(profile.avatar_path, 60 * 60 * 24);
+              if (photoError) {
+                console.error("Unable to sign a staff chat profile photo.", photoError);
+                return { ...profile, avatarUrl: "" };
+              }
+              return { ...profile, avatarUrl: signedPhoto.signedUrl };
+            }),
+          );
+          if (!active) return;
+          const ownProfile = enrichedProfiles.find((profile) => profile.user_id === data.user.id);
+          if (ownProfile?.avatarUrl) {
+            setUser((current) =>
+              current ? { ...current, avatarUrl: ownProfile.avatarUrl } : current,
+            );
+          }
           setMembers(
-            (profiles ?? [])
+            enrichedProfiles
               .filter((profile) => profile.user_id !== data.user.id)
               .map((profile) => ({
                 id: profile.user_id,
                 name: profile.display_name || profile.username || "همکار",
                 username: profile.username || "",
+                ...(profile.avatarUrl ? { avatarUrl: profile.avatarUrl } : {}),
               })),
           );
         });
@@ -272,6 +311,18 @@ function StaffChat({ onClose }: { onClose: () => void }) {
     return () => {
       active = false;
     };
+  }, []);
+
+  useEffect(() => {
+    const updatePhoto = (event: Event) => {
+      if (event instanceof CustomEvent && typeof event.detail === "string") {
+        setUser((current) =>
+          current ? { ...current, avatarUrl: event.detail } : current,
+        );
+      }
+    };
+    window.addEventListener("portal-profile-photo-updated", updatePhoto);
+    return () => window.removeEventListener("portal-profile-photo-updated", updatePhoto);
   }, []);
 
   useEffect(() => {
@@ -705,8 +756,12 @@ function StaffChat({ onClose }: { onClose: () => void }) {
                       activeConversation === member.id ? "bg-primary/10 text-primary" : ""
                     }`}
                   >
-                    <span className="relative flex size-10 shrink-0 items-center justify-center rounded-full bg-secondary text-muted-foreground">
-                      <UserRound className="size-5" />
+                    <span className="relative flex size-10 shrink-0 items-center justify-center overflow-hidden rounded-full bg-secondary text-muted-foreground">
+                      {member.avatarUrl ? (
+                        <img src={member.avatarUrl} alt="" className="size-full object-cover" />
+                      ) : (
+                        <UserRound className="size-5" />
+                      )}
                       <span className={`absolute bottom-0 left-0 size-2.5 rounded-full border-2 border-card ${isOnline ? "bg-emerald-500" : "bg-muted-foreground/30"}`} />
                     </span>
                     <span className="min-w-0 flex-1">
@@ -731,8 +786,14 @@ function StaffChat({ onClose }: { onClose: () => void }) {
             >
               <ArrowRight className="size-4" />
             </Button>
-            <span className="flex size-9 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-primary">
-              {activeMember ? <UserRound className="size-5" /> : <Users className="size-5" />}
+            <span className="flex size-9 shrink-0 items-center justify-center overflow-hidden rounded-xl bg-primary/10 text-primary">
+              {activeMember?.avatarUrl ? (
+                <img src={activeMember.avatarUrl} alt="" className="size-full object-cover" />
+              ) : activeMember ? (
+                <UserRound className="size-5" />
+              ) : (
+                <Users className="size-5" />
+              )}
             </span>
             <div className="min-w-0 flex-1">
               <p className="truncate text-sm font-bold">
@@ -794,19 +855,30 @@ function StaffChat({ onClose }: { onClose: () => void }) {
             ) : (
               visibleMessages.map((message) => {
                 const ownMessage = message.authorId === user?.id;
+                const authorAvatar = ownMessage
+                  ? user?.avatarUrl
+                  : members.find((member) => member.id === message.authorId)?.avatarUrl;
                 return (
                   <div
                     key={message.id}
                     className={`flex max-w-full items-end gap-2 ${ownMessage ? "self-start" : "self-end"}`}
                   >
-                    <span
-                      aria-hidden="true"
-                      className={`flex size-7 shrink-0 items-center justify-center rounded-full text-[10px] font-bold ${
-                        ownMessage ? "bg-[#1e3a2b] text-white" : "bg-secondary text-muted-foreground"
-                      }`}
-                    >
-                      {initials(message.authorName)}
-                    </span>
+                    {authorAvatar ? (
+                      <img
+                        src={authorAvatar}
+                        alt=""
+                        className="size-7 shrink-0 rounded-full object-cover"
+                      />
+                    ) : (
+                      <span
+                        aria-hidden="true"
+                        className={`flex size-7 shrink-0 items-center justify-center rounded-full text-[10px] font-bold ${
+                          ownMessage ? "bg-[#1e3a2b] text-white" : "bg-secondary text-muted-foreground"
+                        }`}
+                      >
+                        {initials(message.authorName)}
+                      </span>
+                    )}
                     <article
                       className={`max-w-[min(80%,300px)] rounded-2xl px-3 py-2.5 shadow-sm ${
                         ownMessage
@@ -1065,7 +1137,7 @@ export function FloatingStaffChat() {
   );
 }
 
-function createProfilePhoto(file: File): Promise<string> {
+function createProfilePhoto(file: File): Promise<Blob> {
   return new Promise((resolve, reject) => {
     const reader = new FileReader();
     reader.onerror = () => reject(reader.error ?? new Error("خواندن تصویر انجام نشد."));
@@ -1087,12 +1159,41 @@ function createProfilePhoto(file: File): Promise<string> {
           return;
         }
         context.drawImage(image, 0, 0, canvas.width, canvas.height);
-        resolve(canvas.toDataURL("image/jpeg", 0.75));
+        canvas.toBlob(
+          (blob) => {
+            if (blob) resolve(blob);
+            else reject(new Error("پردازش تصویر در این مرورگر ممکن نیست."));
+          },
+          "image/jpeg",
+          0.75,
+        );
       };
       image.src = reader.result;
     };
     reader.readAsDataURL(file);
   });
+}
+
+export async function saveProfilePhoto(file: File, userId: string): Promise<string> {
+  if (!file.type.startsWith("image/") || file.size > 5 * 1024 * 1024) {
+    throw new Error("یک تصویر معتبر با حجم حداکثر ۵ مگابایت انتخاب کنید.");
+  }
+  const photo = await createProfilePhoto(file);
+  const path = `${userId}/avatar.jpg`;
+  const { error: uploadError } = await supabase.storage
+    .from("profile-photos")
+    .upload(path, photo, { upsert: true, contentType: "image/jpeg", cacheControl: "3600" });
+  if (uploadError) throw uploadError;
+  const { error: updateError } = await supabase
+    .from("profiles")
+    .update({ avatar_path: path })
+    .eq("user_id", userId);
+  if (updateError) throw updateError;
+  const { data: signedPhoto, error: signedPhotoError } = await supabase.storage
+    .from("profile-photos")
+    .createSignedUrl(path, 60 * 60 * 24);
+  if (signedPhotoError) throw signedPhotoError;
+  return signedPhoto.signedUrl;
 }
 
 function PageHeading({ title, description }: { title: string; description: string }) {
@@ -1598,26 +1699,41 @@ const adminUserSchema = z.object({
   username: z.string(),
   display_name: z.string(),
   created_at: z.string(),
+  status: z.enum(["active", "suspended"]),
+  avatar_path: z.string().nullable(),
   role: z.enum(appRoles).nullable(),
   requested_role: z.enum(appRoles).nullable().optional(),
+  permissions: z.record(z.enum(portalModules), z.boolean()),
 });
 const usersResponseSchema = z.object({ users: z.array(adminUserSchema) });
 type ManagedUser = z.infer<typeof adminUserSchema>;
 
-export function UsersModule({ auth }: { auth: PortalAuth }) {
+export function UsersModule({
+  auth,
+  initialTab = "staff",
+}: {
+  auth: PortalAuth;
+  initialTab?: "staff" | "audit";
+}) {
+  const [activeUserTab, setActiveUserTab] = useState(initialTab);
   const [users, setUsers] = useState<ManagedUser[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [message, setMessage] = useState("");
-  const [profilePhotoBusy, setProfilePhotoBusy] = useState(false);
-  const [profilePhoto, setProfilePhoto] = useState("");
   const [search, setSearch] = useState("");
   const [roleFilter, setRoleFilter] = useState<AppRole | "all">("all");
   const [editingUser, setEditingUser] = useState<ManagedUser | null>(null);
   const [editDisplayName, setEditDisplayName] = useState("");
   const [editRole, setEditRole] = useState<AppRole>("sales");
+  const [editPermissions, setEditPermissions] = useState<ModulePermissions>(
+    defaultModulePermissions("sales"),
+  );
   const [approvalRoles, setApprovalRoles] = useState<Record<string, AppRole>>({});
   const [savingUser, setSavingUser] = useState(false);
+
+  useEffect(() => {
+    setActiveUserTab(initialTab);
+  }, [initialTab]);
 
   const apiRequest = useCallback(async (method: "GET" | "PATCH" | "DELETE", body?: unknown) => {
     const { data, error: sessionError } = await supabase.auth.getSession();
@@ -1666,27 +1782,6 @@ export function UsersModule({ auth }: { auth: PortalAuth }) {
     void loadUsers();
   }, [loadUsers]);
 
-  useEffect(() => {
-    let active = true;
-    void supabase.auth.getUser().then(({ data, error: userError }) => {
-      if (!active) return;
-      if (userError) {
-        console.error("Unable to load the portal user's profile photo.", userError);
-        setError("تصویر پروفایل بارگیری نشد.");
-        return;
-      }
-      if (data.user?.id === auth.userId) {
-        const photo = data.user.user_metadata?.["profile_photo"];
-        if (typeof photo === "string" && photo.startsWith("data:image/")) {
-          setProfilePhoto(photo);
-        }
-      }
-    });
-    return () => {
-      active = false;
-    };
-  }, [auth.userId]);
-
   const approvedUsers = users.filter((user) => user.role !== null);
   const pendingUsers = users.filter((user) => user.role === null);
   const searchableUsers = approvedUsers.filter((user) => {
@@ -1723,6 +1818,7 @@ export function UsersModule({ auth }: { auth: PortalAuth }) {
     setEditingUser(user);
     setEditDisplayName(user.display_name);
     setEditRole(user.role ?? "sales");
+    setEditPermissions(user.permissions);
     setError("");
     setMessage("");
   }
@@ -1738,6 +1834,7 @@ export function UsersModule({ auth }: { auth: PortalAuth }) {
         userId: editingUser.user_id,
         displayName: editDisplayName,
         role: editRole,
+        permissions: editPermissions,
         action: editingUser.role === null ? "approve" : undefined,
       });
       setEditingUser(null);
@@ -1781,6 +1878,41 @@ export function UsersModule({ auth }: { auth: PortalAuth }) {
     }
   }
 
+  async function changeUserStatus(user: ManagedUser) {
+    const action = user.status === "active" ? "suspend" : "activate";
+    const question =
+      action === "suspend"
+        ? `دسترسی ${user.display_name} تعلیق شود؟`
+        : `دسترسی ${user.display_name} دوباره فعال شود؟`;
+    if (!window.confirm(question)) return;
+    setError("");
+    setMessage("");
+    try {
+      await apiRequest("PATCH", { userId: user.user_id, action });
+      setMessage(action === "suspend" ? "دسترسی کاربر تعلیق شد." : "دسترسی کاربر فعال شد.");
+      await loadUsers();
+    } catch (cause) {
+      console.error("Unable to change a portal user's account status.", cause);
+      setError(cause instanceof Error ? cause.message : "تغییر وضعیت حساب انجام نشد.");
+    }
+  }
+
+  async function deleteUser(user: ManagedUser) {
+    if (!window.confirm(`حساب ${user.display_name} به‌طور کامل حذف شود؟ این کار بازگشت‌پذیر نیست.`)) {
+      return;
+    }
+    setError("");
+    setMessage("");
+    try {
+      await apiRequest("DELETE", { userId: user.user_id });
+      setMessage("حساب کاربر حذف شد.");
+      await loadUsers();
+    } catch (cause) {
+      console.error("Unable to delete a portal user.", cause);
+      setError(cause instanceof Error ? cause.message : "حذف حساب انجام نشد.");
+    }
+  }
+
   async function sendPasswordRecovery(user: ManagedUser) {
     setError("");
     setMessage("");
@@ -1793,55 +1925,23 @@ export function UsersModule({ auth }: { auth: PortalAuth }) {
     }
   }
 
-  async function updateProfilePhoto(event: FormEvent<HTMLInputElement>) {
-    const input = event.currentTarget;
-    const file = input.files?.[0];
-    input.value = "";
-    if (!file) return;
-    setError("");
-    setMessage("");
-    if (!file.type.startsWith("image/") || file.size > 5 * 1024 * 1024) {
-      setError("یک تصویر معتبر با حجم حداکثر ۵ مگابایت انتخاب کنید.");
-      return;
-    }
-
-    setProfilePhotoBusy(true);
-    try {
-      const photo = await createProfilePhoto(file);
-      const { data, error: userError } = await supabase.auth.getUser();
-      if (userError) throw userError;
-      if (data.user?.id !== auth.userId) {
-        throw new Error("نشست ورود معتبر نیست؛ دوباره وارد شوید.");
-      }
-      const { error: updateError } = await supabase.auth.updateUser({
-        data: { ...data.user.user_metadata, profile_photo: photo },
-      });
-      if (updateError) throw updateError;
-      setProfilePhoto(photo);
-      setMessage("تصویر پرسنلی ذخیره شد.");
-    } catch (cause) {
-      console.error("Unable to save the portal user's profile photo.", cause);
-      setError(cause instanceof Error ? cause.message : "ذخیرهٔ تصویر پرسنلی انجام نشد.");
-    } finally {
-      setProfilePhotoBusy(false);
-    }
-  }
-
-  async function changeRole(userId: string, role: AppRole) {
-    setError("");
-    setMessage("");
-    try {
-      await apiRequest("PATCH", { userId, role });
-      setMessage("نقش کاربر به‌روزرسانی شد.");
-      await loadUsers();
-    } catch (cause) {
-      console.error("Unable to change a portal user's role.", cause);
-      setError(cause instanceof Error ? cause.message : "تغییر نقش انجام نشد.");
-    }
-  }
-
   return (
-    <div>
+    <Tabs
+      value={activeUserTab}
+      onValueChange={(value) => {
+        if (value === "staff" || value === "audit") setActiveUserTab(value);
+      }}
+      dir="rtl"
+      className="space-y-4"
+    >
+      <TabsList className="h-auto flex-wrap justify-start">
+        <TabsTrigger value="staff">کاربران و پرسنل</TabsTrigger>
+        {canAccessModuleForUser(auth.role, "activity", auth.permissions) && (
+          <TabsTrigger value="audit">ممیزی و لاگ‌ها</TabsTrigger>
+        )}
+      </TabsList>
+      <TabsContent value="staff">
+        <div>
       <PageHeading
         title="مدیریت کاربران و پرسنل"
         description="درخواست‌های عضویت را بررسی کنید و اطلاعات و دسترسی سازمانی پرسنل را مدیریت کنید."
@@ -1861,37 +1961,6 @@ export function UsersModule({ auth }: { auth: PortalAuth }) {
           </article>
         ))}
       </div>
-      <section className="mb-6 flex flex-wrap items-center gap-4 rounded-xl border border-border bg-card p-4 sm:p-5">
-        {profilePhoto ? (
-          <img
-            src={profilePhoto}
-            alt="تصویر پرسنلی"
-            className="size-16 rounded-full object-cover"
-          />
-        ) : (
-          <div
-            aria-hidden="true"
-            className="flex size-16 items-center justify-center rounded-full bg-secondary text-xl font-bold text-muted-foreground"
-          >
-            {(users.find((user) => user.user_id === auth.userId)?.display_name || "?").slice(0, 1)}
-          </div>
-        )}
-        <div className="min-w-0 flex-1">
-          <p className="font-semibold">
-            {users.find((user) => user.user_id === auth.userId)?.display_name || "پروفایل پرسنلی"}
-          </p>
-          <p className="mt-1 text-sm text-muted-foreground">تصویر پرسنلی کنار نام شما نمایش داده می‌شود.</p>
-        </div>
-        <label className="space-y-1.5 text-sm font-medium">
-          بارگذاری تصویر پرسنلی
-          <Input
-            type="file"
-            accept="image/*"
-            disabled={profilePhotoBusy}
-            onChange={(event) => void updateProfilePhoto(event)}
-          />
-        </label>
-      </section>
       <section className="mb-6 overflow-hidden rounded-xl border border-amber-500/30 bg-amber-500/[0.04]">
         <div className="flex items-center justify-between gap-3 border-b border-amber-500/20 p-4">
           <div>
@@ -1995,7 +2064,7 @@ export function UsersModule({ auth }: { auth: PortalAuth }) {
             <table className="w-full min-w-[920px] text-right text-sm">
               <thead className="bg-secondary/60 text-xs text-muted-foreground">
                 <tr>
-                  {["نام", "نام کاربری", "ایمیل", "نقش سازمانی", "تاریخ عضویت", "عملیات"].map((label) => (
+                  {["نام", "نام کاربری", "ایمیل", "نقش سازمانی", "وضعیت", "تاریخ عضویت", "عملیات"].map((label) => (
                     <th key={label} className="px-4 py-3">
                       {label}
                     </th>
@@ -2006,29 +2075,16 @@ export function UsersModule({ auth }: { auth: PortalAuth }) {
                 {searchableUsers.map((user) => (
                   <tr key={user.user_id}>
                     <td className="px-4 py-3 font-semibold">
-                      <span className="flex items-center gap-2">
-                        {user.user_id === auth.userId && profilePhoto ? (
-                          <img
-                            src={profilePhoto}
-                            alt=""
-                            className="size-8 rounded-full object-cover"
-                          />
-                        ) : user.user_id === auth.userId ? (
-                          <span
-                            aria-hidden="true"
-                            className="flex size-8 items-center justify-center rounded-full bg-secondary text-xs text-muted-foreground"
-                          >
-                            {(user.display_name || "?").slice(0, 1)}
-                          </span>
-                        ) : null}
-                        {user.display_name || "—"}
-                      </span>
+                      {user.display_name || "—"}
                     </td>
                     <td className="px-4 py-3">{user.username}</td>
                     <td className="px-4 py-3" dir="ltr">
                       {user.email}
                     </td>
                     <td className="px-4 py-3">{user.role ? roleLabels[user.role] : "—"}</td>
+                    <td className="px-4 py-3">
+                      {user.status === "suspended" ? "تعلیق‌شده" : "فعال"}
+                    </td>
                     <td className="whitespace-nowrap px-4 py-3 text-xs text-muted-foreground">
                       {faDate(user.created_at)}
                     </td>
@@ -2046,6 +2102,26 @@ export function UsersModule({ auth }: { auth: PortalAuth }) {
                         >
                           <KeyRound className="ml-1 size-3.5" />
                           ارسال لینک رمز
+                        </Button>
+                        <Button
+                          type="button"
+                          size="sm"
+                          variant="outline"
+                          disabled={user.user_id === auth.userId}
+                          onClick={() => void changeUserStatus(user)}
+                        >
+                          {user.status === "active" ? "تعلیق" : "فعال‌سازی"}
+                        </Button>
+                        <Button
+                          type="button"
+                          size="sm"
+                          variant="outline"
+                          className="text-destructive hover:text-destructive"
+                          disabled={user.user_id === auth.userId}
+                          onClick={() => void deleteUser(user)}
+                        >
+                          <Trash2 className="ml-1 size-3.5" />
+                          حذف کامل
                         </Button>
                       </div>
                     </td>
@@ -2100,7 +2176,18 @@ export function UsersModule({ auth }: { auth: PortalAuth }) {
                   className="h-10 w-full rounded-md border border-input bg-background px-3"
                   value={editRole}
                   disabled={editingUser.user_id === auth.userId}
-                  onChange={(event) => setEditRole(event.target.value as AppRole)}
+                  onChange={(event) => {
+                    const nextRole = event.target.value as AppRole;
+                    const allowed = defaultModulePermissions(nextRole);
+                    setEditRole(nextRole);
+                    setEditPermissions((current) => {
+                      const next = { ...current };
+                      for (const module of portalModules) {
+                        if (!allowed[module]) next[module] = false;
+                      }
+                      return next;
+                    });
+                  }}
                 >
                   {appRoles.map((role) => (
                     <option key={role} value={role}>{roleLabels[role]}</option>
@@ -2110,6 +2197,39 @@ export function UsersModule({ auth }: { auth: PortalAuth }) {
                   <span className="block text-xs text-muted-foreground">نقش مدیر ارشد قابل تغییر نیست.</span>
                 )}
               </label>
+              <fieldset className="space-y-2 rounded-lg border p-3">
+                <legend className="px-1 text-sm font-semibold">دسترسی به بخش‌های سامانه</legend>
+                <p className="text-xs leading-5 text-muted-foreground">
+                  دسترسی‌های خارج از نقش سازمانی غیرفعال می‌مانند.
+                </p>
+                <div className="grid gap-2 sm:grid-cols-2">
+                  {portalModules.map((module) => {
+                    const roleAllows =
+                      editRole === "admin" || canAccessModule(editRole, module);
+                    return (
+                      <label key={module} className="flex items-center gap-2 text-sm">
+                        <input
+                          type="checkbox"
+                          checked={roleAllows && editPermissions[module]}
+                          disabled={
+                            !roleAllows ||
+                            editRole === "admin" ||
+                            editingUser.user_id === auth.userId
+                          }
+                          onChange={(event) =>
+                            setEditPermissions((current) => ({
+                              ...current,
+                              [module]: event.target.checked,
+                            }))
+                          }
+                          className="size-4 accent-primary"
+                        />
+                        {moduleLabels[module]}
+                      </label>
+                    );
+                  })}
+                </div>
+              </fieldset>
               <div className="flex justify-end gap-2 pt-2">
                 <Button type="button" variant="outline" disabled={savingUser} onClick={() => setEditingUser(null)}>
                   انصراف
@@ -2122,7 +2242,14 @@ export function UsersModule({ auth }: { auth: PortalAuth }) {
           </section>
         </div>
       )}
-    </div>
+        </div>
+      </TabsContent>
+      {canAccessModuleForUser(auth.role, "activity", auth.permissions) && (
+        <TabsContent value="audit">
+          <ActivityModule />
+        </TabsContent>
+      )}
+    </Tabs>
   );
 }
 

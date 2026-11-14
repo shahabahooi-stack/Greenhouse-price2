@@ -87,12 +87,11 @@ import {
 import { usePortalAuth } from "@/components/portal/auth-context";
 import { AccessDenied, PortalShell } from "@/components/portal/PortalShell";
 import {
-  ActivityModule,
   DashboardModule,
   ProjectsModule,
   UsersModule,
 } from "@/components/portal/PortalModules";
-import { canAccessModule } from "@/integrations/supabase/roles";
+import { canAccessModuleForUser } from "@/integrations/supabase/roles";
 import { LogisticsModule } from "@/components/portal/LogisticsModule";
 import { SiteDailyLogsModule } from "@/components/portal/SiteDailyLogsModule";
 import { ProjectLedgerModule } from "@/components/portal/ProjectLedgerModule";
@@ -152,8 +151,8 @@ function Index() {
     return <p className="p-8 text-center text-sm text-muted-foreground">در حال بررسی دسترسی…</p>;
 
   return (
-    <PortalShell module={module} auth={auth}>
-      {!canAccessModule(auth.role, module) ? (
+    <PortalShell module={module === "activity" ? "users" : module} auth={auth}>
+      {!canAccessModuleForUser(auth.role, module, auth.permissions) ? (
         <AccessDenied role={auth.role} />
       ) : module === "calculator" ? (
         <CalculatorWorkspace />
@@ -167,7 +166,7 @@ function Index() {
       ) : module === "projects" ? (
         <ProjectsModule role={auth.role} />
       ) : module === "activity" ? (
-        <ActivityModule />
+        <UsersModule auth={auth} initialTab="audit" />
       ) : module === "logistics" ? (
         <LogisticsModule />
       ) : module === "site-logs" ? (
@@ -656,7 +655,8 @@ function CalculatorWorkspace({ initialTab = "calc" }: { initialTab?: "calc" | "p
                 "invoice",
                 "sent",
                 "purchase",
-                ...(portalAuth && canAccessModule(portalAuth.role, "suppliers")
+                ...(portalAuth &&
+                canAccessModuleForUser(portalAuth.role, "suppliers", portalAuth.permissions)
                   ? (["suppliers"] as const)
                   : []),
               ] as const

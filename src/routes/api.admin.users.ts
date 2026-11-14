@@ -15,6 +15,10 @@ export const Route = createFileRoute("/api/admin/users")({
         const { handleAdminUsers } = await import("@/integrations/supabase/portal.server");
         return handleAdminUsers(request);
       },
+      DELETE: async ({ request }) => {
+        const { handleAdminUsers } = await import("@/integrations/supabase/portal.server");
+        return handleAdminUsers(request);
+      },
     },
   },
 });

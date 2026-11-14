@@ -1,5 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { useState, type FormEvent } from "react";
+import { useEffect, useState, type FormEvent } from "react";
 import { Eye, EyeOff } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -13,7 +13,8 @@ import "@lovable.dev/cloud-auth-js/styles.css";
 
 export const Route = createFileRoute("/login")({
   validateSearch: (s: Record<string, unknown>) => {
-    const reason = s["reason"] === "role" ? "role" : undefined;
+    const reason =
+      s["reason"] === "role" || s["reason"] === "suspended" ? s["reason"] : undefined;
     return {
       next: oauthReturnPath(s["next"]),
       ...(reason ? { reason } : {}),
@@ -36,6 +37,7 @@ function Login() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [identifier, setIdentifier] = useState("");
+  const [rememberIdentifier, setRememberIdentifier] = useState(false);
   const [password, setPassword] = useState("");
   const [passwordPreview, setPasswordPreview] = useState(false);
   const [mode, setMode] = useState<"login" | "register">("login");
@@ -46,6 +48,18 @@ function Login() {
   const [email, setEmail] = useState("");
   const [registrationPassword, setRegistrationPassword] = useState("");
   const [requestedRole, setRequestedRole] = useState<AppRole>("sales");
+
+  useEffect(() => {
+    try {
+      const savedIdentifier = window.localStorage.getItem("portal-login-username");
+      if (savedIdentifier) {
+        setIdentifier(savedIdentifier);
+        setRememberIdentifier(true);
+      }
+    } catch (cause) {
+      console.error("Unable to load the remembered portal username.", cause);
+    }
+  }, []);
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -93,6 +107,15 @@ function Login() {
         refresh_token: payload.refresh_token,
       });
       if (sessionError) throw sessionError;
+      try {
+        if (rememberIdentifier) {
+          window.localStorage.setItem("portal-login-username", identifier.trim());
+        } else {
+          window.localStorage.removeItem("portal-login-username");
+        }
+      } catch (cause) {
+        console.error("Unable to save the remembered portal username.", cause);
+      }
       window.location.assign(next);
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "ورود انجام نشد؛ دوباره تلاش کنید.");
@@ -187,6 +210,14 @@ function Login() {
             role="status"
           >
             حساب شما در انتظار تأیید مدیر سامانه است.
+          </p>
+        )}
+        {reason === "suspended" && (
+          <p
+            className="rounded-lg border border-destructive/30 bg-destructive/5 p-3 text-sm leading-6 text-destructive"
+            role="alert"
+          >
+            دسترسی این حساب توسط مدیر سامانه تعلیق شده است.
           </p>
         )}
         <div className="grid grid-cols-2 rounded-xl bg-secondary/70 p-1">
@@ -286,6 +317,15 @@ function Login() {
                   )}
                 </button>
               </span>
+            </label>
+            <label className="flex items-center gap-2 text-sm text-muted-foreground">
+              <input
+                type="checkbox"
+                checked={rememberIdentifier}
+                onChange={(event) => setRememberIdentifier(event.target.checked)}
+                className="size-4 accent-primary"
+              />
+              مرا به خاطر بسپار
             </label>
             {error && (
               <p role="alert" className="text-sm text-destructive">

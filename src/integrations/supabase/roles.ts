@@ -14,6 +14,39 @@ export type PortalModule =
   | "ledger"
   | "suppliers";
 
+export const portalModules = [
+  "dashboard",
+  "calculator",
+  "projects",
+  "activity",
+  "pricing",
+  "users",
+  "logistics",
+  "site-logs",
+  "ledger",
+  "suppliers",
+] as const;
+
+export type AccessModule = (typeof portalModules)[number];
+export type ModulePermissions = Record<AccessModule, boolean>;
+
+export function isAccessModule(value: string): value is AccessModule {
+  return portalModules.some((module) => module === value);
+}
+
+export const moduleLabels: Record<AccessModule, string> = {
+  dashboard: "داشبورد و گزارش‌ها",
+  calculator: "متره و محاسبات",
+  projects: "پروژه‌ها و کارفرمایان",
+  activity: "ممیزی و رصد فعالیت‌ها",
+  pricing: "مدیریت قیمت‌های پایه",
+  users: "کاربران و پرسنل",
+  logistics: "لجستیک و بارگیری",
+  "site-logs": "گزارش روزانهٔ کارگاه",
+  ledger: "مالی و حسابداری شرکت",
+  suppliers: "تأمین‌کنندگان و استعلام",
+};
+
 export const roleLabels: Record<AppRole, string> = {
   admin: "مدیر ارشد",
   sales: "فروش",
@@ -39,4 +72,23 @@ const moduleAccess: Record<PortalModule, readonly AppRole[]> = {
 
 export function canAccessModule(role: AppRole | null, module: PortalModule): boolean {
   return role !== null && moduleAccess[module].includes(role);
+}
+
+export function defaultModulePermissions(role: AppRole | null): ModulePermissions {
+  const permissions = {} as ModulePermissions;
+  for (const module of portalModules) {
+    permissions[module] = role !== null && moduleAccess[module].includes(role);
+  }
+  return permissions;
+}
+
+export function canAccessModuleForUser(
+  role: AppRole | null,
+  module: PortalModule,
+  permissions?: ModulePermissions,
+): boolean {
+  if (!canAccessModule(role, module)) return false;
+  if (role === "admin") return true;
+  const permissionModule = module === "finance" ? "ledger" : module;
+  return permissions?.[permissionModule] !== false;
 }
