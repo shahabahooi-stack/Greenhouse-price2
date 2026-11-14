@@ -7,6 +7,7 @@ import {
   canAccessModule,
   defaultModulePermissions,
   isAccessModule,
+  normalizeModulePermissions,
   portalModules,
   type AppRole,
 } from "@/integrations/supabase/roles";
@@ -339,6 +340,7 @@ export async function handleAdminUsers(request: Request) {
       permissions: ReturnType<typeof defaultModulePermissions>;
     }[] = profiles.map((profile) => ({
       ...profile,
+      status: z.enum(["active", "suspended"]).parse(profile.status),
       role: roleByUser.get(profile.user_id) ?? null,
       requested_role: null,
       permissions: (() => {
@@ -525,12 +527,11 @@ export async function handleAdminUsers(request: Request) {
     }
     if (permissions) {
       const effectiveRole = role ?? target?.role ?? null;
+      const normalizedPermissions = normalizeModulePermissions(effectiveRole, permissions);
       const rows = portalModules.map((module) => ({
         user_id: userId,
         module,
-        allowed:
-          effectiveRole === "admin" ||
-          (permissions[module] && canAccessModule(effectiveRole, module)),
+        allowed: normalizedPermissions[module],
         updated_at: new Date().toISOString(),
       }));
       const { error: permissionWriteError } = await supabaseAdmin

@@ -148,7 +148,7 @@ export type Database = {
           created_at: string
           display_name: string
           email: string
-          status: "active" | "suspended"
+          status: string
           updated_at: string
           user_id: string
           username: string
@@ -158,7 +158,7 @@ export type Database = {
           created_at?: string
           display_name?: string
           email: string
-          status?: "active" | "suspended"
+          status?: string
           updated_at?: string
           user_id: string
           username: string
@@ -168,31 +168,10 @@ export type Database = {
           created_at?: string
           display_name?: string
           email?: string
-          status?: "active" | "suspended"
+          status?: string
           updated_at?: string
           user_id?: string
           username?: string
-        }
-        Relationships: []
-      }
-      user_module_permissions: {
-        Row: {
-          allowed: boolean
-          module: string
-          updated_at: string
-          user_id: string
-        }
-        Insert: {
-          allowed: boolean
-          module: string
-          updated_at?: string
-          user_id: string
-        }
-        Update: {
-          allowed?: boolean
-          module?: string
-          updated_at?: string
-          user_id?: string
         }
         Relationships: []
       }
@@ -699,6 +678,35 @@ export type Database = {
         }
         Relationships: []
       }
+      user_module_permissions: {
+        Row: {
+          allowed: boolean
+          module: string
+          updated_at: string
+          user_id: string
+        }
+        Insert: {
+          allowed: boolean
+          module: string
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          allowed?: boolean
+          module?: string
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "user_module_permissions_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["user_id"]
+          },
+        ]
+      }
       user_roles: {
         Row: {
           created_at: string
@@ -737,6 +745,7 @@ export type Database = {
         }
         Returns: boolean
       }
+      is_active_portal_staff: { Args: never; Returns: boolean }
       is_app_admin: { Args: never; Returns: boolean }
       is_staff_chat_admin: { Args: never; Returns: boolean }
       peek_invoice_number: { Args: { p_year: number }; Returns: number }

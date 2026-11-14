@@ -92,3 +92,15 @@ export function canAccessModuleForUser(
   const permissionModule = module === "finance" ? "ledger" : module;
   return permissions?.[permissionModule] !== false;
 }
+
+export function normalizeModulePermissions(
+  role: AppRole | null,
+  permissions: Partial<ModulePermissions>,
+): ModulePermissions {
+  const normalized = defaultModulePermissions(role);
+  for (const module of portalModules) {
+    normalized[module] =
+      role === "admin" || (permissions[module] === true && canAccessModule(role, module));
+  }
+  return normalized;
+}

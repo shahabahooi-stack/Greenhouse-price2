@@ -9,6 +9,9 @@
 > the editor, so keep the branch in a working state.
 <!-- LOVABLE:END -->
 
+- Normalize partial personnel permission updates to explicit booleans within role limits before persistence; omitted sections must not produce invalid database writes.
+- Apply personnel schema changes to the hosted database and provision private avatar buckets through Storage tools; synced source files alone do not create the schema required by sign-in.
+
 - Scope calculation visual tokens and motion beneath its active-screen class; animate presentation-only numbers with reduced-motion support so other tabs and engineering values remain unchanged.
 
 - Keep official proforma calculations in a pure shared module, and convert calculator/admin toman values to rial at the document boundary to prevent unit mismatches.
