@@ -340,6 +340,7 @@ export async function handleAdminUsers(request: Request) {
       permissions: ReturnType<typeof defaultModulePermissions>;
     }[] = profiles.map((profile) => ({
       ...profile,
+      status: z.enum(["active", "suspended"]).parse(profile.status),
       role: roleByUser.get(profile.user_id) ?? null,
       requested_role: null,
       permissions: (() => {
