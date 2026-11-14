@@ -31,7 +31,7 @@ const moduleAccess: Record<PortalModule, readonly AppRole[]> = {
   pricing: ["admin"],
   users: ["admin"],
   logistics: ["admin", "engineering", "factory", "procurement"],
-  finance: ["admin", "sales"],
+  finance: ["admin", "accountant", "sales", "procurement"],
   "site-logs": ["admin", "sales", "engineering", "factory"],
   ledger: ["admin", "accountant", "sales", "procurement"],
   suppliers: ["admin", "procurement", "engineering", "sales"],

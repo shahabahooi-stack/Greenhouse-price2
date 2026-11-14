@@ -17,7 +17,9 @@ describe("portal role access", () => {
       expect(canAccessModule(role, "logistics")).toBe(
         ["admin", "engineering", "factory", "procurement"].includes(role),
       );
-      expect(canAccessModule(role, "finance")).toBe(role === "admin" || role === "sales");
+      expect(canAccessModule(role, "finance")).toBe(
+        ["admin", "accountant", "sales", "procurement"].includes(role),
+      );
       expect(canAccessModule(role, "site-logs")).toBe(
         ["admin", "sales", "engineering", "factory"].includes(role),
       );

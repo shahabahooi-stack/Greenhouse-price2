@@ -55,6 +55,7 @@ import {
   ArrowUpLeft,
   ScanLine,
   PencilLine,
+  Store,
 } from "lucide-react";
 import { dimensionErrors, type DimensionKey } from "@/lib/dimension-validation";
 import { quotePriceFields } from "@/lib/quote-price-fields";
@@ -93,7 +94,6 @@ import {
 } from "@/components/portal/PortalModules";
 import { canAccessModule } from "@/integrations/supabase/roles";
 import { LogisticsModule } from "@/components/portal/LogisticsModule";
-import { FinancialModules } from "@/components/portal/FinancialModules";
 import { SiteDailyLogsModule } from "@/components/portal/SiteDailyLogsModule";
 import { ProjectLedgerModule } from "@/components/portal/ProjectLedgerModule";
 import { SuppliersModule } from "@/components/suppliers/SuppliersModule";
@@ -102,7 +102,7 @@ import { LOGISTICS_BOM_STORAGE_KEY, normalizeDateDigits } from "@/lib/erp-operat
 export const Route = createFileRoute("/")({
   ssr: false,
   validateSearch: (search: Record<string, unknown>) => ({
-    module:
+    module: search["module"] === "finance" ? "ledger" :
       (
         [
           "dashboard",
@@ -170,13 +170,11 @@ function Index() {
         <ActivityModule />
       ) : module === "logistics" ? (
         <LogisticsModule />
-      ) : module === "finance" ? (
-        <FinancialModules />
       ) : module === "site-logs" ? (
         <SiteDailyLogsModule role={auth.role} />
       ) : module === "suppliers" ? (
         <SuppliersModule role={auth.role} />
-      ) : module === "ledger" ? (
+      ) : module === "ledger" || module === "finance" ? (
         <ProjectLedgerModule role={auth.role} />
       ) : (
         <UsersModule auth={auth} />
@@ -218,7 +216,7 @@ function CalculatorWorkspace({ initialTab = "calc" }: { initialTab?: "calc" | "p
   const [metalType, setMetalType] = useState<MetalType>("factory");
   const [gutterSlope, setGutterSlope] = useState(DEFAULT_GUTTER_SLOPE);
   const [tab, setTab] = useState<
-    "calc" | "design" | "site" | "prices" | "purchase" | "invoice" | "sent"
+    "calc" | "design" | "site" | "prices" | "purchase" | "invoice" | "sent" | "suppliers"
   >(initialTab);
   const [sentProformas, setSentProformas] = useState<SentProforma[]>([]);
   const [sentProformaError, setSentProformaError] = useState("");
@@ -647,7 +645,7 @@ function CalculatorWorkspace({ initialTab = "calc" }: { initialTab?: "calc" | "p
           </div>
           <nav
             aria-label="بخش‌های سامانه"
-            className="grid grid-cols-3 gap-1 border-t border-border py-2 sm:flex sm:flex-wrap sm:gap-2"
+            className="flex flex-wrap items-center gap-1.5 border-t border-border py-2"
           >
             {(
               [
@@ -658,6 +656,9 @@ function CalculatorWorkspace({ initialTab = "calc" }: { initialTab?: "calc" | "p
                 "invoice",
                 "sent",
                 "purchase",
+                ...(portalAuth && canAccessModule(portalAuth.role, "suppliers")
+                  ? (["suppliers"] as const)
+                  : []),
               ] as const
             ).map((t) => (
               <Button
@@ -665,7 +666,7 @@ function CalculatorWorkspace({ initialTab = "calc" }: { initialTab?: "calc" | "p
                 variant={tab === t ? "default" : "ghost"}
                 aria-current={tab === t ? "page" : undefined}
                 onClick={() => setTab(t)}
-                className="h-16 min-w-0 flex-col gap-1 rounded-md px-1 text-xs transition-colors sm:h-11 sm:flex-row sm:gap-2 sm:px-5 sm:text-sm"
+                className="h-9 min-w-0 gap-1 rounded-md px-2 text-xs transition-colors sm:h-10 sm:gap-2 sm:px-3 sm:text-sm"
               >
                 {t === "calc" ? (
                   <Calculator className="size-4 shrink-0" />
@@ -679,10 +680,12 @@ function CalculatorWorkspace({ initialTab = "calc" }: { initialTab?: "calc" | "p
                   <ClipboardCheck className="size-4 shrink-0" />
                 ) : t === "sent" ? (
                   <CircleCheck className="size-4 shrink-0" />
+                ) : t === "suppliers" ? (
+                  <Store className="size-4 shrink-0" />
                 ) : (
                   <FileText className="size-4 shrink-0" />
                 )}
-                <span className="whitespace-normal text-center leading-5">
+                <span className="whitespace-nowrap text-center leading-5">
                   {t === "calc"
                     ? "محاسبه"
                     : t === "design"
@@ -695,6 +698,8 @@ function CalculatorWorkspace({ initialTab = "calc" }: { initialTab?: "calc" | "p
                             ? "پیش‌فاکتورهای ارسال‌شده"
                             : t === "purchase"
                               ? "لیست خرید"
+                              : t === "suppliers"
+                                ? "تأمین‌کنندگان"
                               : "قیمت"}
                 </span>
               </Button>
@@ -708,7 +713,9 @@ function CalculatorWorkspace({ initialTab = "calc" }: { initialTab?: "calc" | "p
         </div>
       </header>
 
-      {tab === "sent" ? (
+      {tab === "suppliers" ? (
+        portalAuth && <SuppliersModule role={portalAuth.role} />
+      ) : tab === "sent" ? (
         <SentProformas
           records={sentProformas}
           error={sentProformaError}

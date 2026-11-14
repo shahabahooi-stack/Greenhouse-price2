@@ -11,8 +11,6 @@ import {
   Tags,
   Users,
   ClipboardList,
-  BookOpenText,
-  Store,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import companyLogo from "@/assets/proforma/company-logo.png.asset.json";
@@ -34,10 +32,8 @@ const navigation: { id: PortalModule; label: string; icon: typeof Calculator }[]
   { id: "pricing", label: "مدیریت قیمت‌های پایه", icon: Tags },
   { id: "users", label: "کاربران و پرسنل", icon: Users },
   { id: "logistics", label: "لجستیک و بارگیری", icon: Truck },
-  { id: "finance", label: "قراردادها و چک‌ها", icon: WalletCards },
   { id: "site-logs", label: "گزارش روزانهٔ کارگاه", icon: ClipboardList },
-  { id: "ledger", label: "مستندات مالی پروژه‌ها", icon: BookOpenText },
-  { id: "suppliers", label: "تأمین‌کنندگان و استعلام", icon: Store },
+  { id: "ledger", label: "مالی و حسابداری شرکت", icon: WalletCards },
 ];
 
 export function PortalShell({
@@ -69,7 +65,7 @@ export function PortalShell({
       to="/"
       search={{ module: id }}
       aria-current={module === id ? "page" : undefined}
-      className={`flex shrink-0 items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium transition-colors ${
+      className={`flex shrink-0 items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium transition-colors ${
         module === id
           ? "bg-primary text-primary-foreground shadow-sm"
           : "text-muted-foreground hover:bg-secondary hover:text-foreground"
@@ -120,7 +116,10 @@ export function PortalShell({
             <p className="text-sm font-bold">{auth.displayName}</p>
             <p className="mt-1 text-xs text-muted-foreground">{roleLabels[auth.role]}</p>
           </div>
-          <nav aria-label="ناوبری اصلی" className="flex flex-1 flex-col gap-1">
+          <nav
+            aria-label="ناوبری اصلی"
+            className="flex max-h-[calc(100vh-160px)] flex-1 flex-col gap-1 overflow-y-auto scrollbar-thin"
+          >
             {navItems}
           </nav>
           <div className="border-t border-border px-3 pt-4 text-xs leading-6 text-muted-foreground">

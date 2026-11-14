@@ -36,11 +36,10 @@ function Notice({ children, error = false }: { children: string; error?: boolean
   );
 }
 
-export function FinancialModules() {
+export function FinancialModules({ projectId }: { projectId: string }) {
   const [projects, setProjects] = useState<Project[]>([]);
   const [contracts, setContracts] = useState<Contract[]>([]);
   const [milestones, setMilestones] = useState<Milestone[]>([]);
-  const [projectId, setProjectId] = useState("");
   const [contractTotal, setContractTotal] = useState("");
   const [proformaNumber, setProformaNumber] = useState("");
   const [contractNotes, setContractNotes] = useState("");
@@ -61,7 +60,11 @@ export function FinancialModules() {
     setError("");
     const [projectResult, contractResult] = await Promise.all([
       supabase.from("projects").select("*").order("updated_at", { ascending: false }),
-      supabase.from("project_contracts").select("*").order("created_at", { ascending: false }),
+      supabase
+        .from("project_contracts")
+        .select("*")
+        .eq("project_id", projectId)
+        .order("created_at", { ascending: false }),
     ]);
     if (projectResult.error || contractResult.error) {
       console.error(
@@ -76,7 +79,6 @@ export function FinancialModules() {
     const nextContracts = contractResult.data ?? [];
     setProjects(nextProjects);
     setContracts(nextContracts);
-    setProjectId((current) => current || nextProjects[0]?.id || "");
     setCheckContractId((current) =>
       nextContracts.some((contract) => contract.id === current)
         ? current
@@ -101,7 +103,7 @@ export function FinancialModules() {
       }
     }
     setLoading(false);
-  }, []);
+  }, [projectId]);
 
   useEffect(() => {
     void load();
@@ -280,21 +282,6 @@ export function FinancialModules() {
               ثبت قرارداد و برنامهٔ اقساط
             </h2>
             <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-              <label className="space-y-1.5 text-sm font-medium">
-                پروژه
-                <select
-                  required
-                  value={projectId}
-                  onChange={(event) => setProjectId(event.target.value)}
-                  className="h-10 w-full rounded-md border border-input bg-background px-3"
-                >
-                  {projects.map((project) => (
-                    <option key={project.id} value={project.id}>
-                      {project.name} · {project.customer_name}
-                    </option>
-                  ))}
-                </select>
-              </label>
               <label className="space-y-1.5 text-sm font-medium">
                 شمارهٔ پیش‌فاکتور مرتبط
                 <Input

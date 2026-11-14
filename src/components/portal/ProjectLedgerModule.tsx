@@ -1,11 +1,13 @@
 import { useCallback, useEffect, useMemo, useState, type FormEvent } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { supabase } from "@/integrations/supabase/client";
 import { uploadViaServer, fileUrlViaServer, fileExt, isAllowedUpload } from "@/lib/storage-proxy";
 import type { Database } from "@/integrations/supabase/types";
 import type { AppRole } from "@/integrations/supabase/roles";
 import { formatPersianDate, normalizeDateDigits, parsePersianDate, todayPersianDate } from "@/lib/erp-operations";
+import { FinancialModules } from "@/components/portal/FinancialModules";
 
 type Project = Database["public"]["Tables"]["projects"]["Row"];
 type Tx = Database["public"]["Tables"]["project_transactions"]["Row"];
@@ -148,19 +150,27 @@ export function ProjectLedgerModule({ role }: { role: AppRole }) {
         </div>
       )}
       <div className="flex flex-wrap items-center gap-2">
-        <h1 className="text-xl font-bold">مستندات مالی پروژه‌ها</h1>
+        <h1 className="text-xl font-bold">مالی و حسابداری شرکت</h1>
         <select className={sel} value={projectId} onChange={(e) => setProjectId(e.target.value)}>
           {projects.map((p) => <option key={p.id} value={p.id}>{p.name} — {p.customer_name}</option>)}
         </select>
-        <Button variant="outline" size="sm" onClick={() => exportCsv(shown, "ledger-project.csv")}>اکسل این پروژه</Button>
-        <Button variant="outline" size="sm" onClick={() => void exportAll()}>اکسل همه پروژه‌ها</Button>
       </div>
-      {error && <p role="alert" className="rounded-lg border border-destructive/30 bg-destructive/5 p-3 text-sm text-destructive">{error}</p>}
-      {msg && <p className="rounded-lg border bg-secondary/50 p-3 text-sm">{msg}</p>}
-      {soonCheques.length > 0 && <p className="rounded-lg border border-destructive/40 bg-destructive/10 p-3 text-sm">
-        ⚠ {fa(soonCheques.length)} چک سررسید شده یا تا ۷ روز آینده: {soonCheques.map((t) => `${formatPersianDate(t.cheque_due_date!)} (${fa(Number(t.amount_rial))})`).join("، ")}</p>}
+      <Tabs defaultValue="ledger" dir="rtl" className="space-y-4">
+        <TabsList className="h-auto flex-wrap justify-start">
+          <TabsTrigger value="ledger">اسناد و دفتر کل مالی</TabsTrigger>
+          <TabsTrigger value="contracts">قراردادها و چک‌های صیادی</TabsTrigger>
+        </TabsList>
+        <TabsContent value="ledger" className="space-y-4">
+          <div className="flex flex-wrap gap-2">
+            <Button variant="outline" size="sm" onClick={() => exportCsv(shown, "ledger-project.csv")}>اکسل این پروژه</Button>
+            <Button variant="outline" size="sm" onClick={() => void exportAll()}>اکسل همه پروژه‌ها</Button>
+          </div>
+          {error && <p role="alert" className="rounded-lg border border-destructive/30 bg-destructive/5 p-3 text-sm text-destructive">{error}</p>}
+          {msg && <p className="rounded-lg border bg-secondary/50 p-3 text-sm">{msg}</p>}
+          {soonCheques.length > 0 && <p className="rounded-lg border border-destructive/40 bg-destructive/10 p-3 text-sm">
+            ⚠ {fa(soonCheques.length)} چک سررسید شده یا تا ۷ روز آینده: {soonCheques.map((t) => `${formatPersianDate(t.cheque_due_date!)} (${fa(Number(t.amount_rial))})`).join("، ")}</p>}
 
-      <div className="grid grid-cols-2 gap-2 md:grid-cols-5">
+          <div className="grid grid-cols-2 gap-2 md:grid-cols-5">
         {card("مبلغ قرارداد/پیش‌فاکتور", contract)}
         {card("جمع دریافتی", summary.received, "text-primary")}
         {card("جمع پرداختی", summary.paid, "text-destructive")}
@@ -216,6 +226,11 @@ export function ProjectLedgerModule({ role }: { role: AppRole }) {
           </tbody>
         </table>
       </div>
+        </TabsContent>
+        <TabsContent value="contracts">
+          <FinancialModules projectId={projectId} />
+        </TabsContent>
+      </Tabs>
     </div>
   );
 }
