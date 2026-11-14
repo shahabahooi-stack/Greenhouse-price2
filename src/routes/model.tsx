@@ -21,6 +21,7 @@ export const Route = createFileRoute("/model")({
         content: "مدل سه‌بعدی گلخانه را در مرورگر بچرخانید و بزرگ‌نمایی کنید.",
       },
       { property: "og:type", content: "website" },
+      { name: "twitter:card", content: "summary" },
     ],
   }),
   component: SharedModelPage,

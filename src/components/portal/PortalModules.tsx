@@ -33,6 +33,7 @@ import {
   canAccessModule,
   canAccessModuleForUser,
   defaultModulePermissions,
+  normalizeModulePermissions,
   moduleLabels,
   portalModules,
   roleLabels,
@@ -1818,7 +1819,7 @@ export function UsersModule({
     setEditingUser(user);
     setEditDisplayName(user.display_name);
     setEditRole(user.role ?? "sales");
-    setEditPermissions(user.permissions);
+    setEditPermissions(normalizeModulePermissions(user.role, user.permissions));
     setError("");
     setMessage("");
   }

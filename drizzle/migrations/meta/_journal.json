@@ -64,6 +64,13 @@
       "when": 1794586130766,
       "tag": "0008_suppliers_and_quotes",
       "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "7",
+      "when": 1794640174109,
+      "tag": "0009_restore_personnel_access_schema",
+      "breakpoints": true
     }
   ]
 }

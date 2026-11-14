@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { appRoles, canAccessModule } from "./roles";
+import { appRoles, canAccessModule, normalizeModulePermissions, portalModules } from "./roles";
 
 describe("portal role access", () => {
   it("defines the five assigned portal roles", () => {
@@ -34,5 +34,21 @@ describe("accountant role", () => {
     expect(can2("accountant", "ledger")).toBe(true);
     expect(can2("accountant", "calculator")).toBe(false);
     expect(can2("accountant", "pricing")).toBe(false);
+  });
+});
+
+describe("partial personnel permission updates", () => {
+  it("denies omitted sections instead of writing undefined permissions", () => {
+    const permissions = normalizeModulePermissions("sales", { projects: true });
+    expect(permissions.projects).toBe(true);
+    expect(permissions.calculator).toBe(false);
+    expect(portalModules.every((module) => typeof permissions[module] === "boolean")).toBe(true);
+  });
+  it("does not permit user administration outside the assigned role", () => {
+    expect(normalizeModulePermissions("sales", { users: true }).users).toBe(false);
+  });
+  it("preserves full access for the senior administrator", () => {
+    const permissions = normalizeModulePermissions("admin", { users: false });
+    for (const module of portalModules) expect(permissions[module]).toBe(true);
   });
 });
