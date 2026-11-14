@@ -8,6 +8,8 @@ import type { Inputs } from '@/lib/metrage';
 import { totalLength } from '@/lib/greenhouse-layout';
 import { metalLabels } from '@/lib/metal-material';
 import companyLogo from '@/assets/proforma/company-logo.png.asset.json';
+import { usePortalAuth } from '@/components/portal/auth-context';
+import { QuotePanel, type QuoteItem } from '@/components/suppliers/QuotePanel';
 import { useWebMCP } from 'use-webmcp-tool';
 import { runWebMCPTool } from '@/lib/webmcp-telemetry';
 
@@ -26,6 +28,8 @@ function download(blob: Blob, filename: string) {
 export function PurchaseList({ p, quote }: { p: Inputs; quote: QuoteResult }) {
   const [project, setProject] = useState('');
   const [feedback, setFeedback] = useState('');
+  const auth = usePortalAuth();
+  const [quoteItem, setQuoteItem] = useState<QuoteItem | null>(null);
   const items = useMemo(() => purchaseItems(quote), [quote]);
   const sections = [...new Set(items.map(item => item.section))];
   const specs = `${fa(p.spans)} دهانه × ${fa(p.width)} متر · طول کل ${fa(totalLength(p))} متر · ارتفاع ${fa(p.columnHeight)} متر · ${metalLabels[quote.metalType]}`;
@@ -85,10 +89,11 @@ export function PurchaseList({ p, quote }: { p: Inputs; quote: QuoteResult }) {
           <h4 className="border-b border-border bg-secondary px-3 py-3 font-bold">{rows[0]?.sectionTitle}</h4>
           <table className="purchase-table w-full table-fixed border-collapse text-sm">
             <thead><tr className="border-b border-border text-muted-foreground"><th className="w-10 px-2 py-3 text-right">ردیف</th><th className="px-3 py-3 text-right">شرح کالا</th><th className="w-24 px-2 py-3 text-center sm:w-32">مقدار</th><th className="w-16 px-2 py-3 text-center sm:w-24">واحد</th></tr></thead>
-            <tbody>{rows.map(item => <tr key={item.id} className="border-b border-border align-top"><td className="px-2 py-3 tabular-nums">{fa(items.indexOf(item) + 1)}</td><td className="break-words px-3 py-3"><p className="font-semibold">{item.title}</p><p className="mt-1 text-xs text-muted-foreground">محل مصرف: {item.uses.join('؛ ')}</p><details className="mt-1 text-xs text-muted-foreground print:hidden"><summary className="cursor-pointer">مراجع مقدار</summary>{item.sources.map(source => <p key={source} className="mt-1 break-words">{source}</p>)}</details></td><td dir="auto" className="break-words px-2 py-3 text-center font-bold tabular-nums">{fa(item.qty)}</td><td className="break-words px-2 py-3 text-center">{item.unit}</td></tr>)}</tbody>
+            <tbody>{rows.map(item => <tr key={item.id} className="border-b border-border align-top"><td className="px-2 py-3 tabular-nums">{fa(items.indexOf(item) + 1)}</td><td className="break-words px-3 py-3"><p className="font-semibold">{item.title}</p><p className="mt-1 text-xs text-muted-foreground">محل مصرف: {item.uses.join('؛ ')}</p><details className="mt-1 text-xs text-muted-foreground print:hidden"><summary className="cursor-pointer">مراجع مقدار</summary>{item.sources.map(source => <p key={source} className="mt-1 break-words">{source}</p>)}</details></td><td dir="auto" className="break-words px-2 py-3 text-center font-bold tabular-nums">{fa(item.qty)}</td><td className="break-words px-2 py-3 text-center">{item.unit}{auth && <button type="button" onClick={() => setQuoteItem({ key: item.title, title: item.title, unit: item.unit, section: item.section, qty: item.qty })} className="mt-2 block w-full rounded-md border border-primary/40 px-1 py-1 text-xs font-semibold text-primary hover:bg-primary/10 print:hidden">استعلام</button>}</td></tr>)}</tbody>
           </table>
         </section>;
       })}
+      {auth && <QuotePanel item={quoteItem} role={auth.role} open={quoteItem !== null} onOpenChange={o => !o && setQuoteItem(null)} />}
       {items.length > 0 && <div className="flex flex-wrap justify-between gap-6 border-t border-border pt-6 text-sm"><span>تهیه‌کننده: ………………………</span><span>کارپرداز: ………………………</span><span>تأیید خرید: ………………………</span></div>}
     </div>
   </section>;

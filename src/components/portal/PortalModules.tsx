@@ -4,6 +4,7 @@ import {
   Activity,
   ArrowRight,
   CheckCheck,
+  Download,
   Circle,
   FileText,
   FolderKanban,
@@ -119,31 +120,31 @@ type ChatMessage = {
   createdAt: string;
   isEdited: boolean;
   isDeleted: boolean;
-  attachment?: { name: string; type: string; url: string; size: number };
+  attachment?: { name: string; type: string; url: string; size: number; downloadUrl?: string };
 };
 
 function isChatMessage(value: unknown): value is ChatMessage {
   if (typeof value !== "object" || value === null) return false;
   const message = value as Record<string, unknown>;
   if (
-    typeof message.id !== "string" ||
-    typeof message.authorId !== "string" ||
-    typeof message.authorName !== "string" ||
-    typeof message.text !== "string" ||
-    typeof message.createdAt !== "string" ||
-    typeof message.isEdited !== "boolean" ||
-    typeof message.isDeleted !== "boolean"
+    typeof message["id"] !== "string" ||
+    typeof message["authorId"] !== "string" ||
+    typeof message["authorName"] !== "string" ||
+    typeof message["text"] !== "string" ||
+    typeof message["createdAt"] !== "string" ||
+    typeof message["isEdited"] !== "boolean" ||
+    typeof message["isDeleted"] !== "boolean"
   ) {
     return false;
   }
-  if (message.attachment === undefined) return true;
-  if (typeof message.attachment !== "object" || message.attachment === null) return false;
-  const attachment = message.attachment as Record<string, unknown>;
+  if (message["attachment"] === undefined) return true;
+  if (typeof message["attachment"] !== "object" || message["attachment"] === null) return false;
+  const attachment = message["attachment"] as Record<string, unknown>;
   return (
-    typeof attachment.name === "string" &&
-    typeof attachment.type === "string" &&
-    typeof attachment.url === "string" &&
-    typeof attachment.size === "number"
+    typeof attachment['name'] === "string" &&
+    typeof attachment['type'] === "string" &&
+    typeof attachment['url'] === "string" &&
+    typeof attachment['size'] === "number"
   );
 }
 
@@ -151,19 +152,33 @@ function isStaffChatRow(value: unknown): value is StaffChatRow {
   if (typeof value !== "object" || value === null) return false;
   const row = value as Record<string, unknown>;
   return (
-    typeof row.id === "string" &&
-    typeof row.conversation_key === "string" &&
-    typeof row.sender_id === "string" &&
-    typeof row.sender_name === "string" &&
-    (typeof row.text === "string" || row.text === null) &&
-    (typeof row.attachment_url === "string" || row.attachment_url === null) &&
-    (typeof row.attachment_name === "string" || row.attachment_name === null) &&
-    (typeof row.attachment_type === "string" || row.attachment_type === null) &&
-    (typeof row.attachment_size === "number" || row.attachment_size === null) &&
-    typeof row.is_edited === "boolean" &&
-    typeof row.is_deleted === "boolean" &&
-    typeof row.created_at === "string"
+    typeof row['id'] === "string" &&
+    typeof row['conversation_key'] === "string" &&
+    typeof row['sender_id'] === "string" &&
+    typeof row['sender_name'] === "string" &&
+    (typeof row['text'] === "string" || row['text'] === null) &&
+    (typeof row['attachment_url'] === "string" || row['attachment_url'] === null) &&
+    (typeof row['attachment_name'] === "string" || row['attachment_name'] === null) &&
+    (typeof row['attachment_type'] === "string" || row['attachment_type'] === null) &&
+    (typeof row['attachment_size'] === "number" || row['attachment_size'] === null) &&
+    typeof row['is_edited'] === "boolean" &&
+    typeof row['is_deleted'] === "boolean" &&
+    typeof row['created_at'] === "string"
   );
+}
+
+function describeChatError(cause: unknown): string {
+  const e = cause as { message?: string; error?: string; statusCode?: string | number; status?: number } | null;
+  const raw = (e?.message || e?.error || (typeof cause === "string" ? cause : "") || "").trim();
+  const lower = raw.toLowerCase();
+  const status = Number(e?.statusCode ?? e?.status ?? 0);
+  let friendly = "ارسال فایل انجام نشد";
+  if (lower.includes("row-level security") || lower.includes("violates row") || status === 403) friendly = "دسترسی شما به این گفت‌وگو مجاز نیست";
+  else if (status === 413 || lower.includes("maximum") || lower.includes("too large")) friendly = "حجم فایل از حد مجاز (۱۵ مگابایت) بیشتر است";
+  else if (lower.includes("jwt") || lower.includes("expired") || status === 401) friendly = "نشست شما منقضی شده؛ خارج و دوباره وارد شوید";
+  else if (lower.includes("mime") || lower.includes("not allowed")) friendly = "نوع این فایل مجاز نیست";
+  else if (lower.includes("failed to fetch") || lower.includes("networkerror") || lower.includes("load failed")) friendly = "ارتباط با سرور قطع شد؛ فیلترشکن یا اینترنت را بررسی کنید";
+  return raw && !friendly.includes(raw) ? `${friendly} (${raw})` : friendly;
 }
 
 function initials(name: string) {
@@ -227,8 +242,8 @@ function StaffChat({ onClose }: { onClose: () => void }) {
       setUser({
         id: data.user.id,
         name:
-          (typeof metadata?.display_name === "string" && metadata.display_name) ||
-          (typeof metadata?.full_name === "string" && metadata.full_name) ||
+          (typeof metadata?.['display_name'] === "string" && metadata['display_name']) ||
+          (typeof metadata?.['full_name'] === "string" && metadata['full_name']) ||
           data.user.email ||
           "همکار",
       });
@@ -291,7 +306,7 @@ function StaffChat({ onClose }: { onClose: () => void }) {
           online_at: new Date().toISOString(),
           name: user.name,
         });
-        if (presenceError) {
+        if (presenceError && presenceError !== "ok") {
           console.error("Unable to publish staff chat presence.", presenceError);
           setError("وضعیت آنلاین شما در گفت‌وگو ثبت نشد.");
         }
@@ -351,7 +366,7 @@ function StaffChat({ onClose }: { onClose: () => void }) {
       if (status === "SUBSCRIBED") {
         setChannel(messageChannel);
         setConnecting(false);
-        void staffChatClient
+        void Promise.resolve(staffChatClient
           .from("staff_chat_messages")
           .select("*")
           .eq("conversation_key", conversationKey)
@@ -376,7 +391,7 @@ function StaffChat({ onClose }: { onClose: () => void }) {
               console.error("Unable to prepare staff chat history.", cause);
               if (active) setError("آماده‌سازی پیام‌های گفتگو انجام نشد.");
             }
-          })
+          }))
           .catch((cause: unknown) => {
             console.error("Unable to load staff chat history.", cause);
             if (active) setError("پیام‌های گفتگو بارگیری نشدند.");
@@ -412,23 +427,32 @@ function StaffChat({ onClose }: { onClose: () => void }) {
 
   async function sendMessage(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (!user || !channel || (!draft.trim() && !attachment) || loadedConversationKey !== conversationKey) return;
+    if (!user || (!draft.trim() && !attachment) || loadedConversationKey !== conversationKey) return;
     setSending(true);
     setError("");
     let uploadedPath: string | null = null;
     try {
       if (attachment) {
         try {
-          const safeName = attachment.name.replace(/[^\w.-]/g, "_").slice(-120) || "attachment";
+          const { data: sessionData } = await supabase.auth.getSession();
+          const expiresAt = sessionData.session?.expires_at ?? 0;
+          if (!sessionData.session || expiresAt - Math.floor(Date.now() / 1000) < 60) {
+            const { error: refreshError } = await supabase.auth.refreshSession();
+            if (refreshError) throw new Error(`نشست کاربری منقضی شده؛ دوباره وارد شوید. (${refreshError.message})`);
+          }
+          const dot = attachment.name.lastIndexOf(".");
+          const ext = dot > 0 ? attachment.name.slice(dot + 1).toLowerCase().replace(/[^a-z0-9]/g, "").slice(0, 10) : "";
+          const base = (dot > 0 ? attachment.name.slice(0, dot) : attachment.name).replace(/[^a-zA-Z0-9_-]+/g, "_").replace(/^_+|_+$/g, "").slice(0, 60) || "file";
+          const safeName = ext ? `${base}.${ext}` : base;
           const path = `${conversationKey}/${user.id}-${crypto.randomUUID()}-${safeName}`;
           const { error: uploadError } = await supabase.storage
             .from("staff-chat")
-            .upload(path, attachment, { upsert: false });
+            .upload(path, attachment, { upsert: false, contentType: attachment['type'] || "application/octet-stream" });
           if (uploadError) throw uploadError;
           uploadedPath = path;
           const { data, error: urlError } = await supabase.storage
             .from("staff-chat")
-            .createSignedUrl(path, 60 * 60);
+            .createSignedUrl(path, 60 * 60 * 24 * 7);
           if (urlError) throw urlError;
           const { data: row, error: insertError } = await staffChatClient
             .from("staff_chat_messages")
@@ -439,7 +463,7 @@ function StaffChat({ onClose }: { onClose: () => void }) {
               text: draft.trim() || null,
               attachment_url: path,
               attachment_name: attachment.name,
-              attachment_type: attachment.type || "application/octet-stream",
+              attachment_type: attachment['type'] || "application/octet-stream",
               attachment_size: attachment.size,
             })
             .select("*")
@@ -471,11 +495,8 @@ function StaffChat({ onClose }: { onClose: () => void }) {
             if (cleanupError) console.error("Unable to remove an orphaned staff chat attachment.", cleanupError);
             uploadedPath = null;
           }
-          if (!draft.trim()) {
-            setError("آپلود فایل موقتاً در دسترس نیست؛ برای ارسال، متن پیام را وارد کنید.");
-            return;
-          }
-          setError("آپلود فایل موقتاً در دسترس نیست، اما پیام متنی ارسال شد");
+          setError(describeChatError(cause));
+          return;
         }
       }
 
@@ -520,11 +541,11 @@ function StaffChat({ onClose }: { onClose: () => void }) {
   }
 
   async function hydrateStaffChatMessage(row: StaffChatRow, signedUrl?: string): Promise<ChatMessage> {
-    let url = signedUrl ?? row.attachment_url ?? "";
-    if (row.attachment_url && !row.is_deleted && !signedUrl) {
+    let url = signedUrl ?? row['attachment_url'] ?? "";
+    if (row['attachment_url'] && !row['is_deleted'] && !signedUrl) {
       const { data, error: urlError } = await supabase.storage
         .from("staff-chat")
-        .createSignedUrl(row.attachment_url, 60 * 60);
+        .createSignedUrl(row['attachment_url'], 60 * 60 * 24 * 7);
       if (urlError) {
         console.error("Unable to create a signed staff chat attachment URL.", urlError);
         url = "";
@@ -532,25 +553,44 @@ function StaffChat({ onClose }: { onClose: () => void }) {
         url = data.signedUrl;
       }
     }
+    let downloadUrl = "";
+    if (row['attachment_url'] && !row['is_deleted']) {
+      const { data: dl } = await supabase.storage
+        .from("staff-chat")
+        .createSignedUrl(row['attachment_url'], 60 * 60 * 24 * 7, { download: row['attachment_name'] || true });
+      downloadUrl = dl?.signedUrl ?? "";
+    }
     return {
-      id: row.id,
-      authorId: row.sender_id,
-      authorName: row.sender_name,
-      text: row.is_deleted ? "" : row.text ?? "",
-      createdAt: row.created_at,
-      isEdited: row.is_edited,
-      isDeleted: row.is_deleted,
-      ...(!row.is_deleted && row.attachment_url && row.attachment_name && row.attachment_type
+      id: row['id'],
+      authorId: row['sender_id'],
+      authorName: row['sender_name'],
+      text: row['is_deleted'] ? "" : row['text'] ?? "",
+      createdAt: row['created_at'],
+      isEdited: row['is_edited'],
+      isDeleted: row['is_deleted'],
+      ...(!row['is_deleted'] && row['attachment_url'] && row['attachment_name'] && row['attachment_type']
         ? {
             attachment: {
-              name: row.attachment_name,
-              type: row.attachment_type,
+              name: row['attachment_name'],
+              type: row['attachment_type'],
               url,
-              size: row.attachment_size ?? 0,
+              downloadUrl,
+              size: row['attachment_size'] ?? 0,
             },
           }
         : {}),
     };
+  }
+
+  function downloadAttachment(name: string, url: string, downloadUrl?: string) {
+    const link = document.createElement("a");
+    link.href = downloadUrl || url;
+    link.download = name;
+    link.rel = "noopener";
+    if (!downloadUrl) link.target = "_blank";
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
   }
 
   async function saveEditedMessage(messageId: string) {
@@ -832,7 +872,7 @@ function StaffChat({ onClose }: { onClose: () => void }) {
                         <>
                           {message.text && <p className="whitespace-pre-wrap break-words text-xs leading-5">{message.text}</p>}
                           {message.attachment && (
-                            message.attachment.type.startsWith("image/") && message.attachment.url ? (
+                            message.attachment.type.startsWith("image/") && message.attachment['url'] ? (
                               <button
                                 type="button"
                                 className="group relative mt-2 block max-w-full overflow-hidden rounded-xl"
@@ -848,16 +888,35 @@ function StaffChat({ onClose }: { onClose: () => void }) {
                                   <Maximize2 className="size-5" />
                                 </span>
                               </button>
-                            ) : (
+                            ) : null
+                          )}
+                          {message.attachment && message.attachment.type.startsWith("image/") && message.attachment['url'] && (
+                            <div className="mt-1 flex gap-3 text-[10px] font-semibold">
+                              <a href={message.attachment.url} target="_blank" rel="noopener noreferrer" className="underline opacity-90">مشاهده</a>
+                              <a href={message.attachment.downloadUrl || message.attachment.url} download={message.attachment.name} className="flex items-center gap-1 underline opacity-90">
+                                <Download className="size-3" /> دریافت فایل
+                              </a>
+                            </div>
+                          )}
+                          {message.attachment && !(message.attachment.type.startsWith("image/") && message.attachment['url']) && (
+                            (
                               <a
-                                href={message.attachment.url || undefined}
+                                href={message.attachment['url'] || undefined}
                                 target="_blank"
                                 rel="noreferrer"
+                                download={message.attachment.name}
                                 className="mt-2 flex items-center gap-2 rounded-lg border border-border/70 bg-background/80 p-2 text-xs text-foreground hover:bg-secondary"
                               >
                                 <FileText className="size-4 shrink-0 text-primary" />
                                 <span className="min-w-0 flex-1 truncate">{message.attachment.name}</span>
                                 <span className="shrink-0 text-[9px] text-muted-foreground">{formatFileSize(message.attachment.size)}</span>
+                              </a>
+                            )
+                          )}
+                          {message.attachment && !(message.attachment.type.startsWith("image/") && message.attachment['url']) && message.attachment.url && (
+                            (
+                              <a href={message.attachment.downloadUrl || message.attachment.url} download={message.attachment.name} className="mt-1 flex items-center gap-1 text-[10px] font-semibold underline opacity-90">
+                                <Download className="size-3" /> دریافت فایل
                               </a>
                             )
                           )}
@@ -873,8 +932,8 @@ function StaffChat({ onClose }: { onClose: () => void }) {
         {attachment && (
           <div className="mb-3 flex items-center gap-2 rounded-lg bg-secondary/70 px-3 py-2 text-xs">
             <Paperclip className="size-4 text-primary" />
-            <span className="min-w-0 flex-1 truncate">{attachment.name}</span>
-            <span className="text-muted-foreground">{fa(Math.max(1, Math.round(attachment.size / 1024)))} کیلوبایت</span>
+            <span className="min-w-0 flex-1 truncate">{sending ? "در حال ارسال… " : ""}{attachment.name}</span>
+            <span className="text-muted-foreground">{fa(Math.max(1, Math.round(attachment['size'] / 1024)))} کیلوبایت</span>
             <button type="button" aria-label="حذف فایل پیوست" onClick={() => setAttachment(null)}>
               <X className="size-4" />
             </button>
@@ -886,11 +945,11 @@ function StaffChat({ onClose }: { onClose: () => void }) {
             <span className="sr-only">پیوست فایل</span>
             <input
               type="file"
+              accept="image/*,application/pdf,.pdf"
               className="sr-only"
-              disabled={!channel || sending || loadedConversationKey !== conversationKey}
+              disabled={sending || loadedConversationKey !== conversationKey}
               onChange={(event) => {
                 const file = event.target.files?.[0];
-                event.target.value = "";
                 if (!file) return;
                 if (file.size > 15 * 1024 * 1024) {
                   setError("حجم فایل پیوست نباید بیشتر از ۱۵ مگابایت باشد.");
@@ -918,7 +977,7 @@ function StaffChat({ onClose }: { onClose: () => void }) {
             aria-label="متن پیام"
             rows={1}
             maxLength={2000}
-            disabled={!channel || sending || loadedConversationKey !== conversationKey}
+            disabled={sending || loadedConversationKey !== conversationKey}
             className="max-h-32 min-h-10 flex-1 resize-y rounded-xl border border-input bg-background px-3 py-2.5 text-sm outline-none transition placeholder:text-muted-foreground focus:border-primary focus:ring-2 focus:ring-primary/15 disabled:opacity-60"
           />
           <Button
@@ -926,7 +985,6 @@ function StaffChat({ onClose }: { onClose: () => void }) {
             size="icon"
             aria-label="ارسال پیام"
             disabled={
-              !channel ||
               sending ||
               loadedConversationKey !== conversationKey ||
               (!draft.trim() && !attachment)
@@ -955,6 +1013,16 @@ function StaffChat({ onClose }: { onClose: () => void }) {
             onClick={() => setLightboxUrl("")}
           >
             <X className="size-5" />
+          </button>
+          <button
+            type="button"
+            className="absolute right-4 top-4 flex items-center gap-1 rounded-full bg-white/10 px-3 py-2 text-xs text-white hover:bg-white/20"
+            onClick={(event) => {
+              event.stopPropagation();
+              downloadAttachment("image", lightboxUrl);
+            }}
+          >
+            <Download className="size-4" /> دریافت
           </button>
           <img
             src={lightboxUrl}
@@ -1500,18 +1568,18 @@ export function ActivityModule() {
               </thead>
               <tbody className="divide-y divide-border">
                 {rows.map((row) => (
-                  <tr key={row.id}>
+                  <tr key={row['id']}>
                     <td className="whitespace-nowrap px-4 py-3 text-xs">
-                      {faDate(row.created_at)}
+                      {faDate(row['created_at'])}
                     </td>
-                    <td className="px-4 py-3">{row.actor_email || "سامانه"}</td>
-                    <td className="px-4 py-3">{row.action}</td>
+                    <td className="px-4 py-3">{row['actor_email'] || "سامانه"}</td>
+                    <td className="px-4 py-3">{row['action']}</td>
                     <td className="px-4 py-3">
-                      {row.entity_type} ·{" "}
-                      <span className="text-xs text-muted-foreground">{row.entity_id}</span>
+                      {row['entity_type']} ·{" "}
+                      <span className="text-xs text-muted-foreground">{row['entity_id']}</span>
                     </td>
                     <td className="max-w-72 px-4 py-3 text-xs text-muted-foreground" dir="auto">
-                      {JSON.stringify(row.details)}
+                      {JSON.stringify(row['details'])}
                     </td>
                   </tr>
                 ))}
@@ -1756,24 +1824,6 @@ export function UsersModule({ auth }: { auth: PortalAuth }) {
       setError(cause instanceof Error ? cause.message : "ذخیرهٔ تصویر پرسنلی انجام نشد.");
     } finally {
       setProfilePhotoBusy(false);
-    }
-  }
-
-  async function inviteUser(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    setBusy(true);
-    setError("");
-    setMessage("");
-    try {
-      await apiRequest("POST", form);
-      setForm({ email: "", username: "", displayName: "", role: "sales" });
-      setMessage("دعوت‌نامهٔ کاربر ارسال و نقش سازمانی ثبت شد.");
-      await loadUsers();
-    } catch (cause) {
-      console.error("Unable to invite a portal user.", cause);
-      setError(cause instanceof Error ? cause.message : "دعوت کاربر انجام نشد.");
-    } finally {
-      setBusy(false);
     }
   }
 

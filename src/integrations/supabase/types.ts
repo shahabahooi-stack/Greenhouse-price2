@@ -216,6 +216,77 @@ export type Database = {
           },
         ]
       }
+      project_transactions: {
+        Row: {
+          amount_rial: number
+          attachment_paths: string[]
+          category: string
+          cheque_due_date: string | null
+          counterparty: string
+          counterparty_type: string
+          created_at: string
+          created_by: string | null
+          description: string
+          direction: string
+          id: string
+          is_official: boolean
+          method: string
+          project_id: string
+          reference_no: string
+          tx_date: string
+          void_reason: string | null
+          voided_at: string | null
+        }
+        Insert: {
+          amount_rial: number
+          attachment_paths?: string[]
+          category?: string
+          cheque_due_date?: string | null
+          counterparty?: string
+          counterparty_type?: string
+          created_at?: string
+          created_by?: string | null
+          description?: string
+          direction: string
+          id?: string
+          is_official?: boolean
+          method: string
+          project_id: string
+          reference_no?: string
+          tx_date?: string
+          void_reason?: string | null
+          voided_at?: string | null
+        }
+        Update: {
+          amount_rial?: number
+          attachment_paths?: string[]
+          category?: string
+          cheque_due_date?: string | null
+          counterparty?: string
+          counterparty_type?: string
+          created_at?: string
+          created_by?: string | null
+          description?: string
+          direction?: string
+          id?: string
+          is_official?: boolean
+          method?: string
+          project_id?: string
+          reference_no?: string
+          tx_date?: string
+          void_reason?: string | null
+          voided_at?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "project_transactions_project_id_fkey"
+            columns: ["project_id"]
+            isOneToOne: false
+            referencedRelation: "projects"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       projects: {
         Row: {
           area_sqm: number | null
@@ -388,6 +459,219 @@ export type Database = {
           },
         ]
       }
+      staff_chat_messages: {
+        Row: {
+          attachment_name: string | null
+          attachment_size: number | null
+          attachment_type: string | null
+          attachment_url: string | null
+          conversation_key: string
+          created_at: string
+          id: string
+          is_deleted: boolean
+          is_edited: boolean
+          sender_id: string
+          sender_name: string
+          text: string | null
+          updated_at: string
+        }
+        Insert: {
+          attachment_name?: string | null
+          attachment_size?: number | null
+          attachment_type?: string | null
+          attachment_url?: string | null
+          conversation_key: string
+          created_at?: string
+          id?: string
+          is_deleted?: boolean
+          is_edited?: boolean
+          sender_id: string
+          sender_name: string
+          text?: string | null
+          updated_at?: string
+        }
+        Update: {
+          attachment_name?: string | null
+          attachment_size?: number | null
+          attachment_type?: string | null
+          attachment_url?: string | null
+          conversation_key?: string
+          created_at?: string
+          id?: string
+          is_deleted?: boolean
+          is_edited?: boolean
+          sender_id?: string
+          sender_name?: string
+          text?: string | null
+          updated_at?: string
+        }
+        Relationships: []
+      }
+      supplier_quotes: {
+        Row: {
+          brand: string
+          created_at: string
+          created_by: string | null
+          id: string
+          includes_vat: boolean
+          item_key: string
+          item_title: string
+          notes: string
+          payment_terms: string
+          project_id: string | null
+          quote_date: string
+          section: string
+          selected_at: string | null
+          selected_by: string | null
+          shipping_per_unit_toman: number
+          supplier_id: string
+          unit: string
+          unit_price_toman: number
+          valid_until: string
+        }
+        Insert: {
+          brand?: string
+          created_at?: string
+          created_by?: string | null
+          id?: string
+          includes_vat?: boolean
+          item_key: string
+          item_title: string
+          notes?: string
+          payment_terms?: string
+          project_id?: string | null
+          quote_date?: string
+          section?: string
+          selected_at?: string | null
+          selected_by?: string | null
+          shipping_per_unit_toman?: number
+          supplier_id: string
+          unit: string
+          unit_price_toman: number
+          valid_until: string
+        }
+        Update: {
+          brand?: string
+          created_at?: string
+          created_by?: string | null
+          id?: string
+          includes_vat?: boolean
+          item_key?: string
+          item_title?: string
+          notes?: string
+          payment_terms?: string
+          project_id?: string | null
+          quote_date?: string
+          section?: string
+          selected_at?: string | null
+          selected_by?: string | null
+          shipping_per_unit_toman?: number
+          supplier_id?: string
+          unit?: string
+          unit_price_toman?: number
+          valid_until?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "supplier_quotes_project_id_fkey"
+            columns: ["project_id"]
+            isOneToOne: false
+            referencedRelation: "projects"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "supplier_quotes_supplier_id_fkey"
+            columns: ["supplier_id"]
+            isOneToOne: false
+            referencedRelation: "suppliers"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      suppliers: {
+        Row: {
+          account_holder: string
+          address: string
+          bank_name: string
+          brands: string
+          card_number: string
+          categories: string[]
+          city: string
+          contact_person: string
+          created_at: string
+          created_by: string | null
+          economic_code: string
+          email: string
+          id: string
+          is_active: boolean
+          mobile: string
+          name: string
+          national_id: string
+          notes: string
+          payment_terms: string
+          phone: string
+          province: string
+          rating: number
+          sheba: string
+          updated_at: string
+          website: string
+        }
+        Insert: {
+          account_holder?: string
+          address?: string
+          bank_name?: string
+          brands?: string
+          card_number?: string
+          categories?: string[]
+          city?: string
+          contact_person?: string
+          created_at?: string
+          created_by?: string | null
+          economic_code?: string
+          email?: string
+          id?: string
+          is_active?: boolean
+          mobile?: string
+          name: string
+          national_id?: string
+          notes?: string
+          payment_terms?: string
+          phone?: string
+          province?: string
+          rating?: number
+          sheba?: string
+          updated_at?: string
+          website?: string
+        }
+        Update: {
+          account_holder?: string
+          address?: string
+          bank_name?: string
+          brands?: string
+          card_number?: string
+          categories?: string[]
+          city?: string
+          contact_person?: string
+          created_at?: string
+          created_by?: string | null
+          economic_code?: string
+          email?: string
+          id?: string
+          is_active?: boolean
+          mobile?: string
+          name?: string
+          national_id?: string
+          notes?: string
+          payment_terms?: string
+          phone?: string
+          province?: string
+          rating?: number
+          sheba?: string
+          updated_at?: string
+          website?: string
+        }
+        Relationships: []
+      }
       user_roles: {
         Row: {
           created_at: string
@@ -415,6 +699,10 @@ export type Database = {
     }
     Functions: {
       allocate_invoice_number: { Args: { p_year: number }; Returns: number }
+      can_access_staff_chat_conversation: {
+        Args: { p_conversation_key: string }
+        Returns: boolean
+      }
       has_any_app_role: {
         Args: {
           p_roles: Database["public"]["Enums"]["app_role"][]
@@ -423,10 +711,17 @@ export type Database = {
         Returns: boolean
       }
       is_app_admin: { Args: never; Returns: boolean }
+      is_staff_chat_admin: { Args: never; Returns: boolean }
       peek_invoice_number: { Args: { p_year: number }; Returns: number }
     }
     Enums: {
-      app_role: "admin" | "sales" | "engineering" | "factory" | "procurement"
+      app_role:
+        | "admin"
+        | "sales"
+        | "engineering"
+        | "factory"
+        | "procurement"
+        | "accountant"
       contract_status: "draft" | "active" | "completed" | "cancelled"
       payment_status: "pending" | "paid" | "bounced"
     }
@@ -556,7 +851,14 @@ export type CompositeTypes<
 export const Constants = {
   public: {
     Enums: {
-      app_role: ["admin", "sales", "engineering", "factory", "procurement"],
+      app_role: [
+        "admin",
+        "sales",
+        "engineering",
+        "factory",
+        "procurement",
+        "accountant",
+      ],
       contract_status: ["draft", "active", "completed", "cancelled"],
       payment_status: ["pending", "paid", "bounced"],
     },

@@ -95,7 +95,8 @@ export function QuoteControls({
           return (
             <div
               key={item.id}
-              className={`rounded-lg border p-2 transition-colors ${selected[item.id] ? "border-primary/40 bg-primary/5" : "border-border bg-card hover:bg-secondary/50"}`}
+              className={`calc-selection rounded-lg border p-2 transition-colors ${selected[item.id] ? "border-primary/40 bg-primary/5" : "border-border bg-card hover:bg-secondary/50"}`}
+              data-selected={selected[item.id]}
             >
               <label className="flex cursor-pointer items-center gap-2">
                 <Checkbox
@@ -112,10 +113,10 @@ export function QuoteControls({
                 </span>
               </label>
               {selected[item.id] && (
-                <div className="mt-2 space-y-2 border-t border-border pt-2.5 [&_button[role=switch]]:h-9 [&_button[role=switch]]:px-2 [&_button[role=switch]]:text-xs [&_input:not([type=checkbox])]:h-9 [&_input:not([type=checkbox])]:px-2 [&_input:not([type=checkbox])]:text-sm [&_label]:space-y-1 [&_label>span]:text-xs [&_select]:h-9 [&_select]:px-2 [&_select]:py-1 [&_select]:text-sm">
+                <div className="calc-selection-details mt-2 space-y-2 border-t border-border pt-2.5 [&_button[role=switch]]:h-9 [&_button[role=switch]]:px-2 [&_button[role=switch]]:text-xs [&_input:not([type=checkbox])]:h-9 [&_input:not([type=checkbox])]:px-2 [&_input:not([type=checkbox])]:text-sm [&_label]:space-y-1 [&_label>span]:text-xs [&_select]:h-9 [&_select]:px-2 [&_select]:py-1 [&_select]:text-sm">
                   {renderGroupDetails(item.id)}
                   {missingCount > 0 && (
-                    <div className="rounded-md border border-amber-500/40 bg-amber-50 p-2 text-xs text-amber-950">
+                    <div className="calc-price-warning rounded-md border border-border bg-secondary p-2 text-xs text-secondary-foreground">
                       <p className="leading-5">
                         نرخ {new Intl.NumberFormat("fa-IR").format(missingCount)} قلم از این بخش ثبت
                         نشده است.
@@ -124,7 +125,7 @@ export function QuoteControls({
                         <Button
                           type="button"
                           variant="link"
-                          className="h-7 px-0 text-xs text-amber-950"
+                          className="h-auto min-h-7 whitespace-normal px-0 text-xs text-secondary-foreground"
                           onClick={onOpenPrices}
                         >
                           رفتن به ثبت قیمت‌های این متره

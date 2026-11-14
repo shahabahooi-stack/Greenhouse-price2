@@ -9,6 +9,8 @@
 > the editor, so keep the branch in a working state.
 <!-- LOVABLE:END -->
 
+- Scope calculation visual tokens and motion beneath its active-screen class; animate presentation-only numbers with reduced-motion support so other tabs and engineering values remain unchanged.
+
 - Keep official proforma calculations in a pure shared module, and convert calculator/admin toman values to rial at the document boundary to prevent unit mismatches.
 - Dynamically import the browser-only R3F parametric drawing behind ClientOnly; reuse input dimensions and gutter runs, keep visual framing separate from engineering BOM and clearly mark unfinished execution detail.
 - Keep stored prices and formula inputs in toman; use the shared price-presentation boundary for thousand-toman UI and review snapshots, excluding percentages and weight factors, so existing saved prices retain their value.

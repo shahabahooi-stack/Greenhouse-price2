@@ -1,4 +1,5 @@
 # Excel metrage integration
+- [x] Modernize only the calculation screen: animated figures, staggered results, focus/hover feedback and spring-like selections; signed-in calculation, selection and invalid-input recovery verified at desktop, mobile and user viewport; 28 regression tests pass, no runtime errors, other tabs retain their styling.
 - [x] Configure OAuth-protected dimension/layout MCP and browser-local quote/purchase reads; preserve local prices and formulas; verify unsigned denial, login return path, missing authorization, and existing calculation tests.
 - [ ] Verify real signed-in MCP approve/deny and external client connection. Blocker: no app auth users yet and app not published; do not publish until Shahab confirms rollout.
 - [x] Add initial interactive 3D greenhouse drawing from current dimensions with orbit, transparent-cover toggle and camera reset; retain existing engineering calculations.

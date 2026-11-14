@@ -7,6 +7,7 @@ import { lovable } from "@/integrations/lovable";
 import { supabase } from "@/integrations/supabase/client";
 import { appRoles, roleLabels, type AppRole } from "@/integrations/supabase/roles";
 import { oauthReturnPath } from "@/lib/oauth-return-path";
+import { LoginStarfield } from "@/components/LoginStarfield";
 import companyLogo from "@/assets/proforma/company-logo.png.asset.json";
 import "@lovable.dev/cloud-auth-js/styles.css";
 
@@ -161,15 +162,16 @@ function Login() {
   }
   return (
     <main
-      className="flex min-h-screen items-center justify-center bg-secondary/30 px-4 py-10"
+      className="relative isolate flex min-h-screen items-center justify-center overflow-hidden px-4 py-10"
       dir="rtl"
     >
-      <section className="w-full max-w-md space-y-6 rounded-2xl border border-border bg-card p-6 shadow-soft sm:p-8">
+      <LoginStarfield />
+      <section className="dark relative z-10 w-full max-w-sm space-y-5 rounded-2xl border border-border/50 bg-card/30 text-foreground p-5 shadow-2xl backdrop-blur-[3px] sm:p-6">
         <div className="space-y-4 text-center">
           <img
             src={companyLogo.url}
             alt="کیان کشت یاران توس"
-            className="mx-auto h-20 w-40 object-contain"
+            className="mx-auto h-14 w-28 rounded-md object-contain"
           />
           <div>
             <p className="text-sm font-semibold text-primary">پورتال سازمانی</p>

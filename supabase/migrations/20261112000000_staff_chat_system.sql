@@ -39,7 +39,7 @@ grant execute on function public.can_access_staff_chat_conversation(text) to aut
 create table if not exists public.staff_chat_messages (
   id uuid primary key default gen_random_uuid(),
   conversation_key text not null,
-  sender_id uuid not null references auth.users(id) on delete cascade,
+  sender_id uuid not null,
   sender_name text not null,
   text text,
   attachment_url text,
@@ -167,19 +167,6 @@ create trigger set_staff_chat_sender_name
   before insert on public.staff_chat_messages
   for each row execute function public.set_staff_chat_sender_name();
 
-insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
-values (
-  'staff-chat',
-  'staff-chat',
-  false,
-  15728640,
-  null
-)
-on conflict (id) do update
-set public = false,
-    file_size_limit = 15728640,
-    allowed_mime_types = excluded.allowed_mime_types;
-
 drop policy if exists "Staff chat users read conversation files" on storage.objects;
 create policy "Staff chat users read conversation files"
   on storage.objects for select to authenticated
@@ -206,6 +193,7 @@ create policy "Staff chat users remove own conversation files"
   );
 
 grant select, insert, update on public.staff_chat_messages to authenticated;
+grant all on public.staff_chat_messages to service_role;
 
 do $$
 begin

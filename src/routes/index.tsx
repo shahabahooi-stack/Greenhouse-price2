@@ -17,6 +17,7 @@ import {
   type QuoteId,
 } from "@/lib/workbook-metrage";
 import { QuoteControls } from "@/components/QuoteControls";
+import { CalculationNumber } from "@/components/CalculationNumber";
 import { AiReview } from "@/components/AiReview";
 import {
   metalLabels,
@@ -51,6 +52,9 @@ import {
   Layers,
   ClipboardCheck,
   CircleCheck,
+  ArrowUpLeft,
+  ScanLine,
+  PencilLine,
 } from "lucide-react";
 import { dimensionErrors, type DimensionKey } from "@/lib/dimension-validation";
 import { quotePriceFields } from "@/lib/quote-price-fields";
@@ -91,6 +95,8 @@ import { canAccessModule } from "@/integrations/supabase/roles";
 import { LogisticsModule } from "@/components/portal/LogisticsModule";
 import { FinancialModules } from "@/components/portal/FinancialModules";
 import { SiteDailyLogsModule } from "@/components/portal/SiteDailyLogsModule";
+import { ProjectLedgerModule } from "@/components/portal/ProjectLedgerModule";
+import { SuppliersModule } from "@/components/suppliers/SuppliersModule";
 import { LOGISTICS_BOM_STORAGE_KEY, normalizeDateDigits } from "@/lib/erp-operations";
 
 export const Route = createFileRoute("/")({
@@ -108,6 +114,8 @@ export const Route = createFileRoute("/")({
           "logistics",
           "finance",
           "site-logs",
+          "ledger",
+          "suppliers",
         ] as const
       ).find((value) => value === search["module"]) ?? "dashboard",
   }),
@@ -166,6 +174,10 @@ function Index() {
         <FinancialModules />
       ) : module === "site-logs" ? (
         <SiteDailyLogsModule role={auth.role} />
+      ) : module === "suppliers" ? (
+        <SuppliersModule role={auth.role} />
+      ) : module === "ledger" ? (
+        <ProjectLedgerModule role={auth.role} />
       ) : (
         <UsersModule auth={auth} />
       )}
@@ -615,7 +627,7 @@ function CalculatorWorkspace({ initialTab = "calc" }: { initialTab?: "calc" | "p
   return (
     <div
       dir="rtl"
-      className={`min-h-screen bg-background font-body text-foreground ${tab === "invoice" ? "invoice-active" : tab === "purchase" ? "purchase-active" : ""}`}
+      className={`min-h-screen bg-background font-body text-foreground ${tab === "calc" ? "calculation-screen" : tab === "invoice" ? "invoice-active" : tab === "purchase" ? "purchase-active" : ""}`}
     >
       <header className="border-t-4 border-t-primary border-b border-border bg-card shadow-soft print:hidden">
         <div className="mx-auto max-w-6xl px-4">
@@ -746,7 +758,7 @@ function CalculatorWorkspace({ initialTab = "calc" }: { initialTab?: "calc" | "p
         <main
           className={
             tab === "calc"
-              ? "mx-auto max-w-4xl space-y-6 px-4 py-6"
+              ? "calc-workspace mx-auto max-w-5xl space-y-8 px-4 py-8"
               : "mx-auto grid max-w-6xl gap-6 px-4 py-6 lg:grid-cols-[340px_1fr]"
           }
         >
@@ -755,14 +767,16 @@ function CalculatorWorkspace({ initialTab = "calc" }: { initialTab?: "calc" | "p
             aria-label={tab === "calc" ? "ورودی‌های محاسبه" : undefined}
           >
             {tab === "calc" && (
-              <div className="rounded-xl border border-primary/20 bg-primary/5 p-4">
-                <p className="text-sm font-bold text-primary">
-                  مرحلهٔ اول: مشخصات پروژه و بخش‌های موردنیاز
-                </p>
-                <p className="mt-1 text-xs leading-5 text-muted-foreground">
-                  ابتدا ابعاد و محصول را وارد کنید، سپس بخش‌های موردنیاز را انتخاب و مشخصاتشان را
-                  تکمیل کنید.
-                </p>
+              <div className="calc-intro flex flex-wrap items-end justify-between gap-5 border-b border-border pb-6">
+                <div>
+                  <p className="mb-2 flex items-center gap-2 text-xs font-semibold text-muted-foreground"><ScanLine className="size-4 text-primary" /> مشخصات پروژه</p>
+                  <h2 className="font-display text-3xl font-extrabold">محاسبات گلخانه</h2>
+                </div>
+                <div className="calc-intro-metric flex items-center gap-4">
+                  <span className="calc-live" data-state={invalidDimensions ? "idle" : "live"} key={invalidDimensions ? "idle" : m2} role="status"><span className="calc-live-dot" />{invalidDimensions ? "در انتظار ابعاد معتبر" : "محاسبه زنده"}</span>
+                  <Ruler className="size-6" />
+                  <div><p className="text-xs text-muted-foreground">مساحت پروژه</p><p className="mt-1 font-display text-2xl font-bold">{invalidDimensions ? "—" : <CalculationNumber value={m2} />} <span className="text-xs font-medium text-muted-foreground">متر مربع</span></p></div>
+                </div>
               </div>
             )}
             <div className="space-y-4 border-b border-border pb-6">
@@ -909,19 +923,21 @@ function CalculatorWorkspace({ initialTab = "calc" }: { initialTab?: "calc" | "p
                 <Button
                   type="button"
                   size="lg"
-                  className="w-full"
+                  className="calc-submit w-full gap-3"
                   disabled={invalidDimensions}
                   onClick={() => {
                     setCalculationShown(true);
                     requestAnimationFrame(() =>
                       calculationResultsRef.current?.scrollIntoView({
-                        behavior: "smooth",
+                        behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "instant" : "smooth",
                         block: "start",
                       }),
                     );
                   }}
                 >
+                  <Calculator className="size-5" />
                   {calculationShown ? "به‌روزرسانی و مشاهدهٔ محاسبات" : "ثبت مشخصات و محاسبه سازه"}
+                  <ArrowUpLeft className="size-5" />
                 </Button>
               </div>
             )}
@@ -929,7 +945,7 @@ function CalculatorWorkspace({ initialTab = "calc" }: { initialTab?: "calc" | "p
 
           {tab === "calc" ? (
             calculationShown ? (
-              <section ref={calculationResultsRef} className="scroll-mt-4 space-y-5">
+              <section ref={calculationResultsRef} className="calc-results scroll-mt-4 space-y-5">
                 <div className="flex flex-wrap items-center justify-between gap-3">
                   <div>
                     <p className="text-xs font-semibold text-primary">مرحلهٔ دوم</p>
@@ -938,8 +954,9 @@ function CalculatorWorkspace({ initialTab = "calc" }: { initialTab?: "calc" | "p
                   <Button
                     type="button"
                     variant="outline"
-                    onClick={() => window.scrollTo({ top: 0, behavior: "smooth" })}
+                    onClick={() => window.scrollTo({ top: 0, behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "instant" : "smooth" })}
                   >
+                    <PencilLine className="size-4" />
                     ویرایش مشخصات ورودی
                   </Button>
                 </div>
@@ -952,29 +969,31 @@ function CalculatorWorkspace({ initialTab = "calc" }: { initialTab?: "calc" | "p
                   </div>
                 )}
                 <div className="grid gap-3 sm:grid-cols-2">
-                  <Stat label="مساحت" value={`${fa(m2)} م²`} />
+                  <Stat label="مساحت" value={<><CalculationNumber value={m2} /> م²</>} />
                   <Stat
                     label="ابعاد کل"
                     value={`${fa(p.spans * p.width, 1)} × ${fa(totalLength(p), 2)} متر`}
                   />
                 </div>
-                <div className="rounded-2xl bg-primary p-6 text-primary-foreground shadow-elegant">
+                <div className="calc-total bg-primary p-6 text-primary-foreground shadow-elegant">
                   <p className="text-sm opacity-80">
                     مبلغ کل متره و برآورد (با {fa(prices.__profit || 0)}٪ سود)
                   </p>
-                  <p className="mt-1 font-display text-4xl font-extrabold">
-                    {invalidDimensions ? "—" : fa(toThousandToman(total), 3)}{" "}
-                    <span className="text-lg">هزار تومان</span>
+                  <p className="mt-3 flex flex-wrap items-baseline gap-x-3 gap-y-1 font-display text-3xl font-extrabold">
+                    {invalidDimensions ? "—" : <CalculationNumber value={toThousandToman(total)} decimals={3} />}
+                    <span className="text-sm font-medium opacity-80">هزار تومان</span>
                   </p>
                   {missing > 0 && (
-                    <button
+                    <Button
+                      type="button"
+                      variant="secondary"
                       onClick={() => {
                         if (canEditPricing) setTab("prices");
                       }}
-                      className="mt-3 rounded-full bg-accent px-3 py-1 text-xs font-semibold text-accent-foreground"
+                      className="mt-4 h-auto whitespace-normal px-3 py-2 text-xs font-semibold"
                     >
                       قیمت {fa(missing)} قلم ثبت نشده — ثبت قیمت
-                    </button>
+                    </Button>
                   )}
                 </div>
                 {quote.issues.length > 0 && (
@@ -1030,8 +1049,8 @@ function CalculatorWorkspace({ initialTab = "calc" }: { initialTab?: "calc" | "p
                     <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border bg-secondary px-5 py-3">
                       <h3 className="font-display font-bold">{g.title}</h3>
                       <span className="text-sm">
-                        {fa(toThousandToman(g.amount), 3)} هزار تومان ·{" "}
-                        {fa(toThousandToman(g.rate), 3)} هزار تومان / م²
+                        <CalculationNumber value={toThousandToman(g.amount)} decimals={3} /> هزار تومان ·{" "}
+                        <CalculationNumber value={toThousandToman(g.rate)} decimals={3} /> هزار تومان / م²
                       </span>
                     </div>
                     <ul className="divide-y divide-border">
@@ -1071,14 +1090,9 @@ function CalculatorWorkspace({ initialTab = "calc" }: { initialTab?: "calc" | "p
                 ))}
               </section>
             ) : (
-              <section className="rounded-xl border border-dashed border-border bg-card/60 p-6 text-center">
-                <Layers className="mx-auto size-8 text-muted-foreground" />
-                <h2 className="mt-3 font-semibold">
-                  محاسبات پس از تکمیل ورودی‌ها نمایش داده می‌شود
-                </h2>
-                <p className="mt-1 text-sm text-muted-foreground">
-                  مشخصات را کامل کنید و دکمهٔ «ثبت مشخصات و محاسبه سازه» را بزنید.
-                </p>
+              <section className="calc-pending flex items-center justify-center gap-3 border-y border-border py-6 text-muted-foreground">
+                <Layers className="size-5" />
+                <h2 className="text-sm font-medium">در انتظار محاسبه</h2>
               </section>
             )
           ) : tab === "site" ? (
@@ -1216,7 +1230,7 @@ function Toggle({
     </Button>
   );
 }
-function Stat({ label, value }: { label: string; value: string }) {
+function Stat({ label, value }: { label: string; value: React.ReactNode }) {
   return (
     <div className="rounded-2xl border border-border bg-card p-4 shadow-soft">
       <p className="text-xs text-muted-foreground">{label}</p>

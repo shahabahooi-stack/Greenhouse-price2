@@ -1,4 +1,4 @@
-export const appRoles = ["admin", "sales", "engineering", "factory", "procurement"] as const;
+export const appRoles = ["admin", "sales", "engineering", "factory", "procurement", "accountant"] as const;
 
 export type AppRole = (typeof appRoles)[number];
 export type PortalModule =
@@ -10,7 +10,9 @@ export type PortalModule =
   | "users"
   | "logistics"
   | "finance"
-  | "site-logs";
+  | "site-logs"
+  | "ledger"
+  | "suppliers";
 
 export const roleLabels: Record<AppRole, string> = {
   admin: "مدیر ارشد",
@@ -18,11 +20,12 @@ export const roleLabels: Record<AppRole, string> = {
   engineering: "فنی و مهندسی",
   factory: "کارخانه",
   procurement: "تدارکات",
+  accountant: "حسابدار",
 };
 
 const moduleAccess: Record<PortalModule, readonly AppRole[]> = {
   dashboard: appRoles,
-  calculator: appRoles,
+  calculator: ["admin", "sales", "engineering", "factory", "procurement"],
   projects: appRoles,
   activity: ["admin"],
   pricing: ["admin"],
@@ -30,6 +33,8 @@ const moduleAccess: Record<PortalModule, readonly AppRole[]> = {
   logistics: ["admin", "engineering", "factory", "procurement"],
   finance: ["admin", "sales"],
   "site-logs": ["admin", "sales", "engineering", "factory"],
+  ledger: ["admin", "accountant", "sales", "procurement"],
+  suppliers: ["admin", "procurement", "engineering", "sales"],
 };
 
 export function canAccessModule(role: AppRole | null, module: PortalModule): boolean {
