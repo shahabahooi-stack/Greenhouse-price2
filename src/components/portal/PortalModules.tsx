@@ -445,7 +445,10 @@ function StaffChat({ onClose }: { onClose: () => void }) {
             .select("*")
             .single();
           if (insertError) {
-            await supabase.storage.from("staff-chat").remove([path]);
+            const { error: cleanupError } = await supabase.storage.from("staff-chat").remove([path]);
+            if (cleanupError) {
+              console.error("Unable to remove an attachment for a failed message.", cleanupError);
+            }
             uploadedPath = null;
             throw insertError;
           }
@@ -878,7 +881,7 @@ function StaffChat({ onClose }: { onClose: () => void }) {
           </div>
         )}
         <div className="flex items-end gap-2">
-          <label className="flex size-10 shrink-0 cursor-pointer items-center justify-center rounded-xl border border-border text-muted-foreground transition hover:bg-secondary hover:text-primary">
+          <label className="flex size-10 shrink-0 cursor-pointer items-center justify-center rounded-xl border border-border text-muted-foreground transition-transform hover:scale-105 hover:rotate-6 hover:bg-secondary hover:text-primary">
             <Paperclip className="size-4" />
             <span className="sr-only">پیوست فایل</span>
             <input
