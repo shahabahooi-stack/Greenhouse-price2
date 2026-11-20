@@ -8,7 +8,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { appRoles, roleLabels, type AppRole } from "@/integrations/supabase/roles";
 import { oauthReturnPath } from "@/lib/oauth-return-path";
 import { LoginStarfield } from "@/components/LoginStarfield";
-import companyLogo from "@/assets/proforma/company-logo.png.asset.json";
+import companyLogo from "@/assets/kiankesht-logo.png.asset.json";
 import "@lovable.dev/cloud-auth-js/styles.css";
 
 export const Route = createFileRoute("/login")({

@@ -42,7 +42,7 @@ import { toThousandToman } from "@/lib/price-presentation";
 import { quoteProformaAmounts } from "@/lib/proforma";
 import { MaterialPrices } from "@/components/MaterialPrices";
 import { sheetDensityKey, defaultSheetDensity, sheetRateKey } from "@/lib/sheet-connectors";
-import companyLogo from "@/assets/proforma/company-logo.png.asset.json";
+import companyLogo from "@/assets/kiankesht-logo.png.asset.json";
 import {
   Calculator,
   Ruler,
