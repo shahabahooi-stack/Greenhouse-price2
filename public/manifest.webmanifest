@@ -4,19 +4,20 @@
   "description": "برآورد متره و قیمت گلخانه، صدور پیش‌فاکتور و لیست خرید",
   "lang": "fa",
   "dir": "rtl",
+  "id": "/",
   "start_url": "/",
   "scope": "/",
   "display": "standalone",
-  "background_color": "transparent",
+  "background_color": "#ffffff",
   "theme_color": "#4a6b2a",
   "icons": [
     {
-      "src": "/icons/icon-192.png",
+      "src": "/icons/kk-emblem-192.png",
       "sizes": "192x192",
       "type": "image/png"
     },
     {
-      "src": "/icons/icon-512.png",
+      "src": "/icons/kk-emblem-512.png",
       "sizes": "512x512",
       "type": "image/png"
     }
