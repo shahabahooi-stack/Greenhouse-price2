@@ -42,7 +42,7 @@ import { toThousandToman } from "@/lib/price-presentation";
 import { quoteProformaAmounts } from "@/lib/proforma";
 import { MaterialPrices } from "@/components/MaterialPrices";
 import { sheetDensityKey, defaultSheetDensity, sheetRateKey } from "@/lib/sheet-connectors";
-import companyLogo from "@/assets/kiankesht-logo.png.asset.json";
+import companyLogo from "@/assets/kiankesht-emblem.png.asset.json";
 import {
   Calculator,
   Ruler,
@@ -632,8 +632,8 @@ function CalculatorWorkspace({ initialTab = "calc" }: { initialTab?: "calc" | "p
             <img
               src={companyLogo.url}
               alt="لوگوی کیان کشت یاران توس"
-              width={370}
-              height={181}
+              width={226}
+              height={122}
               className="h-16 w-32 shrink-0 object-contain sm:h-20 sm:w-40"
             />
             <div className="min-w-0 border-r border-border pr-5 sm:pr-7">

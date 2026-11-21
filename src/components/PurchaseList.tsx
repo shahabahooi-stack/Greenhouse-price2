@@ -7,7 +7,7 @@ import type { QuoteResult } from '@/lib/workbook-metrage';
 import type { Inputs } from '@/lib/metrage';
 import { totalLength } from '@/lib/greenhouse-layout';
 import { metalLabels } from '@/lib/metal-material';
-import companyLogo from '@/assets/kiankesht-logo.png.asset.json';
+import companyLogo from '@/assets/kiankesht-emblem.png.asset.json';
 import { usePortalAuth } from '@/components/portal/auth-context';
 import { QuotePanel, type QuoteItem } from '@/components/suppliers/QuotePanel';
 import { useWebMCP } from 'use-webmcp-tool';

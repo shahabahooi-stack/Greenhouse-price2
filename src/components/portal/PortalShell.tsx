@@ -12,7 +12,7 @@ import {
   ClipboardList,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import companyLogo from "@/assets/kiankesht-logo.png.asset.json";
+import companyLogo from "@/assets/kiankesht-emblem.png.asset.json";
 import { supabase } from "@/integrations/supabase/client";
 import {
   canAccessModuleForUser,
