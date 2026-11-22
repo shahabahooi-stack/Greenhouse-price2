@@ -71,6 +71,13 @@
       "when": 1794640174109,
       "tag": "0009_restore_personnel_access_schema",
       "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "7",
+      "when": 1795335884364,
+      "tag": "0010_migration",
+      "breakpoints": true
     }
   ]
 }

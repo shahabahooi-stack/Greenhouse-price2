@@ -10,6 +10,7 @@ import {
   Tags,
   Users,
   ClipboardList,
+  LayoutGrid,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import companyLogo from "@/assets/kiankesht-emblem.png.asset.json";
@@ -24,6 +25,7 @@ import type { PortalAuth } from "./auth-context";
 import { FloatingStaffChat, saveProfilePhoto } from "./PortalModules";
 
 const navigation: { id: PortalModule; label: string; icon: typeof Calculator }[] = [
+  { id: "workdesk", label: "میز کار من", icon: LayoutGrid },
   { id: "dashboard", label: "داشبورد و گزارش‌ها", icon: ChartNoAxesCombined },
   { id: "calculator", label: "متره و محاسبات", icon: Calculator },
   { id: "projects", label: "پروژه‌ها و کارفرمایان", icon: FolderKanban },

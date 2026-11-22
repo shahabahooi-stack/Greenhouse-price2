@@ -95,6 +95,7 @@ import { canAccessModuleForUser } from "@/integrations/supabase/roles";
 import { LogisticsModule } from "@/components/portal/LogisticsModule";
 import { SiteDailyLogsModule } from "@/components/portal/SiteDailyLogsModule";
 import { ProjectLedgerModule } from "@/components/portal/ProjectLedgerModule";
+import { WorkDesk } from "@/components/portal/WorkDesk";
 import { SuppliersModule } from "@/components/suppliers/SuppliersModule";
 import { LOGISTICS_BOM_STORAGE_KEY, normalizeDateDigits } from "@/lib/erp-operations";
 
@@ -104,6 +105,7 @@ export const Route = createFileRoute("/")({
     module: search["module"] === "finance" ? "ledger" :
       (
         [
+          "workdesk",
           "dashboard",
           "calculator",
           "projects",
@@ -116,7 +118,7 @@ export const Route = createFileRoute("/")({
           "ledger",
           "suppliers",
         ] as const
-      ).find((value) => value === search["module"]) ?? "dashboard",
+      ).find((value) => value === search["module"]) ?? "workdesk",
   }),
   head: () => ({
     meta: [
@@ -154,6 +156,11 @@ function Index() {
     <PortalShell module={module === "activity" ? "users" : module} auth={auth}>
       {!canAccessModuleForUser(auth.role, module, auth.permissions) ? (
         <AccessDenied role={auth.role} />
+      ) : module === "workdesk" ? (
+        <WorkDesk
+          auth={auth}
+          onNavigate={(target) => void navigate({ to: "/", search: { module: target } })}
+        />
       ) : module === "calculator" ? (
         <CalculatorWorkspace />
       ) : module === "pricing" ? (

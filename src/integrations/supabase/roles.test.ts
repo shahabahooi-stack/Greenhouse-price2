@@ -3,13 +3,13 @@ import { appRoles, canAccessModule, normalizeModulePermissions, portalModules } 
 
 describe("portal role access", () => {
   it("defines the five assigned portal roles", () => {
-    expect(appRoles).toEqual(["admin", "sales", "engineering", "factory", "procurement", "accountant"]);
+    expect(appRoles).toEqual(["admin", "sales", "engineering", "factory", "procurement", "accountant", "marketing"]);
   });
 
   it("reserves audit, pricing, and user administration for admins", () => {
     for (const role of appRoles) {
       expect(canAccessModule(role, "dashboard")).toBe(true);
-      expect(canAccessModule(role, "calculator")).toBe(role !== "accountant");
+      expect(canAccessModule(role, "calculator")).toBe(role !== "accountant" && role !== "marketing");
       expect(canAccessModule(role, "projects")).toBe(true);
       expect(canAccessModule(role, "activity")).toBe(role === "admin");
       expect(canAccessModule(role, "pricing")).toBe(role === "admin");
@@ -50,5 +50,15 @@ describe("partial personnel permission updates", () => {
   it("preserves full access for the senior administrator", () => {
     const permissions = normalizeModulePermissions("admin", { users: false });
     for (const module of portalModules) expect(permissions[module]).toBe(true);
+  });
+});
+
+describe("work desk", () => {
+  it("is available to every role including marketing", () => {
+    for (const role of appRoles) expect(canAccessModule(role, "workdesk")).toBe(true);
+  });
+  it("keeps marketing out of finance and pricing", () => {
+    expect(canAccessModule("marketing", "ledger")).toBe(false);
+    expect(canAccessModule("marketing", "pricing")).toBe(false);
   });
 });

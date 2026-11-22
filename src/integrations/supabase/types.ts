@@ -71,6 +71,42 @@ export type Database = {
         }
         Relationships: []
       }
+      desk_tasks: {
+        Row: {
+          assignee_id: string
+          created_at: string
+          created_by: string
+          done: boolean
+          due_date: string | null
+          id: string
+          priority: string
+          title: string
+          updated_at: string
+        }
+        Insert: {
+          assignee_id: string
+          created_at?: string
+          created_by?: string
+          done?: boolean
+          due_date?: string | null
+          id?: string
+          priority?: string
+          title: string
+          updated_at?: string
+        }
+        Update: {
+          assignee_id?: string
+          created_at?: string
+          created_by?: string
+          done?: boolean
+          due_date?: string | null
+          id?: string
+          priority?: string
+          title?: string
+          updated_at?: string
+        }
+        Relationships: []
+      }
       invoice_number_counters: {
         Row: {
           invoice_year: number
@@ -758,6 +794,7 @@ export type Database = {
         | "factory"
         | "procurement"
         | "accountant"
+        | "marketing"
       contract_status: "draft" | "active" | "completed" | "cancelled"
       payment_status: "pending" | "paid" | "bounced"
     }
@@ -894,6 +931,7 @@ export const Constants = {
         "factory",
         "procurement",
         "accountant",
+        "marketing",
       ],
       contract_status: ["draft", "active", "completed", "cancelled"],
       payment_status: ["pending", "paid", "bounced"],

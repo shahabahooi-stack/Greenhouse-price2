@@ -1,7 +1,8 @@
-export const appRoles = ["admin", "sales", "engineering", "factory", "procurement", "accountant"] as const;
+export const appRoles = ["admin", "sales", "engineering", "factory", "procurement", "accountant", "marketing"] as const;
 
 export type AppRole = (typeof appRoles)[number];
 export type PortalModule =
+  | "workdesk"
   | "dashboard"
   | "calculator"
   | "projects"
@@ -15,6 +16,7 @@ export type PortalModule =
   | "suppliers";
 
 export const portalModules = [
+  "workdesk",
   "dashboard",
   "calculator",
   "projects",
@@ -35,6 +37,7 @@ export function isAccessModule(value: string): value is AccessModule {
 }
 
 export const moduleLabels: Record<AccessModule, string> = {
+  workdesk: "میز کار من",
   dashboard: "داشبورد و گزارش‌ها",
   calculator: "متره و محاسبات",
   projects: "پروژه‌ها و کارفرمایان",
@@ -54,9 +57,11 @@ export const roleLabels: Record<AppRole, string> = {
   factory: "کارخانه",
   procurement: "تدارکات",
   accountant: "حسابدار",
+  marketing: "تولید محتوا و تبلیغات",
 };
 
 const moduleAccess: Record<PortalModule, readonly AppRole[]> = {
+  workdesk: appRoles,
   dashboard: appRoles,
   calculator: ["admin", "sales", "engineering", "factory", "procurement"],
   projects: appRoles,
