@@ -416,11 +416,23 @@
 .letter-meta p { margin: 0; min-width: 150px; }
 .letter-recipient { font-weight: 700; margin-top: 8px; }
 .letter-subject { font-weight: 700; margin-bottom: 14px; }
-.letter-text { white-space: pre-wrap; text-align: justify; min-height: 420px; }
+.letter-text { text-align: justify; }
+.letter-line { white-space: pre-wrap; overflow-wrap: anywhere; }
+.letter-cont { display: flex; justify-content: space-between; gap: 12px; margin-bottom: 12px; padding-bottom: 6px; border-bottom: 1px solid oklch(0.75 0 0); font-size: 12px; }
+.letter-page-no { position: absolute; bottom: 124px; left: 0; right: 0; z-index: 2; text-align: center; font-size: 11px; color: oklch(0.35 0 0); }
 .letter-sign { margin-top: 24px; margin-inline-start: auto; width: 220px; text-align: center; font-weight: 700; }
 .letter-sign img { display: block; width: 170px; margin: 0 auto 6px; }
+.letter-sign p { margin: 0; }
+.letter-sign-name { font-size: 12px; font-weight: 700; }
+.letter-measure { position: absolute; top: 0; inset-inline-start: -20000px; width: 794px; visibility: hidden; pointer-events: none; }
+.letter-print-root { display: none; }
 @media print {
-  body.print-letter * { visibility: hidden; }
-  body.print-letter .letter-page, body.print-letter .letter-page * { visibility: visible; }
-  body.print-letter .letter-page { position: fixed; inset: 0; zoom: 1; width: 210mm; height: 297mm; box-shadow: none; print-color-adjust: exact; -webkit-print-color-adjust: exact; }
+  body.print-letter > *:not(.letter-print-root) { display: none !important; }
+  body.print-letter .letter-print-root { display: block; }
+  body.print-letter .letter-print-pages { background: var(--invoice-paper); }
+  body.print-letter .letter-page {
+    position: relative; inset: auto; zoom: 1; width: 210mm; height: 297mm; margin: 0;
+    box-shadow: none; break-after: page; print-color-adjust: exact; -webkit-print-color-adjust: exact;
+  }
+  body.print-letter .letter-page:last-child { break-after: auto; }
 }

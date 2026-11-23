@@ -1,4 +1,7 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+
+const useIsomorphicLayoutEffect = typeof window === "undefined" ? useEffect : useLayoutEffect;
+import { createPortal } from "react-dom";
 import { FilePlus2, Printer, Save, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -43,6 +46,50 @@ const nextLetterNumber = (letters: Letter[]) => {
 };
 
 const today = () => new Intl.DateTimeFormat("fa-IR-u-ca-persian", { dateStyle: "short" }).format(new Date());
+const faNum = (value: number) => value.toLocaleString("fa-IR");
+
+/** ارتفاع ناحیهٔ متن دریک صفحهٔ A4 (1123px منهای سربرگ 148px، پدینگ بالا 10px و پدینگ پایین 140px) */
+const PAGE_CONTENT_HEIGHT = 825;
+const SIGN_FALLBACK_HEIGHT = 130;
+
+type PageSlice = { line: string; height: number }[];
+
+/** متن را بر اساس ارتفاع واقعی خطوط بین صفحات تقسیم می‌کند. */
+const paginateLetter = (
+  lines: string[],
+  heights: number[],
+  firstHeader: number,
+  contHeader: number,
+  signHeight: number,
+): PageSlice[] => {
+  const pages: PageSlice[] = [[]];
+  let used = firstHeader;
+  const capacity = PAGE_CONTENT_HEIGHT;
+  for (let i = 0; i < lines.length; i += 1) {
+    const height = heights[i] ?? 29;
+    let current = pages[pages.length - 1]!;
+    if (current.length > 0 && used + height > capacity) {
+      pages.push([]);
+      current = pages[pages.length - 1]!;
+      used = contHeader;
+    }
+    current.push({ line: lines[i] ?? "", height });
+    used += height;
+  }
+  // امضا باید در انتهای صفحهٔ آخر جا شود؛ در صورت نیاز چند خط آخر به صفحهٔ تازه می‌روند.
+  const last = pages[pages.length - 1];
+  if (last && used + signHeight > capacity) {
+    const moved: PageSlice = [];
+    while (last.length > 1 && used + signHeight > capacity) {
+      const item = last.pop();
+      if (!item) break;
+      moved.unshift(item);
+      used -= item.height;
+    }
+    pages.push(moved);
+  }
+  return pages;
+};
 const emptyDraft = (auth: PortalAuth): Draft => ({
   letter_number: "",
   project_id: null,
@@ -63,6 +110,25 @@ export function OfficialLettersModule({ auth }: { auth: PortalAuth }) {
   const [draft, setDraft] = useState<Draft>(() => emptyDraft(auth));
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
+  const [printHost, setPrintHost] = useState<HTMLElement | null>(null);
+  const measureRef = useRef<HTMLDivElement>(null);
+  const [metrics, setMetrics] = useState({
+    firstHeader: 176,
+    contHeader: 46,
+    sign: SIGN_FALLBACK_HEIGHT,
+    heights: [] as number[],
+  });
+
+  useEffect(() => {
+    const host = document.createElement("div");
+    host.className = "letter-print-root";
+    document.body.appendChild(host);
+    setPrintHost(host);
+    return () => {
+      host.remove();
+      setPrintHost(null);
+    };
+  }, []);
 
   const load = useCallback(async () => {
     const { data, error } = await supabase
@@ -90,6 +156,27 @@ export function OfficialLettersModule({ auth }: { auth: PortalAuth }) {
     }
     return [...map.entries()];
   }, [letters, projects]);
+
+  const lines = useMemo(() => draft.body.replace(/\r\n/g, "\n").split("\n"), [draft.body]);
+
+  useIsomorphicLayoutEffect(() => {
+    const root = measureRef.current;
+    if (!root) return;
+    const pick = (name: string) => root.querySelector<HTMLElement>(`[data-measure="${name}"]`);
+    const heights = [...root.querySelectorAll<HTMLElement>('[data-measure="line"]')].map((el) => el.offsetHeight);
+    setMetrics({
+      // margin-bottom موضوع در سربرگ صفحهٔ اول و حاشیهٔ زیر سربرگ ادامهٔ نامه هم حساب می‌شود.
+      firstHeader: (pick("first-header")?.offsetHeight ?? 162) + 14,
+      contHeader: (pick("cont-header")?.offsetHeight ?? 34) + 12,
+      sign: (pick("sign")?.offsetHeight ?? SIGN_FALLBACK_HEIGHT) + 24,
+      heights,
+    });
+  }, [lines, draft.letter_number, draft.letter_date, draft.recipient, draft.subject, draft.attachments, draft.signer_name, draft.signer_title]);
+
+  const pages = useMemo(
+    () => paginateLetter(lines, metrics.heights, metrics.firstHeader, metrics.contHeader, metrics.sign),
+    [lines, metrics],
+  );
 
   const canEdit = !selected || selected.created_by === auth.userId || auth.role === "admin";
   const set = (key: keyof Draft, value: string) => setDraft((d) => ({ ...d, [key]: value }));
@@ -176,6 +263,55 @@ export function OfficialLettersModule({ auth }: { auth: PortalAuth }) {
     </li>
   );
 
+  const renderPage = (page: PageSlice, index: number) => {
+    const isFirst = index === 0;
+    const isLast = index === pages.length - 1;
+    return (
+      <article className="letter-page invoice-page" key={`letter-page-${index}`}>
+        <img className="invoice-letterhead" src={letterhead.url} alt="کیان کشت یاران توس" />
+        <img className="invoice-watermark" src={watermark.url} alt="" />
+        <div className="letter-body">
+          {isFirst ? (
+            <>
+              <div className="letter-meta">
+                <p>شماره: {draft.letter_number || "—"}</p>
+                <p>تاریخ: {draft.letter_date}</p>
+                <p>پیوست: {draft.attachments}</p>
+              </div>
+              <p className="letter-recipient">{draft.recipient}</p>
+              <p className="letter-subject">موضوع: {draft.subject}</p>
+            </>
+          ) : (
+            <div className="letter-cont">
+              <span>ادامهٔ نامه شماره {draft.letter_number || "—"}</span>
+              <span>تاریخ: {draft.letter_date}</span>
+            </div>
+          )}
+          <div className="letter-text">
+            {page.map((item, i) => (
+              <div className="letter-line" key={`line-${index}-${i}`}>
+                {item.line || "\u00a0"}
+              </div>
+            ))}
+          </div>
+          {isLast && (
+            <div className="letter-sign">
+              <img src={signature.url} alt={`امضای ${draft.signer_name}`} />
+              {draft.signer_name && <p className="letter-sign-name">{draft.signer_name}</p>}
+              <p>{draft.signer_title || "مدیرعامل"}</p>
+            </div>
+          )}
+        </div>
+        <img className="invoice-footer" src={footer.url} alt="اطلاعات تماس شرکت" />
+        {pages.length > 1 && (
+          <p className="letter-page-no">
+            صفحهٔ {faNum(index + 1)} از {faNum(pages.length)}
+          </p>
+        )}
+      </article>
+    );
+  };
+
   return (
     <div className="grid gap-4 lg:grid-cols-[260px_minmax(0,1fr)]" dir="rtl">
       <aside className="space-y-3 rounded-xl border bg-card p-3 print:hidden">
@@ -260,11 +396,13 @@ export function OfficialLettersModule({ auth }: { auth: PortalAuth }) {
           {message && <p className="text-xs text-primary sm:col-span-2">{message}</p>}
         </div>
 
-        <div className="overflow-auto">
-          <article className="letter-page invoice-page">
-            <img className="invoice-letterhead" src={letterhead.url} alt="کیان کشت یاران توس" />
-            <img className="invoice-watermark" src={watermark.url} alt="" />
-            <div className="letter-body">
+        <div className="space-y-6 overflow-auto">
+          {pages.map(renderPage)}
+        </div>
+
+        <div className="letter-measure" ref={measureRef} aria-hidden="true">
+          <div className="letter-body">
+            <div data-measure="first-header">
               <div className="letter-meta">
                 <p>شماره: {draft.letter_number || "—"}</p>
                 <p>تاریخ: {draft.letter_date}</p>
@@ -272,16 +410,29 @@ export function OfficialLettersModule({ auth }: { auth: PortalAuth }) {
               </div>
               <p className="letter-recipient">{draft.recipient}</p>
               <p className="letter-subject">موضوع: {draft.subject}</p>
-              <div className="letter-text">{draft.body}</div>
-              <div className="letter-sign">
-                <img src={signature.url} alt={`امضای ${draft.signer_name}`} />
-                <p>{draft.signer_title}</p>
-              </div>
             </div>
-            <img className="invoice-footer" src={footer.url} alt="اطلاعات تماس شرکت" />
-          </article>
+            <div className="letter-cont" data-measure="cont-header">
+              <span>ادامهٔ نامه شماره {draft.letter_number || "—"}</span>
+              <span>تاریخ: {draft.letter_date}</span>
+            </div>
+            <div className="letter-text">
+              {lines.map((line, i) => (
+                <div className="letter-line" data-measure="line" key={`measure-${i}`}>
+                  {line || "\u00a0"}
+                </div>
+              ))}
+            </div>
+            <div className="letter-sign" data-measure="sign">
+              <img src={signature.url} alt="" />
+              {draft.signer_name && <p className="letter-sign-name">{draft.signer_name}</p>}
+              <p>{draft.signer_title || "مدیرعامل"}</p>
+            </div>
+          </div>
         </div>
       </section>
+
+      {printHost &&
+        createPortal(<div className="letter-print-pages">{pages.map(renderPage)}</div>, printHost)}
     </div>
   );
 }
