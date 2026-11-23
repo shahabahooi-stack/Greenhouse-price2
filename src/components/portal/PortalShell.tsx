@@ -12,6 +12,8 @@ import {
   ClipboardList,
   LayoutGrid,
   Mail,
+  FileSearch,
+  Store,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import companyLogo from "@/assets/kiankesht-emblem.png.asset.json";
@@ -35,7 +37,9 @@ const navigation: { id: PortalModule; label: string; icon: typeof Calculator }[]
   { id: "logistics", label: "لجستیک و بارگیری", icon: Truck },
   { id: "site-logs", label: "گزارش روزانهٔ کارگاه", icon: ClipboardList },
   { id: "ledger", label: "مالی و حسابداری شرکت", icon: WalletCards },
+  { id: "suppliers", label: "تأمین‌کنندگان و استعلام", icon: Store },
   { id: "letters", label: "نامه‌های اداری", icon: Mail },
+  { id: "activity", label: "ممیزی و رصد فعالیت‌ها", icon: FileSearch },
 ];
 
 export function PortalShell({

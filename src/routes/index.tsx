@@ -155,7 +155,7 @@ function Index() {
     return <p className="p-8 text-center text-sm text-muted-foreground">در حال بررسی دسترسی…</p>;
 
   return (
-    <PortalShell module={module === "activity" ? "users" : module} auth={auth}>
+    <PortalShell module={module} auth={auth}>
       {!canAccessModuleForUser(auth.role, module, auth.permissions) ? (
         <AccessDenied role={auth.role} />
       ) : module === "workdesk" ? (

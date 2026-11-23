@@ -8,6 +8,7 @@ import {
   Crown,
   Factory,
   FolderKanban,
+  Mail,
   Megaphone,
   MessageCircle,
   Plus,
@@ -47,7 +48,8 @@ const tones = {
 type ToneName = keyof typeof tones;
 
 type Shortcut = { module: PortalModule; label: string; icon: LucideIcon; tone: ToneName };
-type DeskConfig = { title: string; tagline: string; icon: LucideIcon; tone: ToneName; focus: string[]; shortcuts: Shortcut[] };
+type FocusItem = { label: string; module: PortalModule };
+type DeskConfig = { title: string; tagline: string; icon: LucideIcon; tone: ToneName; focus: FocusItem[]; shortcuts: Shortcut[] };
 
 const S = {
   calc: { module: "calculator", label: "متره جدید", icon: Calculator, tone: "ocean" },
@@ -59,6 +61,7 @@ const S = {
   pricing: { module: "pricing", label: "قیمت‌های پایه", icon: Tags, tone: "amber" },
   users: { module: "users", label: "کاربران و پرسنل", icon: Users, tone: "magenta" },
   dashboard: { module: "dashboard", label: "داشبورد و گزارش‌ها", icon: ChartNoAxesCombined, tone: "olive" },
+  letters: { module: "letters", label: "نامه‌های اداری", icon: Mail, tone: "steel" },
 } satisfies Record<string, Shortcut>;
 
 export const deskConfigs: Record<AppRole, DeskConfig> = {
@@ -67,56 +70,84 @@ export const deskConfigs: Record<AppRole, DeskConfig> = {
     tagline: "نمای کامل شرکت، مصوبات و رصد همهٔ واحدها",
     icon: Crown,
     tone: "olive",
-    focus: ["پیش‌فاکتورهای در انتظار تأیید", "وضعیت نقدینگی و چک‌ها", "عملکرد واحدها و پرسنل"],
-    shortcuts: [S.dashboard, S.users, S.pricing, S.ledger, S.projects, S.calc],
+    focus: [
+      { label: "پیش‌فاکتورهای در انتظار تأیید", module: "calculator" },
+      { label: "وضعیت نقدینگی و چک‌ها", module: "ledger" },
+      { label: "عملکرد واحدها و پرسنل", module: "dashboard" },
+    ],
+    shortcuts: [S.dashboard, S.users, S.pricing, S.ledger, S.projects, S.letters, S.calc],
   },
   engineering: {
     title: "میز کار فنی و مهندسی",
     tagline: "متره، نقشه، مدل سه‌بعدی و کنترل فنی",
     icon: Calculator,
     tone: "ocean",
-    focus: ["متره‌های در دست بررسی", "کنترل نقشه پیش از تولید", "پیگیری گزارش کارگاه‌ها"],
-    shortcuts: [S.calc, S.projects, S.site, S.logistics, S.suppliers],
+    focus: [
+      { label: "متره‌های در دست بررسی", module: "projects" },
+      { label: "کنترل نقشه پیش از تولید", module: "calculator" },
+      { label: "پیگیری گزارش کارگاه‌ها", module: "site-logs" },
+    ],
+    shortcuts: [S.calc, S.projects, S.site, S.logistics, S.suppliers, S.letters],
   },
   accountant: {
     title: "میز کار مالی و حسابداری",
     tagline: "دریافت‌ها، پرداخت‌ها، چک‌ها و اسناد رسمی",
     icon: BadgeDollarSign,
     tone: "emerald",
-    focus: ["چک‌های سررسید این هفته", "پیش‌پرداخت‌های کارفرمایان", "حساب تأمین‌کنندگان"],
-    shortcuts: [S.ledger, S.projects, S.dashboard],
+    focus: [
+      { label: "چک‌های سررسید این هفته", module: "ledger" },
+      { label: "پیش‌پرداخت‌های کارفرمایان", module: "ledger" },
+      { label: "حساب تأمین‌کنندگان", module: "ledger" },
+    ],
+    shortcuts: [S.ledger, S.projects, S.dashboard, S.letters],
   },
   procurement: {
     title: "میز کار تدارکات و خرید",
     tagline: "استعلام قیمت، مقایسهٔ تأمین‌کنندگان و پیگیری خرید",
     icon: ShoppingCart,
     tone: "amber",
-    focus: ["استعلام‌های باز", "مقایسهٔ قیمت آهن، لوله و پوشش", "محموله‌های در راه"],
-    shortcuts: [S.suppliers, S.calc, S.logistics, S.ledger, S.projects],
+    focus: [
+      { label: "استعلام‌های باز", module: "suppliers" },
+      { label: "مقایسهٔ قیمت آهن، لوله و پوشش", module: "suppliers" },
+      { label: "محموله‌های در راه", module: "logistics" },
+    ],
+    shortcuts: [S.suppliers, S.calc, S.logistics, S.ledger, S.projects, S.letters],
   },
   factory: {
     title: "میز کار کارخانه و تولید",
     tagline: "برنامهٔ تولید، بارگیری و گزارش کارگاه",
     icon: Factory,
     tone: "steel",
-    focus: ["قطعات در صف تولید", "بارگیری‌های امروز", "گزارش کارگاه‌ها"],
-    shortcuts: [S.logistics, S.site, S.calc, S.projects],
+    focus: [
+      { label: "قطعات در صف تولید", module: "calculator" },
+      { label: "بارگیری‌های امروز", module: "logistics" },
+      { label: "گزارش کارگاه‌ها", module: "site-logs" },
+    ],
+    shortcuts: [S.logistics, S.site, S.calc, S.projects, S.letters],
   },
   sales: {
     title: "میز کار فروش و بازرگانی",
     tagline: "مشتریان، پیش‌فاکتورها و قراردادها",
     icon: FolderKanban,
     tone: "teal",
-    focus: ["متقاضیان جدید برای تماس", "پیش‌فاکتورهای در حال مذاکره", "قراردادهای آمادهٔ امضا"],
-    shortcuts: [S.projects, S.calc, S.ledger, S.suppliers, S.site],
+    focus: [
+      { label: "متقاضیان جدید برای تماس", module: "projects" },
+      { label: "پیش‌فاکتورهای در حال مذاکره", module: "calculator" },
+      { label: "قراردادهای آمادهٔ امضا", module: "projects" },
+    ],
+    shortcuts: [S.projects, S.calc, S.ledger, S.suppliers, S.letters, S.site],
   },
   marketing: {
     title: "میز کار تولید محتوا و تبلیغات",
     tagline: "تقویم محتوا، کمپین‌ها و سرنخ‌های فروش",
     icon: Megaphone,
     tone: "magenta",
-    focus: ["محتوای این هفته (پست، ویدیو کارگاهی)", "عکس و فیلم پروژه‌های اجرا شده", "سرنخ‌های ورودی برای ارجاع به فروش"],
-    shortcuts: [S.projects, S.dashboard],
+    focus: [
+      { label: "محتوای این هفته (پست، ویدیو کارگاهی)", module: "dashboard" },
+      { label: "عکس و فیلم پروژه‌های اجرا شده", module: "projects" },
+      { label: "سرنخ‌های ورودی برای ارجاع به فروش", module: "projects" },
+    ],
+    shortcuts: [S.projects, S.dashboard, S.letters],
   },
 };
 
@@ -130,6 +161,15 @@ type DeskTask = {
   created_by: string;
 };
 type Person = { user_id: string; display_name: string };
+type DeskLetter = { id: string; letter_number: string; subject: string; letter_date: string };
+type TaskFilter = "all" | "open" | "urgent" | "done";
+
+const taskFilters: { id: TaskFilter; label: string }[] = [
+  { id: "all", label: "همه" },
+  { id: "open", label: "باز" },
+  { id: "urgent", label: "فوری" },
+  { id: "done", label: "انجام‌شده" },
+];
 
 const priorityStyle: Record<string, { label: string; tone: ToneName }> = {
   urgent: { label: "فوری", tone: "magenta" },
@@ -160,6 +200,8 @@ export function WorkDesk({ auth, onNavigate }: { auth: PortalAuth; onNavigate: (
   const [tasks, setTasks] = useState<DeskTask[]>([]);
   const [people, setPeople] = useState<Person[]>([]);
   const [projectCount, setProjectCount] = useState<number | null>(null);
+  const [letters, setLetters] = useState<DeskLetter[]>([]);
+  const [taskFilter, setTaskFilter] = useState<TaskFilter>("all");
   const [error, setError] = useState("");
   const [title, setTitle] = useState("");
   const [priority, setPriority] = useState("normal");
@@ -168,10 +210,11 @@ export function WorkDesk({ auth, onNavigate }: { auth: PortalAuth; onNavigate: (
   const [busy, setBusy] = useState(false);
 
   const load = useCallback(async () => {
-    const [t, p, pr] = await Promise.all([
+    const [t, p, pr, l] = await Promise.all([
       supabase.from("desk_tasks").select("id,title,priority,due_date,done,assignee_id,created_by").order("done").order("created_at", { ascending: false }),
       supabase.from("profiles").select("user_id,display_name").eq("status", "active"),
       supabase.from("projects").select("id", { count: "exact", head: true }),
+      supabase.from("official_letters").select("id,letter_number,subject,letter_date").order("created_at", { ascending: false }).limit(4),
     ]);
     if (t.error) {
       console.error("Unable to load desk tasks.", t.error);
@@ -179,6 +222,7 @@ export function WorkDesk({ auth, onNavigate }: { auth: PortalAuth; onNavigate: (
     } else setTasks(t.data ?? []);
     if (!p.error) setPeople(p.data ?? []);
     if (!pr.error) setProjectCount(pr.count ?? 0);
+    if (!l.error) setLetters(l.data ?? []);
   }, []);
   useEffect(() => {
     void load();
@@ -190,6 +234,11 @@ export function WorkDesk({ auth, onNavigate }: { auth: PortalAuth; onNavigate: (
   const openMine = mine.filter((t) => !t.done);
   const urgent = openMine.filter((t) => t.priority === "urgent").length;
   const doneMine = mine.filter((t) => t.done).length;
+  const shownMine = mine.filter((t) =>
+    taskFilter === "open" ? !t.done :
+      taskFilter === "urgent" ? !t.done && t.priority === "urgent" :
+        taskFilter === "done" ? t.done : true,
+  );
 
   async function addTask(e: FormEvent) {
     e.preventDefault();
@@ -261,11 +310,14 @@ export function WorkDesk({ auth, onNavigate }: { auth: PortalAuth; onNavigate: (
     [desk, viewRole, auth],
   );
 
-  const stats: { label: string; value: string; tone: ToneName; icon: LucideIcon }[] = [
-    { label: "کارهای باز من", value: openMine.length.toLocaleString("fa-IR"), tone: desk.tone, icon: ClipboardList },
-    { label: "کارهای فوری", value: urgent.toLocaleString("fa-IR"), tone: "magenta", icon: Circle },
-    { label: "انجام‌شده", value: doneMine.toLocaleString("fa-IR"), tone: "emerald", icon: CheckCircle2 },
-    { label: "پروژه‌های شرکت", value: projectCount === null ? "—" : projectCount.toLocaleString("fa-IR"), tone: "ocean", icon: FolderKanban },
+  const stats: {
+    label: string; value: string; tone: ToneName; icon: LucideIcon;
+    filter?: TaskFilter; module?: PortalModule;
+  }[] = [
+    { label: "کارهای باز من", value: openMine.length.toLocaleString("fa-IR"), tone: desk.tone, icon: ClipboardList, filter: "open" },
+    { label: "کارهای فوری", value: urgent.toLocaleString("fa-IR"), tone: "magenta", icon: Circle, filter: "urgent" },
+    { label: "انجام‌شده", value: doneMine.toLocaleString("fa-IR"), tone: "emerald", icon: CheckCircle2, filter: "done" },
+    { label: "پروژه‌های شرکت", value: projectCount === null ? "—" : projectCount.toLocaleString("fa-IR"), tone: "ocean", icon: FolderKanban, module: "projects" },
   ];
 
   return (
@@ -308,15 +360,24 @@ export function WorkDesk({ auth, onNavigate }: { auth: PortalAuth; onNavigate: (
       </section>
 
       <section className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-        {stats.map(({ label, value, tone: tn, icon: Icon }) => (
-          <div key={label} className={`rounded-2xl border ${tones[tn].ring} bg-card p-4 shadow-soft`}>
-            <div className={`mb-3 inline-flex size-10 items-center justify-center rounded-xl ${tones[tn].soft} ${tones[tn].text}`}>
-              <Icon className="size-5" />
-            </div>
-            <p className="font-display text-2xl font-bold">{value}</p>
-            <p className="text-xs text-muted-foreground">{label}</p>
-          </div>
-        ))}
+        {stats.map(({ label, value, tone: tn, icon: Icon, filter, module }) => {
+          const active = !module && taskFilter === filter;
+          return (
+            <button
+              key={label}
+              type="button"
+              onClick={() => (module ? onNavigate(module) : setTaskFilter(filter ?? "all"))}
+              aria-pressed={module ? undefined : active}
+              className={`rounded-2xl border bg-card p-4 text-right shadow-soft transition hover:-translate-y-0.5 hover:shadow-elegant ${tones[tn].ring} ${active ? "ring-2 ring-primary" : ""}`}
+            >
+              <div className={`mb-3 inline-flex size-10 items-center justify-center rounded-xl ${tones[tn].soft} ${tones[tn].text}`}>
+                <Icon className="size-5" />
+              </div>
+              <p className="font-display text-2xl font-bold">{value}</p>
+              <p className="text-xs text-muted-foreground">{label}</p>
+            </button>
+          );
+        })}
       </section>
 
       <div className="grid gap-6 xl:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)]">
@@ -341,7 +402,24 @@ export function WorkDesk({ auth, onNavigate }: { auth: PortalAuth; onNavigate: (
             <Button type="submit" disabled={busy || !title.trim()}><Plus className="size-4" /> افزودن</Button>
           </form>
           {error && <p role="alert" className="mb-3 rounded-lg bg-destructive/10 px-3 py-2 text-sm text-destructive">{error}</p>}
-          <TaskList tasks={mine} empty="کاری برای شما ثبت نشده؛ اولین کار امروز را بنویسید." nameOf={nameOf} me={auth.userId} isAdmin={isAdmin} onToggle={toggle} onRemove={remove} showFrom />
+          <div className="mb-3 flex flex-wrap gap-1.5">
+            {taskFilters.map((f) => (
+              <button
+                key={f.id}
+                type="button"
+                onClick={() => setTaskFilter(f.id)}
+                aria-pressed={taskFilter === f.id}
+                className={`rounded-full border px-3 py-1 text-xs transition ${taskFilter === f.id ? "border-primary bg-primary text-primary-foreground" : "border-border text-muted-foreground hover:bg-secondary"}`}
+              >
+                {f.label}
+              </button>
+            ))}
+          </div>
+          <TaskList
+            tasks={shownMine}
+            empty={taskFilter === "all" ? "کاری برای شما ثبت نشده؛ اولین کار امروز را بنویسید." : "کاری با این فیلتر وجود ندارد."}
+            nameOf={nameOf} me={auth.userId} isAdmin={isAdmin} onToggle={toggle} onRemove={remove} showFrom
+          />
           {assignedByMe.length > 0 && (
             <>
               <h3 className="mb-2 mt-5 text-sm font-bold text-muted-foreground">ارجاع داده‌شده به همکاران</h3>
@@ -379,10 +457,49 @@ export function WorkDesk({ auth, onNavigate }: { auth: PortalAuth; onNavigate: (
           <section className={`rounded-3xl border ${tone.ring} ${tone.soft} p-5`}>
             <h2 className={`mb-3 font-display text-lg font-bold ${tone.text}`}>تمرکز امروز این میز</h2>
             <ul className="space-y-2 text-sm">
-              {desk.focus.map((f) => (
-                <li key={f} className="flex items-center gap-2"><span className={`size-2 rounded-full ${tone.bg}`} />{f}</li>
-              ))}
+              {desk.focus
+                .filter((f) => viewRole !== auth.role || canAccessModuleForUser(auth.role, f.module, auth.permissions))
+                .map((f) => (
+                  <li key={f.label}>
+                    <button
+                      type="button"
+                      onClick={() => onNavigate(f.module)}
+                      className="flex w-full items-center gap-2 text-right transition hover:underline"
+                    >
+                      <span className={`size-2 rounded-full ${tone.bg}`} />{f.label}
+                    </button>
+                  </li>
+                ))}
             </ul>
+          </section>
+
+          <section className="rounded-3xl border border-border bg-card p-5 shadow-soft">
+            <div className="mb-3 flex items-center justify-between gap-2">
+              <h2 className="flex items-center gap-2 font-display text-lg font-bold">
+                <Mail className="size-5 text-desk-steel" /> آخرین نامه‌های اداری
+              </h2>
+              <Button type="button" variant="ghost" size="sm" onClick={() => onNavigate("letters")}>
+                همهٔ نامه‌ها
+              </Button>
+            </div>
+            {letters.length === 0 ? (
+              <p className="text-sm text-muted-foreground">نامهٔ اداری ثبت نشده است.</p>
+            ) : (
+              <ul className="space-y-2">
+                {letters.map((letter) => (
+                  <li key={letter.id}>
+                    <button
+                      type="button"
+                      onClick={() => onNavigate("letters")}
+                      className="flex w-full items-center justify-between gap-2 rounded-xl border border-border p-2 text-right text-xs transition hover:bg-secondary"
+                    >
+                      <span className="min-w-0 truncate font-semibold">{letter.subject || "بدون موضوع"}</span>
+                      <span className="shrink-0 text-muted-foreground">{letter.letter_number}</span>
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            )}
           </section>
         </div>
       </div>

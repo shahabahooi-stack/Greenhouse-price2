@@ -1112,6 +1112,12 @@ function StaffChat({ onClose }: { onClose: () => void }) {
 export function FloatingStaffChat() {
   const [open, setOpen] = useState(false);
 
+  useEffect(() => {
+    const openChat = () => setOpen(true);
+    window.addEventListener("portal-open-staff-chat", openChat);
+    return () => window.removeEventListener("portal-open-staff-chat", openChat);
+  }, []);
+
   return (
     <div className="print:hidden">
       <div
