@@ -13,7 +13,8 @@ export type PortalModule =
   | "finance"
   | "site-logs"
   | "ledger"
-  | "suppliers";
+  | "suppliers"
+  | "letters";
 
 export const portalModules = [
   "workdesk",
@@ -73,6 +74,7 @@ const moduleAccess: Record<PortalModule, readonly AppRole[]> = {
   "site-logs": ["admin", "sales", "engineering", "factory"],
   ledger: ["admin", "accountant", "sales", "procurement"],
   suppliers: ["admin", "procurement", "engineering", "sales"],
+  letters: appRoles,
 };
 
 export function canAccessModule(role: AppRole | null, module: PortalModule): boolean {
@@ -94,6 +96,7 @@ export function canAccessModuleForUser(
 ): boolean {
   if (!canAccessModule(role, module)) return false;
   if (role === "admin") return true;
+  if (module === "letters") return true;
   const permissionModule = module === "finance" ? "ledger" : module;
   return permissions?.[permissionModule] !== false;
 }

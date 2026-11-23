@@ -410,3 +410,16 @@
   .calculation-screen [data-testid^=bom-]::before,
   .calculation-screen [data-testid^=bom-] li { animation: none; }
 }
+
+.letter-body { position: relative; z-index: 1; padding: 10px 56px 140px; font-size: 13px; line-height: 2.2; }
+.letter-meta { display: flex; flex-direction: column; align-items: flex-end; font-size: 12px; margin-bottom: 18px; }
+.letter-meta p { margin: 0; min-width: 150px; }
+.letter-recipient { font-weight: 700; margin-top: 8px; }
+.letter-subject { font-weight: 700; margin-bottom: 14px; }
+.letter-text { white-space: pre-wrap; text-align: justify; min-height: 420px; }
+.letter-sign { margin-top: 24px; margin-inline-start: auto; width: 220px; text-align: center; font-weight: 700; }
+@media print {
+  body.print-letter * { visibility: hidden; }
+  body.print-letter .letter-page, body.print-letter .letter-page * { visibility: visible; }
+  body.print-letter .letter-page { position: fixed; inset: 0; zoom: 1; width: 210mm; height: 297mm; box-shadow: none; print-color-adjust: exact; -webkit-print-color-adjust: exact; }
+}

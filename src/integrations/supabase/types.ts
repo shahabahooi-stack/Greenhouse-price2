@@ -122,6 +122,51 @@ export type Database = {
         }
         Relationships: []
       }
+      official_letters: {
+        Row: {
+          attachments: string
+          body: string
+          created_at: string
+          created_by: string
+          id: string
+          letter_date: string
+          letter_number: string
+          recipient: string
+          signer_name: string
+          signer_title: string
+          subject: string
+          updated_at: string
+        }
+        Insert: {
+          attachments?: string
+          body?: string
+          created_at?: string
+          created_by?: string
+          id?: string
+          letter_date?: string
+          letter_number?: string
+          recipient?: string
+          signer_name?: string
+          signer_title?: string
+          subject?: string
+          updated_at?: string
+        }
+        Update: {
+          attachments?: string
+          body?: string
+          created_at?: string
+          created_by?: string
+          id?: string
+          letter_date?: string
+          letter_number?: string
+          recipient?: string
+          signer_name?: string
+          signer_title?: string
+          subject?: string
+          updated_at?: string
+        }
+        Relationships: []
+      }
       payment_milestones: {
         Row: {
           amount: number
