@@ -7,6 +7,7 @@ import { supabase } from "@/integrations/supabase/client";
 import letterhead from "@/assets/proforma/letterhead.png.asset.json";
 import footer from "@/assets/proforma/footer.png.asset.json";
 import watermark from "@/assets/proforma/watermark.jpg.asset.json";
+import signature from "@/assets/proforma/signature.png.asset.json";
 import type { PortalAuth } from "./auth-context";
 
 type Letter = {
@@ -176,7 +177,7 @@ export function OfficialLettersModule({ auth }: { auth: PortalAuth }) {
               <p className="letter-subject">موضوع: {draft.subject}</p>
               <div className="letter-text">{draft.body}</div>
               <div className="letter-sign">
-                <p>{draft.signer_name}</p>
+                <img src={signature.url} alt={`امضای ${draft.signer_name}`} />
                 <p>{draft.signer_title}</p>
               </div>
             </div>
