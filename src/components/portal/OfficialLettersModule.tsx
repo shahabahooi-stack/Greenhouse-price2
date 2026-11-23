@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { FilePlus2, Printer, Save, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -20,14 +20,32 @@ type Letter = {
   attachments: string;
   signer_name: string;
   signer_title: string;
+  project_id: string | null;
   created_by: string;
   updated_at: string;
 };
 
-type Draft = Omit<Letter, "id" | "letter_number" | "created_by" | "updated_at">;
+type ProjectRef = { id: string; name: string; customer_name: string };
+
+type Draft = Omit<Letter, "id" | "created_by" | "updated_at">;
+
+const LETTER_PREFIX = "KKY-1400-";
+
+/** شماره بعدی نامه بر اساس شماره‌های ثبت‌شده با همان پیشوند؛ اولین نامه KKY-1400-1001 است. */
+const nextLetterNumber = (letters: Letter[]) => {
+  const used = letters
+    .map((l) => l.letter_number)
+    .filter((n) => n.startsWith(LETTER_PREFIX))
+    .map((n) => Number(n.slice(LETTER_PREFIX.length).replace(/[^\d]/g, "")))
+    .filter((n) => Number.isFinite(n) && n > 0);
+  const last = used.length ? Math.max(...used) : 1000;
+  return `${LETTER_PREFIX}${last + 1}`;
+};
 
 const today = () => new Intl.DateTimeFormat("fa-IR-u-ca-persian", { dateStyle: "short" }).format(new Date());
 const emptyDraft = (auth: PortalAuth): Draft => ({
+  letter_number: "",
+  project_id: null,
   letter_date: today(),
   recipient: "",
   subject: "",
@@ -39,6 +57,8 @@ const emptyDraft = (auth: PortalAuth): Draft => ({
 
 export function OfficialLettersModule({ auth }: { auth: PortalAuth }) {
   const [letters, setLetters] = useState<Letter[]>([]);
+  const [projects, setProjects] = useState<ProjectRef[]>([]);
+  const [groupByProject, setGroupByProject] = useState(false);
   const [selected, setSelected] = useState<Letter | null>(null);
   const [draft, setDraft] = useState<Draft>(() => emptyDraft(auth));
   const [busy, setBusy] = useState(false);
@@ -55,21 +75,35 @@ export function OfficialLettersModule({ auth }: { auth: PortalAuth }) {
 
   useEffect(() => {
     void load();
+    void supabase
+      .from("projects")
+      .select("id, name, customer_name")
+      .order("updated_at", { ascending: false })
+      .then(({ data }) => setProjects((data ?? []) as ProjectRef[]));
   }, [load]);
+
+  const groups = useMemo(() => {
+    const map = new Map<string, Letter[]>();
+    for (const l of letters) {
+      const key = (l.project_id ? projects.find((p) => p.id === l.project_id)?.name : "") || "بدون پروژه";
+      map.set(key, [...(map.get(key) ?? []), l]);
+    }
+    return [...map.entries()];
+  }, [letters, projects]);
 
   const canEdit = !selected || selected.created_by === auth.userId || auth.role === "admin";
   const set = (key: keyof Draft, value: string) => setDraft((d) => ({ ...d, [key]: value }));
 
   const open = (letter: Letter) => {
     setSelected(letter);
-    const { id: _i, letter_number: _n, created_by: _c, updated_at: _u, ...rest } = letter;
+    const { id: _i, created_by: _c, updated_at: _u, ...rest } = letter;
     setDraft(rest);
     setMessage("");
   };
 
   const startNew = () => {
     setSelected(null);
-    setDraft(emptyDraft(auth));
+    setDraft({ ...emptyDraft(auth), letter_number: nextLetterNumber(letters) });
     setMessage("");
   };
 
@@ -79,21 +113,38 @@ export function OfficialLettersModule({ auth }: { auth: PortalAuth }) {
       return;
     }
     setBusy(true);
-    const result = selected
+    let note = "";
+    const { letter_number: rawNumber, ...fields } = draft;
+    const number = rawNumber.trim();
+    const numbered = number ? { ...fields, letter_number: number } : fields;
+    let result = selected
       ? await supabase
           .from("official_letters")
-          .update({ ...draft, updated_at: new Date().toISOString() })
+          .update({ ...numbered, updated_at: new Date().toISOString() })
           .eq("id", selected.id)
           .select()
           .single()
-      : await supabase.from("official_letters").insert({ ...draft, created_by: auth.userId }).select().single();
+      : await supabase
+          .from("official_letters")
+          .insert({ ...numbered, created_by: auth.userId })
+          .select()
+          .single();
+    if (!selected && result.error && /project_id/i.test(result.error.message ?? "")) {
+      const { project_id: _p, ...legacy } = fields;
+      result = await supabase
+        .from("official_letters")
+        .insert({ ...legacy, ...(number ? { letter_number: number } : {}), created_by: auth.userId })
+        .select()
+        .single();
+      if (!result.error) note = " (ستون پروژه در دیتابیس ساخته نشده است)";
+    }
     setBusy(false);
     if (result.error) {
       setMessage("ذخیره نامه ناموفق بود.");
       return;
     }
     setSelected(result.data as Letter);
-    setMessage(`نامه شماره ${(result.data as Letter).letter_number} در سامانه ذخیره شد.`);
+    setMessage(`نامه شماره ${(result.data as Letter).letter_number} در سامانه ذخیره شد.${note}`);
     void load();
   };
 
@@ -111,36 +162,82 @@ export function OfficialLettersModule({ auth }: { auth: PortalAuth }) {
     setTimeout(() => document.body.classList.remove("print-letter"), 500);
   };
 
+  const renderLetter = (l: Letter) => (
+    <li key={l.id}>
+      <button
+        onClick={() => open(l)}
+        className={`w-full rounded-lg border p-2 text-right text-xs transition hover:bg-muted ${selected?.id === l.id ? "border-primary bg-muted" : ""}`}
+      >
+        <span className="block font-bold">{l.subject || "بدون موضوع"}</span>
+        <span className="text-muted-foreground">
+          {l.letter_number} · {l.letter_date} · {l.recipient}
+        </span>
+      </button>
+    </li>
+  );
+
   return (
     <div className="grid gap-4 lg:grid-cols-[260px_minmax(0,1fr)]" dir="rtl">
       <aside className="space-y-3 rounded-xl border bg-card p-3 print:hidden">
         <Button className="w-full" onClick={startNew}>
           <FilePlus2 className="size-4" /> نامهٔ جدید
         </Button>
-        <p className="text-xs font-bold text-muted-foreground">نامه‌های ذخیره‌شده</p>
-        <ul className="max-h-[70vh] space-y-1 overflow-auto">
-          {letters.length === 0 && <li className="text-xs text-muted-foreground">هنوز نامه‌ای ثبت نشده.</li>}
-          {letters.map((l) => (
-            <li key={l.id}>
-              <button
-                onClick={() => open(l)}
-                className={`w-full rounded-lg border p-2 text-right text-xs transition hover:bg-muted ${selected?.id === l.id ? "border-primary bg-muted" : ""}`}
-              >
-                <span className="block font-bold">{l.subject || "بدون موضوع"}</span>
-                <span className="text-muted-foreground">
-                  {l.letter_number} · {l.letter_date} · {l.recipient}
-                </span>
-              </button>
-            </li>
-          ))}
-        </ul>
+        <label className="flex items-center gap-2 rounded-lg border p-2 text-xs">
+          <input
+            type="checkbox"
+            className="size-4 accent-primary"
+            checked={groupByProject}
+            onChange={(e) => setGroupByProject(e.target.checked)}
+          />
+          دسته‌بندی نامه‌ها بر اساس پروژه و موضوع
+        </label>
+        {letters.length === 0 && <p className="text-xs text-muted-foreground">هنوز نامه‌ای ثبت نشده.</p>}
+        {groupByProject ? (
+          <div className="max-h-[70vh] space-y-3 overflow-auto">
+            {groups.map(([name, items]) => (
+              <div key={name}>
+                <p className="mb-1 rounded bg-muted px-2 py-1 text-[11px] font-bold">
+                  {name} ({items.length})
+                </p>
+                <ul className="space-y-1">{items.map(renderLetter)}</ul>
+              </div>
+            ))}
+          </div>
+        ) : (
+          <ul className="max-h-[70vh] space-y-1 overflow-auto">{letters.map(renderLetter)}</ul>
+        )}
       </aside>
 
       <section className="space-y-4">
         <div className="grid gap-3 rounded-xl border bg-card p-4 sm:grid-cols-2 print:hidden">
+          <label className="text-xs">
+            شماره نامه
+            <Input
+              value={draft.letter_number}
+              disabled={!canEdit}
+              onChange={(e) => set("letter_number", e.target.value)}
+              placeholder={`${LETTER_PREFIX}1001`}
+            />
+          </label>
+          <label className="text-xs">تاریخ<Input value={draft.letter_date} disabled={!canEdit} onChange={(e) => set("letter_date", e.target.value)} /></label>
           <label className="text-xs">گیرنده<Input value={draft.recipient} disabled={!canEdit} onChange={(e) => set("recipient", e.target.value)} placeholder="جناب آقای ... / شرکت ..." /></label>
           <label className="text-xs">موضوع<Input value={draft.subject} disabled={!canEdit} onChange={(e) => set("subject", e.target.value)} /></label>
-          <label className="text-xs">تاریخ<Input value={draft.letter_date} disabled={!canEdit} onChange={(e) => set("letter_date", e.target.value)} /></label>
+          <label className="text-xs sm:col-span-2">
+            پروژه (برای دسته‌بندی نامه)
+            <select
+              value={draft.project_id ?? ""}
+              disabled={!canEdit}
+              onChange={(e) => setDraft((d) => ({ ...d, project_id: e.target.value || null }))}
+              className="h-10 w-full rounded-md border border-input bg-background px-3"
+            >
+              <option value="">بدون پروژه</option>
+              {projects.map((p) => (
+                <option key={p.id} value={p.id}>
+                  {p.name} · {p.customer_name}
+                </option>
+              ))}
+            </select>
+          </label>
           <label className="text-xs">پیوست<Input value={draft.attachments} disabled={!canEdit} onChange={(e) => set("attachments", e.target.value)} /></label>
           <label className="text-xs">نام امضاکننده<Input value={draft.signer_name} disabled={!canEdit} onChange={(e) => set("signer_name", e.target.value)} /></label>
           <label className="text-xs">سمت امضاکننده<Input value={draft.signer_title} disabled={!canEdit} onChange={(e) => set("signer_title", e.target.value)} placeholder="مدیرعامل" /></label>
@@ -169,7 +266,7 @@ export function OfficialLettersModule({ auth }: { auth: PortalAuth }) {
             <img className="invoice-watermark" src={watermark.url} alt="" />
             <div className="letter-body">
               <div className="letter-meta">
-                <p>شماره: {selected?.letter_number ?? "—"}</p>
+                <p>شماره: {draft.letter_number || "—"}</p>
                 <p>تاریخ: {draft.letter_date}</p>
                 <p>پیوست: {draft.attachments}</p>
               </div>
