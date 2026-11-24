@@ -131,7 +131,6 @@ export type Database = {
           id: string
           letter_date: string
           letter_number: string
-          project_id: string | null
           recipient: string
           signer_name: string
           signer_title: string
@@ -146,7 +145,6 @@ export type Database = {
           id?: string
           letter_date?: string
           letter_number?: string
-          project_id?: string | null
           recipient?: string
           signer_name?: string
           signer_title?: string
@@ -161,7 +159,6 @@ export type Database = {
           id?: string
           letter_date?: string
           letter_number?: string
-          project_id?: string | null
           recipient?: string
           signer_name?: string
           signer_title?: string
