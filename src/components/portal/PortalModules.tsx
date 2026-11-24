@@ -1135,7 +1135,7 @@ export function FloatingStaffChat() {
         aria-label={open ? "بستن چت سازمانی" : "بازکردن چت سازمانی"}
         aria-expanded={open}
         onClick={() => setOpen((current) => !current)}
-        className="fixed bottom-4 left-3 z-[60] inline-flex items-center gap-2 rounded-full bg-primary px-4 py-3 text-sm font-semibold text-primary-foreground shadow-xl transition hover:-translate-y-0.5 hover:shadow-2xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 sm:bottom-6 sm:left-6"
+        className="btn-gradient fixed bottom-4 left-3 z-[60] inline-flex items-center gap-2 rounded-2xl bg-primary px-4 py-3 text-sm font-bold text-primary-foreground shadow-float transition duration-300 hover:-translate-y-0.5 hover:brightness-105 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-primary/20 sm:bottom-6 sm:left-6"
       >
         <MessageCircle className="size-5" />
         <span>چت سازمانی</span>

@@ -1,7 +1,16 @@
-import { useCallback, useEffect, useMemo, useState, type FormEvent } from "react";
 import {
+  useCallback,
+  useEffect,
+  useMemo,
+  useState,
+  type CSSProperties,
+  type FormEvent,
+} from "react";
+import {
+  ArrowUpLeft,
   BadgeDollarSign,
   Calculator,
+  ChartNoAxesCombined,
   CheckCircle2,
   Circle,
   ClipboardList,
@@ -14,13 +23,12 @@ import {
   Plus,
   ShoppingCart,
   StickyNote,
+  Store,
+  Tags,
   Trash2,
   Truck,
   Users,
   WalletCards,
-  Tags,
-  Store,
-  ChartNoAxesCombined,
   type LucideIcon,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -46,6 +54,8 @@ const tones = {
   magenta: { bg: "bg-desk-magenta", soft: "bg-desk-magenta/10", text: "text-desk-magenta", ring: "border-desk-magenta/30" },
 } satisfies Record<string, Tone>;
 type ToneName = keyof typeof tones;
+
+const toneVar = (name: ToneName) => ({ "--tone": `var(--desk-${name})` }) as CSSProperties;
 
 type Shortcut = { module: PortalModule; label: string; icon: LucideIcon; tone: ToneName };
 type FocusItem = { label: string; module: PortalModule };
@@ -184,7 +194,6 @@ export function WorkDesk({ auth, onNavigate }: { auth: PortalAuth; onNavigate: (
   const isAdmin = auth.role === "admin";
   const [viewRole, setViewRole] = useState<AppRole>(auth.role);
   const desk = deskConfigs[viewRole];
-  const tone = tones[desk.tone];
   const DeskIcon = desk.icon;
 
   const [now, setNow] = useState(() => new Date());
@@ -321,36 +330,39 @@ export function WorkDesk({ auth, onNavigate }: { auth: PortalAuth; onNavigate: (
   ];
 
   return (
-    <div className="space-y-6">
-      <section className={`relative overflow-hidden rounded-3xl ${tone.bg} p-6 text-primary-foreground shadow-elegant sm:p-8`}>
-        <div className="pointer-events-none absolute -left-10 -top-10 size-48 rounded-full bg-card/10" />
-        <div className="pointer-events-none absolute -bottom-16 left-32 size-56 rounded-full bg-card/10" />
-        <div className="relative flex flex-wrap items-center justify-between gap-4">
-          <div className="flex items-center gap-4">
-            <div className="flex size-16 items-center justify-center overflow-hidden rounded-2xl bg-card/20 ring-2 ring-card/40">
-              {auth.profilePhoto ? <img src={auth.profilePhoto} alt="" className="size-full object-cover" /> : <DeskIcon className="size-8" />}
+    <div className="space-y-5">
+      <section className="desk-hero">
+        <div className="relative z-10 flex flex-wrap items-start justify-between gap-5">
+          <div className="flex min-w-0 items-center gap-4">
+            <div className="desk-avatar">
+              {auth.profilePhoto ? (
+                <img src={auth.profilePhoto} alt="" className="size-full object-cover" />
+              ) : (
+                <DeskIcon className="size-8" />
+              )}
             </div>
-            <div>
-              <p className="text-sm opacity-90">{greeting}،</p>
-              <h1 className="font-display text-2xl font-bold sm:text-3xl">{auth.displayName}</h1>
-              <p className="mt-1 text-sm opacity-90">{desk.title} — {desk.tagline}</p>
+            <div className="min-w-0">
+              <p className="desk-hero-eyebrow">{greeting}، به پورتال خوش آمدید</p>
+              <h1 className="desk-hero-title truncate">{auth.displayName}</h1>
+              <p className="desk-hero-sub">{desk.title} · {desk.tagline}</p>
             </div>
           </div>
-          <div className="text-left">
-            <p className="font-display text-3xl font-bold tabular-nums">{timeLabel}</p>
-            <p className="text-sm opacity-90">{dateLabel}</p>
+          <div className="desk-clock">
+            <p className="desk-clock-time tabular-nums">{timeLabel}</p>
+            <p className="desk-clock-date">{dateLabel}</p>
           </div>
         </div>
         {isAdmin && (
-          <div className="relative mt-5 flex flex-wrap gap-2" role="tablist" aria-label="مشاهدهٔ میز کار واحدها">
+          <div className="relative z-10 mt-5 flex flex-wrap gap-1.5" role="tablist" aria-label="مشاهدهٔ میز کار واحدها">
             {appRoles.map((r) => (
               <button
                 key={r}
                 type="button"
                 role="tab"
                 aria-selected={viewRole === r}
+                data-active={viewRole === r}
                 onClick={() => setViewRole(r)}
-                className={`rounded-full px-3 py-1 text-xs font-semibold transition ${viewRole === r ? "bg-card text-foreground" : "bg-card/15 hover:bg-card/25"}`}
+                className="desk-hero-tab"
               >
                 {r === "admin" ? "میز من" : roleLabels[r]}
               </button>
@@ -368,31 +380,38 @@ export function WorkDesk({ auth, onNavigate }: { auth: PortalAuth; onNavigate: (
               type="button"
               onClick={() => (module ? onNavigate(module) : setTaskFilter(filter ?? "all"))}
               aria-pressed={module ? undefined : active}
-              className={`rounded-2xl border bg-card p-4 text-right shadow-soft transition hover:-translate-y-0.5 hover:shadow-elegant ${tones[tn].ring} ${active ? "ring-2 ring-primary" : ""}`}
+              data-active={active}
+              style={toneVar(tn)}
+              className="desk-stat"
             >
-              <div className={`mb-3 inline-flex size-10 items-center justify-center rounded-xl ${tones[tn].soft} ${tones[tn].text}`}>
-                <Icon className="size-5" />
-              </div>
-              <p className="font-display text-2xl font-bold">{value}</p>
-              <p className="text-xs text-muted-foreground">{label}</p>
+              <span className="desk-stat-icon">
+                <Icon className="size-[18px]" />
+              </span>
+              <p className="desk-stat-value">{value}</p>
+              <p className="desk-stat-label">{label}</p>
+              <ArrowUpLeft className="desk-stat-arrow" />
             </button>
           );
         })}
       </section>
 
-      <div className="grid gap-6 xl:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)]">
-        <section className="rounded-3xl border border-border bg-card p-5 shadow-soft">
-          <h2 className="mb-4 flex items-center gap-2 font-display text-lg font-bold">
-            <ClipboardList className={`size-5 ${tone.text}`} /> کارتابل وظایف
+      <div className="grid gap-5 xl:grid-cols-[minmax(0,1.55fr)_minmax(0,1fr)]">
+        <section className="desk-panel">
+          <h2 className="desk-panel-head">
+            <span className="desk-panel-icon" style={toneVar(desk.tone)}>
+              <ClipboardList className="size-4" />
+            </span>
+            کارتابل وظایف
+            <span className="desk-count">{openMine.length}</span>
           </h2>
           <form onSubmit={addTask} className="mb-4 grid gap-2 sm:grid-cols-[1fr_auto_auto_auto_auto]">
             <Input value={title} onChange={(e) => setTitle(e.target.value)} placeholder="کار جدید… مثلاً استعلام پروفیل ۸۰×۸۰" aria-label="عنوان کار" />
-            <select value={priority} onChange={(e) => setPriority(e.target.value)} aria-label="اولویت" className="h-9 rounded-md border border-input bg-background px-2 text-sm">
+            <select value={priority} onChange={(e) => setPriority(e.target.value)} aria-label="اولویت" className="h-9 rounded-xl border border-input bg-card px-2 text-sm">
               <option value="normal">عادی</option>
               <option value="high">مهم</option>
               <option value="urgent">فوری</option>
             </select>
-            <select value={assignee} onChange={(e) => setAssignee(e.target.value)} aria-label="ارجاع به" className="h-9 max-w-40 rounded-md border border-input bg-background px-2 text-sm">
+            <select value={assignee} onChange={(e) => setAssignee(e.target.value)} aria-label="ارجاع به" className="h-9 max-w-40 rounded-xl border border-input bg-card px-2 text-sm">
               <option value={auth.userId}>برای خودم</option>
               {people.filter((p) => p.user_id !== auth.userId).map((p) => (
                 <option key={p.user_id} value={p.user_id}>{p.display_name}</option>
@@ -401,7 +420,7 @@ export function WorkDesk({ auth, onNavigate }: { auth: PortalAuth; onNavigate: (
             <Input type="date" value={due} onChange={(e) => setDue(e.target.value)} aria-label="مهلت" className="w-36" />
             <Button type="submit" disabled={busy || !title.trim()}><Plus className="size-4" /> افزودن</Button>
           </form>
-          {error && <p role="alert" className="mb-3 rounded-lg bg-destructive/10 px-3 py-2 text-sm text-destructive">{error}</p>}
+          {error && <p role="alert" className="mb-3 rounded-xl bg-destructive/10 px-3 py-2 text-sm text-destructive">{error}</p>}
           <div className="mb-3 flex flex-wrap gap-1.5">
             {taskFilters.map((f) => (
               <button
@@ -409,7 +428,8 @@ export function WorkDesk({ auth, onNavigate }: { auth: PortalAuth; onNavigate: (
                 type="button"
                 onClick={() => setTaskFilter(f.id)}
                 aria-pressed={taskFilter === f.id}
-                className={`rounded-full border px-3 py-1 text-xs transition ${taskFilter === f.id ? "border-primary bg-primary text-primary-foreground" : "border-border text-muted-foreground hover:bg-secondary"}`}
+                data-active={taskFilter === f.id}
+                className="desk-chip"
               >
                 {f.label}
               </button>
@@ -422,41 +442,51 @@ export function WorkDesk({ auth, onNavigate }: { auth: PortalAuth; onNavigate: (
           />
           {assignedByMe.length > 0 && (
             <>
-              <h3 className="mb-2 mt-5 text-sm font-bold text-muted-foreground">ارجاع داده‌شده به همکاران</h3>
+              <h3 className="mb-2 mt-5 text-xs font-bold tracking-wide text-muted-foreground">ارجاع داده‌شده به همکاران</h3>
               <TaskList tasks={assignedByMe} empty="" nameOf={nameOf} me={auth.userId} isAdmin={isAdmin} onToggle={toggle} onRemove={remove} />
             </>
           )}
         </section>
 
-        <div className="space-y-6">
-          <section className="rounded-3xl border border-border bg-card p-5 shadow-soft">
-            <h2 className="mb-4 font-display text-lg font-bold">دسترسی سریع</h2>
-            <div className="grid grid-cols-2 gap-3">
+        <div className="space-y-5">
+          <section className="desk-panel">
+            <h2 className="desk-panel-head">
+              <span className="desk-panel-icon" style={toneVar("ocean")}>
+                <ArrowUpLeft className="size-4" />
+              </span>
+              دسترسی سریع
+            </h2>
+            <div className="grid grid-cols-2 gap-2.5">
               {shortcuts.map((s) => (
                 <button
                   key={s.module + s.label}
                   type="button"
                   onClick={() => onNavigate(s.module)}
-                  className={`flex flex-col items-start gap-2 rounded-2xl border ${tones[s.tone].ring} ${tones[s.tone].soft} p-3 text-right text-sm font-semibold transition hover:-translate-y-0.5 hover:shadow-soft`}
+                  style={toneVar(s.tone)}
+                  className="desk-shortcut"
                 >
-                  <span className={`flex size-9 items-center justify-center rounded-xl ${tones[s.tone].bg} text-primary-foreground`}><s.icon className="size-4" /></span>
+                  <span className="desk-shortcut-icon"><s.icon className="size-4" /></span>
                   {s.label}
                 </button>
               ))}
               <button
                 type="button"
                 onClick={() => window.dispatchEvent(new CustomEvent("portal-open-staff-chat"))}
-                className={`flex flex-col items-start gap-2 rounded-2xl border ${tones.teal.ring} ${tones.teal.soft} p-3 text-right text-sm font-semibold transition hover:-translate-y-0.5 hover:shadow-soft`}
+                style={toneVar("teal")}
+                className="desk-shortcut"
               >
-                <span className={`flex size-9 items-center justify-center rounded-xl ${tones.teal.bg} text-primary-foreground`}><MessageCircle className="size-4" /></span>
+                <span className="desk-shortcut-icon"><MessageCircle className="size-4" /></span>
                 چت سازمانی
               </button>
             </div>
           </section>
 
-          <section className={`rounded-3xl border ${tone.ring} ${tone.soft} p-5`}>
-            <h2 className={`mb-3 font-display text-lg font-bold ${tone.text}`}>تمرکز امروز این میز</h2>
-            <ul className="space-y-2 text-sm">
+          <section className="desk-focus" style={toneVar(desk.tone)}>
+            <h2 className="mb-3 flex items-center gap-2 font-display text-[15px] font-extrabold" style={{ color: "color-mix(in oklch, var(--tone) 82%, black)" }}>
+              <span className="size-2 rounded-full" style={{ background: "var(--tone)" }} />
+              تمرکز امروز این میز
+            </h2>
+            <ul className="space-y-1.5 text-sm">
               {desk.focus
                 .filter((f) => viewRole !== auth.role || canAccessModuleForUser(auth.role, f.module, auth.permissions))
                 .map((f) => (
@@ -464,19 +494,24 @@ export function WorkDesk({ auth, onNavigate }: { auth: PortalAuth; onNavigate: (
                     <button
                       type="button"
                       onClick={() => onNavigate(f.module)}
-                      className="flex w-full items-center gap-2 text-right transition hover:underline"
+                      className="group flex w-full items-center gap-2 rounded-lg px-1.5 py-1 text-right text-[13px] transition hover:bg-white/70"
                     >
-                      <span className={`size-2 rounded-full ${tone.bg}`} />{f.label}
+                      <span className="h-1.5 w-1.5 rounded-full bg-[var(--tone)] opacity-70" />
+                      {f.label}
+                      <ArrowUpLeft className="ms-auto size-3.5 opacity-0 transition group-hover:opacity-100" />
                     </button>
                   </li>
                 ))}
             </ul>
           </section>
 
-          <section className="rounded-3xl border border-border bg-card p-5 shadow-soft">
+          <section className="desk-panel">
             <div className="mb-3 flex items-center justify-between gap-2">
-              <h2 className="flex items-center gap-2 font-display text-lg font-bold">
-                <Mail className="size-5 text-desk-steel" /> آخرین نامه‌های اداری
+              <h2 className="desk-panel-head mb-0">
+                <span className="desk-panel-icon" style={toneVar("steel")}>
+                  <Mail className="size-4" />
+                </span>
+                آخرین نامه‌های اداری
               </h2>
               <Button type="button" variant="ghost" size="sm" onClick={() => onNavigate("letters")}>
                 همهٔ نامه‌ها
@@ -488,13 +523,9 @@ export function WorkDesk({ auth, onNavigate }: { auth: PortalAuth; onNavigate: (
               <ul className="space-y-2">
                 {letters.map((letter) => (
                   <li key={letter.id}>
-                    <button
-                      type="button"
-                      onClick={() => onNavigate("letters")}
-                      className="flex w-full items-center justify-between gap-2 rounded-xl border border-border p-2 text-right text-xs transition hover:bg-secondary"
-                    >
+                    <button type="button" onClick={() => onNavigate("letters")} className="desk-letter">
                       <span className="min-w-0 truncate font-semibold">{letter.subject || "بدون موضوع"}</span>
-                      <span className="shrink-0 text-muted-foreground">{letter.letter_number}</span>
+                      <span className="shrink-0 font-mono text-[10px] text-muted-foreground">{letter.letter_number}</span>
                     </button>
                   </li>
                 ))}
@@ -504,8 +535,13 @@ export function WorkDesk({ auth, onNavigate }: { auth: PortalAuth; onNavigate: (
         </div>
       </div>
 
-      <section className="rounded-3xl border border-border bg-card p-5 shadow-soft">
-        <h2 className="mb-4 flex items-center gap-2 font-display text-lg font-bold"><StickyNote className="size-5 text-desk-amber" /> یادداشت‌های من</h2>
+      <section className="desk-panel">
+        <h2 className="desk-panel-head">
+          <span className="desk-panel-icon" style={toneVar("amber")}>
+            <StickyNote className="size-4" />
+          </span>
+          یادداشت‌های من
+        </h2>
         <form onSubmit={addNote} className="mb-4 flex gap-2">
           <Input value={noteText} onChange={(e) => setNoteText(e.target.value)} placeholder="یادداشت سریع، شماره تماس، یادآوری فردا…" aria-label="یادداشت جدید" />
           <Button type="submit" variant="outline" disabled={!noteText.trim()}><Plus className="size-4" /> سنجاق</Button>
@@ -515,9 +551,14 @@ export function WorkDesk({ auth, onNavigate }: { auth: PortalAuth; onNavigate: (
         ) : (
           <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
             {notes.map((n) => (
-              <div key={n.id} className={`group relative min-h-24 rounded-2xl border ${tones[n.tone].ring} ${tones[n.tone].soft} p-4 text-sm leading-6`}>
-                <p className="whitespace-pre-wrap pl-6">{n.text}</p>
-                <button type="button" aria-label="حذف یادداشت" onClick={() => saveNotes(notes.filter((x) => x.id !== n.id))} className="absolute left-2 top-2 rounded p-1 text-muted-foreground hover:text-destructive">
+              <div key={n.id} className="desk-note group" style={toneVar(n.tone)}>
+                <p className="whitespace-pre-wrap ps-6">{n.text}</p>
+                <button
+                  type="button"
+                  aria-label="حذف یادداشت"
+                  onClick={() => saveNotes(notes.filter((x) => x.id !== n.id))}
+                  className="absolute start-2 top-2 rounded-lg p-1 text-muted-foreground opacity-60 transition hover:bg-white hover:text-destructive hover:opacity-100"
+                >
                   <Trash2 className="size-4" />
                 </button>
               </div>
@@ -535,27 +576,33 @@ function TaskList({
   tasks: DeskTask[]; empty: string; nameOf: (id: string) => string; me: string; isAdmin: boolean;
   onToggle: (t: DeskTask) => void; onRemove: (t: DeskTask) => void; showFrom?: boolean;
 }) {
-  if (tasks.length === 0) return empty ? <p className="rounded-xl bg-secondary/50 p-4 text-center text-sm text-muted-foreground">{empty}</p> : null;
+  if (tasks.length === 0) return empty ? <p className="rounded-2xl bg-secondary/60 p-4 text-center text-sm text-muted-foreground">{empty}</p> : null;
   return (
     <ul className="space-y-2">
       {tasks.map((t) => {
         const pr = priorityStyle[t.priority] ?? priorityStyle["normal"]!;
-        const pt = tones[pr.tone];
         return (
-          <li key={t.id} className={`flex items-center gap-3 rounded-xl border border-border p-3 transition ${t.done ? "opacity-60" : "bg-background"}`}>
-            <button type="button" onClick={() => onToggle(t)} aria-label={t.done ? "بازگردانی کار" : "انجام شد"} className={t.done ? "text-desk-emerald" : "text-muted-foreground hover:text-desk-emerald"}>
+          <li key={t.id} className={`desk-task ${t.done ? "opacity-60" : ""}`}>
+            <button
+              type="button"
+              onClick={() => onToggle(t)}
+              aria-label={t.done ? "بازگردانی کار" : "انجام شد"}
+              className={t.done ? "text-desk-emerald" : "text-muted-foreground transition hover:text-desk-emerald"}
+            >
               {t.done ? <CheckCircle2 className="size-5" /> : <Circle className="size-5" />}
             </button>
             <div className="min-w-0 flex-1">
-              <p className={`text-sm font-medium ${t.done ? "line-through" : ""}`}>{t.title}</p>
-              <p className="text-xs text-muted-foreground">
+              <p className={`text-[13px] font-medium ${t.done ? "line-through" : ""}`}>{t.title}</p>
+              <p className="text-[10.5px] text-muted-foreground">
                 {showFrom ? (t.created_by === me ? "ثبت توسط خودم" : `از طرف ${nameOf(t.created_by)}`) : `برای ${nameOf(t.assignee_id)}`}
                 {t.due_date && ` · مهلت ${new Intl.DateTimeFormat("fa-IR-u-ca-persian", { day: "numeric", month: "long" }).format(new Date(t.due_date))}`}
               </p>
             </div>
-            <span className={`rounded-full px-2 py-0.5 text-xs font-semibold ${pt.soft} ${pt.text}`}>{pr.label}</span>
+            <span className="desk-priority" style={toneVar(pr.tone)}>{pr.label}</span>
             {(t.created_by === me || isAdmin) && (
-              <button type="button" onClick={() => onRemove(t)} aria-label="حذف کار" className="text-muted-foreground hover:text-destructive"><Trash2 className="size-4" /></button>
+              <button type="button" onClick={() => onRemove(t)} aria-label="حذف کار" className="text-muted-foreground transition hover:text-destructive">
+                <Trash2 className="size-4" />
+              </button>
             )}
           </li>
         );

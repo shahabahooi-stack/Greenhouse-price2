@@ -1,6 +1,7 @@
 @import "tailwindcss" source(none);
 @source "../src";
 @import "tw-animate-css";
+@import "./portal-theme.css";
 
 @custom-variant dark (&:is(.dark *));
 
@@ -28,8 +29,10 @@
   --radius-4xl: calc(var(--radius) + 16px);
   --font-body: "Vazirmatn", sans-serif;
   --font-display: "Estedad", "Vazirmatn", sans-serif;
-  --shadow-soft: 0 4px 20px -8px oklch(0.35 0.06 130 / 0.18);
-  --shadow-elegant: 0 18px 40px -16px oklch(0.38 0.08 140 / 0.55);
+  --shadow-soft: 0 1px 2px oklch(0.2 0.03 160 / 0.04), 0 14px 30px -20px oklch(0.3 0.06 165 / 0.25);
+  --shadow-elegant: 0 30px 60px -32px oklch(0.28 0.07 165 / 0.4);
+  --shadow-card: 0 1px 2px oklch(0.2 0.03 160 / 0.04), 0 18px 36px -24px oklch(0.3 0.06 165 / 0.28);
+  --shadow-float: 0 30px 60px -30px oklch(0.26 0.07 165 / 0.45);
   --color-background: var(--background);
   --color-foreground: var(--foreground);
   --color-card: var(--card);
@@ -73,13 +76,13 @@
 }
 
 :root {
-  --desk-olive: oklch(0.5 0.1 135);
-  --desk-ocean: oklch(0.52 0.14 245);
-  --desk-emerald: oklch(0.55 0.13 165);
-  --desk-amber: oklch(0.72 0.16 65);
-  --desk-steel: oklch(0.5 0.03 250);
-  --desk-teal: oklch(0.6 0.11 200);
-  --desk-magenta: oklch(0.55 0.2 340);
+  --desk-olive: oklch(0.46 0.09 158);
+  --desk-ocean: oklch(0.51 0.14 262);
+  --desk-emerald: oklch(0.6 0.13 172);
+  --desk-amber: oklch(0.75 0.15 78);
+  --desk-steel: oklch(0.5 0.035 265);
+  --desk-teal: oklch(0.62 0.115 208);
+  --desk-magenta: oklch(0.6 0.19 12);
   --scene-sky: oklch(0.96 0.018 230);
   --scene-ground: oklch(0.82 0.025 150);
   --scene-steel: oklch(0.63 0.018 240);
@@ -88,32 +91,32 @@
   --scene-leaf: oklch(0.47 0.08 150);
   --scene-block: oklch(0.72 0.02 70);
   --scene-concrete: oklch(0.8 0.008 90);
-  --radius: 0.625rem;
-  --background: oklch(0.975 0.012 90);
-  --foreground: oklch(0.25 0.03 120);
-  --card: oklch(0.995 0.005 90);
-  --card-foreground: oklch(0.25 0.03 120);
-  --popover: oklch(0.995 0.005 90);
-  --popover-foreground: oklch(0.25 0.03 120);
-  --primary: oklch(0.42 0.08 140);
-  --primary-foreground: oklch(0.98 0.01 90);
-  --secondary: oklch(0.93 0.025 95);
-  --secondary-foreground: oklch(0.32 0.05 130);
-  --muted: oklch(0.9 0.02 95);
-  --muted-foreground: oklch(0.5 0.03 110);
-  --accent: oklch(0.82 0.12 80);
-  --accent-foreground: oklch(0.28 0.05 70);
+  --radius: 1rem;
+  --background: oklch(0.978 0.008 148);
+  --foreground: oklch(0.24 0.035 165);
+  --card: oklch(1 0 0);
+  --card-foreground: oklch(0.24 0.035 165);
+  --popover: oklch(1 0 0);
+  --popover-foreground: oklch(0.24 0.035 165);
+  --primary: oklch(0.43 0.095 158);
+  --primary-foreground: oklch(0.99 0.008 150);
+  --secondary: oklch(0.955 0.012 152);
+  --secondary-foreground: oklch(0.31 0.045 165);
+  --muted: oklch(0.955 0.01 152);
+  --muted-foreground: oklch(0.53 0.025 162);
+  --accent: oklch(0.93 0.045 145);
+  --accent-foreground: oklch(0.32 0.06 160);
   --destructive: oklch(0.577 0.245 27.325);
   --destructive-foreground: oklch(0.984 0.003 247.858);
-  --border: oklch(0.89 0.02 95);
-  --input: oklch(0.86 0.025 95);
-  --ring: oklch(0.704 0.04 256.788);
+  --border: oklch(0.915 0.012 158);
+  --input: oklch(0.9 0.015 158);
+  --ring: oklch(0.62 0.1 158);
   --chart-1: oklch(0.646 0.222 41.116);
   --chart-2: oklch(0.6 0.118 184.704);
   --chart-3: oklch(0.398 0.07 227.392);
   --chart-4: oklch(0.828 0.189 84.429);
   --chart-5: oklch(0.769 0.188 70.08);
-  --sidebar: oklch(0.984 0.003 247.858);
+  --sidebar: oklch(0.24 0.045 168);
   --sidebar-foreground: oklch(0.129 0.042 264.695);
   --sidebar-primary: oklch(0.208 0.042 265.755);
   --sidebar-primary-foreground: oklch(0.984 0.003 247.858);

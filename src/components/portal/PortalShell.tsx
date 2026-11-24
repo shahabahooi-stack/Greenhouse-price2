@@ -1,21 +1,22 @@
-import { useEffect, useState, type ChangeEvent, type ReactNode } from "react";
+import { useEffect, useMemo, useState, type ChangeEvent, type ReactNode } from "react";
 import { Link } from "@tanstack/react-router";
 import {
   Calculator,
+  CalendarDays,
   ChartNoAxesCombined,
-  FolderKanban,
-  LogOut,
-  Truck,
-  WalletCards,
-  Tags,
-  Users,
   ClipboardList,
-  LayoutGrid,
-  Mail,
   FileSearch,
+  FolderKanban,
+  LayoutGrid,
+  LogOut,
+  Mail,
+  Sparkles,
   Store,
+  Tags,
+  Truck,
+  Users,
+  WalletCards,
 } from "lucide-react";
-import { Button } from "@/components/ui/button";
 import companyLogo from "@/assets/kiankesht-emblem.png.asset.json";
 import { supabase } from "@/integrations/supabase/client";
 import {
@@ -42,6 +43,13 @@ const navigation: { id: PortalModule; label: string; icon: typeof Calculator }[]
   { id: "activity", label: "ممیزی و رصد فعالیت‌ها", icon: FileSearch },
 ];
 
+const navGroups: { label: string; items: PortalModule[] }[] = [
+  { label: "فضای کار", items: ["workdesk", "dashboard"] },
+  { label: "فنی و اجرا", items: ["calculator", "projects", "site-logs", "logistics"] },
+  { label: "بازرگانی و اداری", items: ["suppliers", "pricing", "letters"] },
+  { label: "مالی و سازمان", items: ["ledger", "users", "activity"] },
+];
+
 export function PortalShell({
   module,
   auth,
@@ -57,6 +65,18 @@ export function PortalShell({
   const [profilePhotoError, setProfilePhotoError] = useState("");
   const visibleNavigation = navigation.filter((item) =>
     canAccessModuleForUser(auth.role, item.id, auth.permissions),
+  );
+  const activeItem = navigation.find((item) => item.id === module) ?? navigation[0]!;
+  const ActiveIcon = activeItem.icon;
+  const activeGroup = navGroups.find((group) => group.items.includes(module))?.label ?? "پورتال";
+  const todayLabel = useMemo(
+    () =>
+      new Intl.DateTimeFormat("fa-IR-u-ca-persian", {
+        weekday: "long",
+        day: "numeric",
+        month: "long",
+      }).format(new Date()),
+    [],
   );
 
   useEffect(() => {
@@ -107,98 +127,161 @@ export function PortalShell({
     }
   }
 
-  const navItems = visibleNavigation.map(({ id, label, icon: Icon }) => (
+  const avatarInput = (
+    <label className="portal-avatar" title="برای تغییر تصویر پرسنلی کلیک کنید">
+      {profilePhoto ? (
+        <img src={profilePhoto} alt="" className="size-full object-cover" />
+      ) : (
+        <span aria-hidden="true">{auth.displayName.slice(0, 1) || "؟"}</span>
+      )}
+      <input
+        type="file"
+        accept="image/*"
+        aria-label="تغییر تصویر پرسنلی"
+        disabled={profilePhotoBusy}
+        onChange={(event) => void updateProfilePhoto(event)}
+        className="absolute inset-0 size-full cursor-pointer opacity-0"
+      />
+    </label>
+  );
+
+  const mobileNav = visibleNavigation.map(({ id, label, icon: Icon }) => (
     <Link
       key={id}
       to="/"
       search={{ module: id }}
       aria-current={module === id ? "page" : undefined}
-      className={`flex shrink-0 items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium transition-colors ${
-        module === id
-          ? "bg-primary text-primary-foreground shadow-sm"
-          : "text-muted-foreground hover:bg-secondary hover:text-foreground"
-      }`}
+      className="portal-pill"
+      data-active={module === id}
     >
-      <Icon className="size-4 shrink-0" />
+      <Icon className="size-3.5 shrink-0" />
       <span>{label}</span>
     </Link>
   ));
 
   return (
-    <div className="min-h-screen bg-secondary/30 text-foreground" dir="rtl">
-      <header className="sticky top-0 z-30 border-b border-border bg-card/95 shadow-sm backdrop-blur print:hidden">
-        <div className="mx-auto flex max-w-[1600px] items-center justify-between gap-4 px-4 py-2.5 sm:px-6">
-          <div className="flex min-w-0 items-center gap-3">
-            <img
-              src={companyLogo.url}
-              alt="کیان کشت یاران توس"
-              className="h-11 w-24 shrink-0 object-contain sm:h-12 sm:w-28"
-            />
-            <div className="hidden min-w-0 border-r border-border pr-3 sm:block">
-              <p className="truncate text-sm font-bold text-primary">پورتال مدیریت</p>
-              <p className="truncate text-xs text-muted-foreground">کیان کشت یاران توس</p>
-            </div>
-          </div>
-          <div className="flex min-w-0 items-center gap-3">
-            <label
-              className="relative flex size-9 shrink-0 cursor-pointer items-center justify-center overflow-hidden rounded-full bg-secondary text-sm font-bold text-muted-foreground focus-within:ring-2 focus-within:ring-primary"
-              title="برای تغییر تصویر پرسنلی کلیک کنید"
-            >
-              {profilePhoto ? (
-                <img src={profilePhoto} alt="" className="size-full object-cover" />
-              ) : (
-                <span aria-hidden="true">{auth.displayName.slice(0, 1) || "؟"}</span>
-              )}
-              <input
-                type="file"
-                accept="image/*"
-                aria-label="تغییر تصویر پرسنلی"
-                disabled={profilePhotoBusy}
-                onChange={(event) => void updateProfilePhoto(event)}
-                className="absolute inset-0 size-full cursor-pointer opacity-0"
+    <div className="portal-app min-h-screen text-foreground" dir="rtl">
+      <header className="portal-header sticky top-0 z-40 print:hidden">
+        <div className="mx-auto flex h-16 max-w-[1680px] items-center justify-between gap-3 px-3 sm:px-5">
+          <Link to="/" search={{ module: "workdesk" }} className="portal-brand flex min-w-0 items-center gap-2.5">
+            <span className="portal-brand-mark">
+              <img
+                src={companyLogo.url}
+                alt="کیان کشت یاران توس"
+                className="h-8 w-16 object-contain"
               />
-            </label>
+            </span>
+            <span className="hidden min-w-0 sm:block">
+              <span className="portal-brand-eyebrow">MANAGEMENT PORTAL</span>
+              <span className="portal-brand-name truncate">کیان کشت یاران توس</span>
+            </span>
+          </Link>
+
+          <div className="flex min-w-0 items-center gap-2.5 sm:gap-3">
+            <span className="portal-status hidden md:inline-flex">
+              <span className="portal-status-dot" />
+              سامانهٔ فعال
+            </span>
+            {avatarInput}
             <div className="hidden text-left sm:block">
-              <p className="max-w-48 truncate text-sm font-semibold">{auth.displayName}</p>
-              <p className="text-xs text-muted-foreground">{roleLabels[auth.role]}</p>
+              <p className="max-w-44 truncate text-[13px] font-bold leading-5">{auth.displayName}</p>
+              <p className="text-[11px] text-muted-foreground">{roleLabels[auth.role]}</p>
             </div>
-            <Button type="button" variant="outline" size="sm" onClick={logout}>
-              <LogOut className="size-4" />
-              خروج
-            </Button>
+            <button type="button" onClick={() => void logout()} className="portal-logout">
+              <LogOut className="size-3.5" />
+              <span className="hidden sm:inline">خروج</span>
+            </button>
           </div>
         </div>
-        <nav
-          aria-label="بخش‌های پورتال"
-          className="flex gap-1 overflow-x-auto border-t border-border px-3 py-2 lg:hidden"
-        >
-          {navItems}
+        <nav aria-label="بخش‌های پورتال" className="portal-mobile-nav lg:hidden">
+          {mobileNav}
         </nav>
       </header>
 
-      <div className="mx-auto grid max-w-[1600px] lg:grid-cols-[260px_minmax(0,1fr)]">
-        <aside className="sticky top-[73px] hidden h-[calc(100vh-73px)] flex-col border-l border-border bg-card px-3 py-5 print:hidden lg:flex">
-          <div className="mb-5 px-3">
-            <p className="text-sm font-bold">{auth.displayName}</p>
-            <p className="mt-1 text-xs text-muted-foreground">{roleLabels[auth.role]}</p>
+      <div className="relative z-10 mx-auto flex max-w-[1680px] gap-5 lg:px-5 lg:pt-5">
+        <aside className="portal-sidebar sticky top-[84px] mb-5 hidden h-[calc(100vh-104px)] w-[276px] shrink-0 flex-col p-3 lg:flex print:hidden">
+          <div className="portal-sidebar-user">
+            <span className="portal-sidebar-avatar">
+              {profilePhoto ? (
+                <img src={profilePhoto} alt="" className="size-full object-cover" />
+              ) : (
+                auth.displayName.slice(0, 1) || "؟"
+              )}
+            </span>
+            <div className="min-w-0">
+              <p className="truncate text-[12.5px] font-bold text-white">{auth.displayName}</p>
+              <p className="truncate text-[10.5px] text-white/50">{roleLabels[auth.role]}</p>
+            </div>
+            <Sparkles className="portal-sidebar-badge size-4" />
           </div>
+
           <nav
             aria-label="ناوبری اصلی"
-            className="flex max-h-[calc(100vh-140px)] flex-1 flex-col gap-1 overflow-y-auto pr-1 pl-1 scrollbar-thin"
+            className="portal-nav-scroll mt-1 flex flex-1 flex-col overflow-y-auto pb-1"
           >
-            {navItems}
+            {navGroups.map((group) => {
+              const items = group.items
+                .map((id) => visibleNavigation.find((item) => item.id === id))
+                .filter((item): item is (typeof navigation)[number] => Boolean(item));
+              if (items.length === 0) return null;
+              return (
+                <div key={group.label} className="flex flex-col gap-0.5">
+                  <p className="portal-nav-section">{group.label}</p>
+                  {items.map(({ id, label, icon: Icon }) => (
+                    <Link
+                      key={id}
+                      to="/"
+                      search={{ module: id }}
+                      aria-current={module === id ? "page" : undefined}
+                      className="portal-nav-item"
+                      data-active={module === id}
+                    >
+                      <span className="portal-nav-icon">
+                        <Icon className="size-4" />
+                      </span>
+                      <span className="truncate">{label}</span>
+                    </Link>
+                  ))}
+                </div>
+              );
+            })}
           </nav>
-          <div className="border-t border-border px-3 pt-4 text-xs leading-6 text-muted-foreground">
-            سامانهٔ یکپارچهٔ مدیریت و برآورد گلخانه
+
+          <div className="portal-sidebar-foot">
+            <p className="text-[9.5px] leading-4 text-white/40">
+              سامانهٔ یکپارچهٔ مدیریت و برآورد گلخانه
+            </p>
+            <span className="portal-version">v2.0</span>
           </div>
         </aside>
-        <main className="min-w-0 px-4 py-5 sm:px-6 lg:px-8 lg:py-7">{children}</main>
+
+        <main className="portal-canvas min-w-0 flex-1 px-3 pb-10 pt-4 sm:px-5 lg:px-0 lg:pt-0">
+          <div className="portal-canvas-head">
+            <div className="flex min-w-0 items-center gap-2.5">
+              <span className="portal-canvas-icon">
+                <ActiveIcon className="size-4" />
+              </span>
+              <div className="min-w-0">
+                <p className="portal-eyebrow">پورتال مدیریت · {activeGroup}</p>
+                <p className="portal-crumb truncate">{activeItem.label}</p>
+              </div>
+            </div>
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="portal-chip">
+                <CalendarDays className="size-3.5" />
+                {todayLabel}
+              </span>
+            </div>
+          </div>
+          {children}
+        </main>
       </div>
+
       <FloatingStaffChat />
       {(logoutError || profilePhotoError) && (
         <p
           role="alert"
-          className="fixed bottom-4 left-4 z-50 rounded-lg bg-destructive px-4 py-3 text-sm text-destructive-foreground shadow-lg"
+          className="fixed bottom-4 left-4 z-50 rounded-2xl bg-destructive px-4 py-3 text-sm text-destructive-foreground shadow-float"
         >
           {logoutError || profilePhotoError}
         </p>
@@ -209,7 +292,7 @@ export function PortalShell({
 
 export function AccessDenied({ role }: { role: AppRole }) {
   return (
-    <section className="mx-auto max-w-xl rounded-2xl border border-destructive/30 bg-card p-6 text-center">
+    <section className="mx-auto max-w-xl rounded-3xl border border-destructive/25 bg-card p-8 text-center shadow-card">
       <h1 className="font-display text-xl font-bold text-destructive">دسترسی مجاز نیست</h1>
       <p className="mt-2 text-sm leading-6 text-muted-foreground">
         نقش «{roleLabels[role]}» اجازهٔ ورود به این بخش را ندارد.
