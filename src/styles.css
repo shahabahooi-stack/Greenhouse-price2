@@ -2,6 +2,7 @@
 @source "../src";
 @import "tw-animate-css";
 @import "./portal-theme.css";
+@import "./portal-luxury.css";
 
 @custom-variant dark (&:is(.dark *));
 

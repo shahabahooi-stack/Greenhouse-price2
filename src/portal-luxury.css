@@ -1,0 +1,80 @@
+/* Luxury executive overlay: emerald + champagne gold, glass surfaces. Scoped to .portal-app */
+.portal-app {
+  --lux-gold: oklch(0.78 0.09 82);
+  --lux-gold-deep: oklch(0.62 0.1 72);
+  --lux-emerald: oklch(0.34 0.07 162);
+  --lux-ivory: oklch(0.975 0.012 90);
+  --background: oklch(0.968 0.012 95);
+  --card: oklch(0.995 0.006 95);
+  --border: oklch(0.89 0.02 90);
+  --input: oklch(0.88 0.022 90);
+  --ring: oklch(0.72 0.1 80);
+  --primary: oklch(0.38 0.08 162);
+  background:
+    radial-gradient(60rem 30rem at 100% -10%, oklch(0.9 0.05 160 / 0.55), transparent 60%),
+    radial-gradient(50rem 30rem at -10% 110%, oklch(0.92 0.05 85 / 0.6), transparent 60%),
+    var(--background);
+  background-attachment: fixed;
+}
+.portal-app .portal-header {
+  background: oklch(0.99 0.008 95 / 0.72);
+  backdrop-filter: blur(18px) saturate(150%);
+  border-bottom: 1px solid oklch(0.78 0.09 82 / 0.35);
+  box-shadow: 0 10px 30px -24px oklch(0.3 0.06 162 / 0.5);
+}
+.portal-app .portal-sidebar {
+  background:
+    linear-gradient(165deg, oklch(0.3 0.06 162 / 0.96), oklch(0.2 0.04 170 / 0.98));
+  border: 1px solid oklch(0.78 0.09 82 / 0.28);
+  border-radius: 1.5rem;
+  box-shadow: 0 40px 80px -40px oklch(0.2 0.06 165 / 0.7), inset 0 1px 0 oklch(1 0 0 / 0.08);
+}
+.portal-app .portal-nav-item[aria-current="page"],
+.portal-app .portal-nav-item[data-active="true"] {
+  background: linear-gradient(90deg, oklch(0.78 0.09 82 / 0.22), oklch(0.78 0.09 82 / 0.06));
+  box-shadow: inset -2px 0 0 var(--lux-gold), 0 0 24px -8px oklch(0.78 0.09 82 / 0.6);
+  color: oklch(0.97 0.03 90);
+}
+.portal-app .portal-nav-item { transition: background .25s, transform .25s; }
+.portal-app .portal-nav-item:hover { transform: translateX(-2px); }
+.portal-app .portal-canvas-head,
+.portal-app main section.rounded-3xl,
+.portal-app main .bg-card {
+  background: oklch(0.995 0.006 95 / 0.78);
+  backdrop-filter: blur(14px);
+  border-color: oklch(0.78 0.09 82 / 0.28);
+  box-shadow: 0 1px 0 oklch(1 0 0 / 0.7) inset, 0 24px 48px -32px oklch(0.3 0.06 162 / 0.35);
+}
+.portal-app main input:not([type=checkbox]):not([type=radio]):not([type=file]),
+.portal-app main textarea,
+.portal-app main select {
+  background: oklch(0.99 0.008 95 / 0.85);
+  border-color: oklch(0.86 0.025 88);
+  border-radius: 0.85rem;
+  transition: border-color .2s, box-shadow .2s;
+}
+.portal-app main input:focus,
+.portal-app main textarea:focus,
+.portal-app main select:focus {
+  outline: none;
+  border-color: var(--lux-gold-deep);
+  box-shadow: 0 0 0 4px oklch(0.78 0.09 82 / 0.22);
+}
+.portal-app main button.bg-primary,
+.portal-app main a.bg-primary {
+  background: linear-gradient(135deg, oklch(0.42 0.09 162), oklch(0.3 0.06 168));
+  border: 1px solid oklch(0.78 0.09 82 / 0.45);
+  box-shadow: 0 12px 24px -14px oklch(0.3 0.08 162 / 0.8), inset 0 1px 0 oklch(1 0 0 / 0.15);
+  transition: transform .2s, box-shadow .2s;
+}
+.portal-app main button.bg-primary:hover { transform: translateY(-1px); }
+.portal-app .letter-page {
+  box-shadow: 0 2px 4px oklch(0.2 0.02 90 / 0.08), 0 30px 60px -20px oklch(0.25 0.04 160 / 0.35), 0 60px 120px -60px oklch(0.25 0.04 160 / 0.4);
+}
+.portal-app .font-display { letter-spacing: -0.01em; }
+@media (prefers-reduced-motion: reduce) {
+  .portal-app * { transition: none !important; }
+}
+@media print {
+  .portal-app { background: none !important; }
+}
