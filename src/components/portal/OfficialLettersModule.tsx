@@ -136,7 +136,7 @@ export function OfficialLettersModule({ auth }: { auth: PortalAuth }) {
       .select("*")
       .order("created_at", { ascending: false });
     if (error) setMessage("بارگیری نامه‌ها ناموفق بود.");
-    else setLetters(data as Letter[]);
+    else setLetters(data as unknown as Letter[]);
   }, []);
 
   useEffect(() => {
@@ -207,13 +207,13 @@ export function OfficialLettersModule({ auth }: { auth: PortalAuth }) {
     let result = selected
       ? await supabase
           .from("official_letters")
-          .update({ ...numbered, updated_at: new Date().toISOString() })
+          .update({ ...numbered, updated_at: new Date().toISOString() } as never)
           .eq("id", selected.id)
           .select()
           .single()
       : await supabase
           .from("official_letters")
-          .insert({ ...numbered, created_by: auth.userId })
+          .insert({ ...numbered, created_by: auth.userId } as never)
           .select()
           .single();
     if (!selected && result.error && /project_id/i.test(result.error.message ?? "")) {
@@ -230,8 +230,8 @@ export function OfficialLettersModule({ auth }: { auth: PortalAuth }) {
       setMessage("ذخیره نامه ناموفق بود.");
       return;
     }
-    setSelected(result.data as Letter);
-    setMessage(`نامه شماره ${(result.data as Letter).letter_number} در سامانه ذخیره شد.${note}`);
+    setSelected(result.data as unknown as Letter);
+    setMessage(`نامه شماره ${(result.data as unknown as Letter).letter_number} در سامانه ذخیره شد.${note}`);
     void load();
   };
 
