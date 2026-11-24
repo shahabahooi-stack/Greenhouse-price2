@@ -159,6 +159,18 @@ export const deskConfigs: Record<AppRole, DeskConfig> = {
     ],
     shortcuts: [S.projects, S.dashboard, S.letters],
   },
+  viewer: {
+    title: "میز کار ناظر",
+    tagline: "مشاهدهٔ نامه‌ها، کارها و پیگیری‌ها بدون امکان ثبت",
+    icon: Mail,
+    tone: "steel",
+    focus: [
+      { label: "نامه‌های جاری", module: "letters" },
+      { label: "پروژه‌ها و پرونده‌ها", module: "projects" },
+      { label: "داشبورد و گزارش‌ها", module: "dashboard" },
+    ],
+    shortcuts: [S.letters, S.projects, S.dashboard],
+  },
 };
 
 type DeskTask = {

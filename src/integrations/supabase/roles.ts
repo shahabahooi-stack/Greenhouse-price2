@@ -1,4 +1,4 @@
-export const appRoles = ["admin", "sales", "engineering", "factory", "procurement", "accountant", "marketing"] as const;
+export const appRoles = ["admin", "sales", "engineering", "factory", "procurement", "accountant", "marketing", "viewer"] as const;
 
 export type AppRole = (typeof appRoles)[number];
 export type PortalModule =
@@ -59,6 +59,7 @@ export const roleLabels: Record<AppRole, string> = {
   procurement: "تدارکات",
   accountant: "حسابدار",
   marketing: "تولید محتوا و تبلیغات",
+  viewer: "ناظر",
 };
 
 const moduleAccess: Record<PortalModule, readonly AppRole[]> = {

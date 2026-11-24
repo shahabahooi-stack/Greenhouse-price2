@@ -95,7 +95,7 @@ import { canAccessModuleForUser } from "@/integrations/supabase/roles";
 import { LogisticsModule } from "@/components/portal/LogisticsModule";
 import { SiteDailyLogsModule } from "@/components/portal/SiteDailyLogsModule";
 import { ProjectLedgerModule } from "@/components/portal/ProjectLedgerModule";
-import { WorkDesk } from "@/components/portal/WorkDesk";
+import { WorkDeskCenter } from "@/components/workdesk/WorkDeskCenter";
 import { OfficialLettersModule } from "@/components/portal/OfficialLettersModule";
 import { SuppliersModule } from "@/components/suppliers/SuppliersModule";
 import { LOGISTICS_BOM_STORAGE_KEY, normalizeDateDigits } from "@/lib/erp-operations";
@@ -159,7 +159,7 @@ function Index() {
       {!canAccessModuleForUser(auth.role, module, auth.permissions) ? (
         <AccessDenied role={auth.role} />
       ) : module === "workdesk" ? (
-        <WorkDesk
+        <WorkDeskCenter
           auth={auth}
           onNavigate={(target) => void navigate({ to: "/", search: { module: target } })}
         />
