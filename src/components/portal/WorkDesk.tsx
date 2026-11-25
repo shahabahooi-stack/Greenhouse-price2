@@ -52,6 +52,7 @@ const tones = {
   steel: { bg: "bg-desk-steel", soft: "bg-desk-steel/10", text: "text-desk-steel", ring: "border-desk-steel/30" },
   teal: { bg: "bg-desk-teal", soft: "bg-desk-teal/10", text: "text-desk-teal", ring: "border-desk-teal/30" },
   magenta: { bg: "bg-desk-magenta", soft: "bg-desk-magenta/10", text: "text-desk-magenta", ring: "border-desk-magenta/30" },
+  violet: { bg: "bg-desk-violet", soft: "bg-desk-violet/10", text: "text-desk-violet", ring: "border-desk-violet/30" },
 } satisfies Record<string, Tone>;
 type ToneName = keyof typeof tones;
 
@@ -163,7 +164,7 @@ export const deskConfigs: Record<AppRole, DeskConfig> = {
     title: "میز کار ناظر",
     tagline: "مشاهدهٔ نامه‌ها، کارها و پیگیری‌ها بدون امکان ثبت",
     icon: Mail,
-    tone: "steel",
+    tone: "violet",
     focus: [
       { label: "نامه‌های جاری", module: "letters" },
       { label: "پروژه‌ها و پرونده‌ها", module: "projects" },

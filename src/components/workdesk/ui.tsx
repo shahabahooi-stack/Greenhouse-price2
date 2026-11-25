@@ -1,4 +1,4 @@
-import { type ReactNode } from "react";
+import { useEffect, type ReactNode } from "react";
 import { AlertTriangle, ChevronLeft, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -213,14 +213,36 @@ export function Modal({
   footer?: ReactNode;
   printable?: boolean;
 }) {
+  /* بستن با Esc و قفل اسکرول صفحه تا پنجرهٔ باز همیشه یک راه خروج داشته باشد */
+  useEffect(() => {
+    if (!open) return;
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") onClose();
+    };
+    const previousOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    window.addEventListener("keydown", onKeyDown);
+    return () => {
+      window.removeEventListener("keydown", onKeyDown);
+      document.body.style.overflow = previousOverflow;
+    };
+  }, [open, onClose]);
+
   if (!open) return null;
   return (
-    <div className="fixed inset-0 z-50 flex items-start justify-center overflow-y-auto bg-slate-950/55 p-3 backdrop-blur-sm sm:p-6">
+    <div
+      dir="rtl"
+      className="fixed inset-0 z-50 flex items-end justify-center bg-slate-950/60 backdrop-blur-sm sm:items-center sm:p-6"
+      onClick={(event) => {
+        if (event.target === event.currentTarget) onClose();
+      }}
+    >
       {printable && (
         <style>{`@media print {
+          body { overflow: visible !important; height: auto !important; }
           body * { visibility: hidden !important; }
           .wd-print-area, .wd-print-area * { visibility: visible !important; }
-          .wd-print-area { position: absolute; inset: 0; width: 100%; background: #fff; color: #000; }
+          .wd-print-area { position: absolute; inset: 0; width: 100%; max-height: none !important; overflow: visible !important; height: auto; background: #fff; color: #000; }
           .wd-no-print { display: none !important; }
         }`}</style>
       )}
@@ -229,24 +251,33 @@ export function Modal({
         aria-modal="true"
         aria-label={title}
         className={cn(
-          "my-4 w-full rounded-3xl border border-border bg-background shadow-elegant",
-          wide ? "max-w-5xl" : "max-w-2xl",
+          /* ارتفاع پنجره همیشه در حد صفحه می‌ماند و فقط بدنهٔ آن اسکرول می‌شود،
+             پس دکمهٔ «بستن» هیچ‌وقت از کادر بیرون نمی‌رود. */
+          "flex max-h-[94dvh] w-full flex-col overflow-hidden rounded-t-3xl border border-border bg-background shadow-elegant sm:max-h-[min(90dvh,880px)] sm:rounded-3xl",
+          wide ? "sm:max-w-5xl" : "sm:max-w-2xl",
           printable && "wd-print-area",
         )}
       >
-        <header className="flex items-start justify-between gap-3 border-b border-border px-5 py-4">
+        <header className="flex shrink-0 items-start justify-between gap-3 border-b border-border bg-background/95 px-4 py-3 backdrop-blur sm:px-5">
           <div className="min-w-0">
-            <h2 className="font-display text-lg font-bold">{title}</h2>
-            {subtitle && <p className="mt-0.5 text-xs text-muted-foreground">{subtitle}</p>}
+            <h2 className="truncate font-display text-base font-bold sm:text-lg">{title}</h2>
+            {subtitle && <p className="mt-0.5 truncate text-[11px] text-muted-foreground">{subtitle}</p>}
           </div>
           <div className="flex shrink-0 items-center gap-1 wd-no-print">
             {footer}
-            <Button variant="ghost" size="icon" onClick={onClose} aria-label="بستن">
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={onClose}
+              className="gap-1 rounded-xl"
+              aria-label="بستن پنجره"
+            >
               <X className="size-4" />
+              <span className="hidden sm:inline">بستن</span>
             </Button>
           </div>
         </header>
-        <div className="px-5 py-4">{children}</div>
+        <div className="min-h-0 flex-1 overflow-auto overscroll-contain px-4 py-4 sm:px-5">{children}</div>
       </div>
     </div>
   );

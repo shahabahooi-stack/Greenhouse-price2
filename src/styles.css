@@ -66,6 +66,7 @@
   --color-desk-steel: var(--desk-steel);
   --color-desk-teal: var(--desk-teal);
   --color-desk-magenta: var(--desk-magenta);
+  --color-desk-violet: var(--desk-violet);
   --color-sidebar: var(--sidebar);
   --color-sidebar-foreground: var(--sidebar-foreground);
   --color-sidebar-primary: var(--sidebar-primary);
@@ -84,6 +85,7 @@
   --desk-steel: oklch(0.5 0.035 265);
   --desk-teal: oklch(0.62 0.115 208);
   --desk-magenta: oklch(0.6 0.19 12);
+  --desk-violet: oklch(0.55 0.16 300);
   --scene-sky: oklch(0.96 0.018 230);
   --scene-ground: oklch(0.82 0.025 150);
   --scene-steel: oklch(0.63 0.018 240);

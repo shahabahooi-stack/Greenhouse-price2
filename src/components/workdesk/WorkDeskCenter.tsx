@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import {
   Bell,
   ChartNoAxesCombined,
+  ChevronRight,
   ClipboardList,
   GitBranch,
   LayoutDashboard,
@@ -12,9 +13,9 @@ import {
   type LucideIcon,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { WorkDesk } from "@/components/portal/WorkDesk";
+import { WorkDesk, deskConfigs } from "@/components/portal/WorkDesk";
 import type { PortalAuth } from "@/components/portal/auth-context";
-import type { PortalModule } from "@/integrations/supabase/roles";
+import type { AppRole, PortalModule } from "@/integrations/supabase/roles";
 import {
   faDate,
   faDateTime,
@@ -137,6 +138,18 @@ const defaultPermissions: WorkdeskPermissions = {
   "letters.void": false,
   "letters.close": true,
   "tasks.manage": true,
+};
+
+/** رنگ اختصاصی هر پوزیشن کاری؛ همان پالت میز کار قدیم، بدون رنگ مشترک */
+const roleSkins: Record<AppRole, { solid: string; soft: string; text: string; border: string }> = {
+  admin: { solid: "bg-desk-olive", soft: "bg-desk-olive/12", text: "text-desk-olive", border: "border-desk-olive/35" },
+  engineering: { solid: "bg-desk-ocean", soft: "bg-desk-ocean/12", text: "text-desk-ocean", border: "border-desk-ocean/35" },
+  accountant: { solid: "bg-desk-emerald", soft: "bg-desk-emerald/12", text: "text-desk-emerald", border: "border-desk-emerald/35" },
+  procurement: { solid: "bg-desk-amber", soft: "bg-desk-amber/15", text: "text-desk-amber", border: "border-desk-amber/40" },
+  factory: { solid: "bg-desk-steel", soft: "bg-desk-steel/12", text: "text-desk-steel", border: "border-desk-steel/35" },
+  sales: { solid: "bg-desk-teal", soft: "bg-desk-teal/12", text: "text-desk-teal", border: "border-desk-teal/35" },
+  marketing: { solid: "bg-desk-magenta", soft: "bg-desk-magenta/12", text: "text-desk-magenta", border: "border-desk-magenta/35" },
+  viewer: { solid: "bg-desk-violet", soft: "bg-desk-violet/12", text: "text-desk-violet", border: "border-desk-violet/35" },
 };
 
 type TabId = "overview" | "letters" | "tasks" | "referrals" | "followups" | "reports" | "admin";
@@ -274,45 +287,41 @@ export function WorkDeskCenter({
   };
 
   const visibleTabs = tabs.filter((item) => !item.adminOnly || auth.role === "admin");
+  const skin = roleSkins[auth.role];
+  const desk = deskConfigs[auth.role];
+  const DeskIcon = desk.icon;
 
   return (
-    <div className="space-y-4" dir="rtl">
-      <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-border/70 bg-card/85 px-4 py-3 shadow-soft">
-        <div className="flex flex-wrap items-center gap-1.5">
-          {visibleTabs.map((item) => {
-            const Icon = item.icon;
-            return (
-              <button
-                key={item.id}
-                type="button"
-                data-active={tab === item.id}
-                onClick={() => setTab(item.id)}
-                className={cn(
-                  "flex items-center gap-1.5 rounded-xl px-3 py-2 text-xs font-semibold transition-colors",
-                  tab === item.id
-                    ? "bg-primary text-primary-foreground shadow-sm"
-                    : "text-muted-foreground hover:bg-secondary hover:text-foreground",
-                )}
-              >
-                <Icon className="size-4" />
-                {item.label}
-                {item.id === "referrals" && myOpenReferrals.length > 0 && (
-                  <span className="rounded-full bg-amber-500/20 px-1.5 text-[10px] text-amber-800 dark:text-amber-200">
-                    {faNumber(myOpenReferrals.length)}
-                  </span>
-                )}
-              </button>
-            );
-          })}
+    <div className="space-y-3" dir="rtl">
+      {/* هویت میز کار: هر پوزیشن کاری رنگ اختصاصی خودش را دارد */}
+      <section
+        className={cn(
+          "flex flex-wrap items-center gap-2.5 rounded-2xl border bg-card/90 px-3 py-2 shadow-soft",
+          skin.border,
+        )}
+      >
+        <span className={cn("grid size-9 shrink-0 place-items-center rounded-xl text-white", skin.solid)}>
+          <DeskIcon className="size-[18px]" />
+        </span>
+        <div className="min-w-0 flex-1">
+          <p className="truncate font-display text-[13px] font-extrabold">{desk.title}</p>
+          <p className="hidden truncate text-[10.5px] text-muted-foreground sm:block">{desk.tagline}</p>
         </div>
-        <div className="flex items-center gap-2">
-          <Button variant="ghost" size="icon" onClick={() => void load()} aria-label="بارگذاری مجدد" disabled={loading}>
+        <div className="flex shrink-0 items-center gap-1.5">
+          <Button
+            variant="ghost"
+            size="icon"
+            onClick={() => void load()}
+            aria-label="بارگذاری مجدد"
+            disabled={loading}
+            className="size-8"
+          >
             <RefreshCw className={cn("size-4", loading && "animate-spin")} />
           </Button>
           <button
             type="button"
             onClick={() => setShowNotifications((value) => !value)}
-            className="relative flex size-9 items-center justify-center rounded-xl border border-border/70 bg-background/60"
+            className="relative flex size-8 items-center justify-center rounded-xl border border-border/70 bg-background/60"
             aria-label={`اعلان‌ها${unread.length ? ` — ${unread.length} خوانده‌نشده` : ""}`}
             aria-expanded={showNotifications}
           >
@@ -324,7 +333,61 @@ export function WorkDeskCenter({
             )}
           </button>
         </div>
-      </div>
+      </section>
+
+      {/* نوار تب‌ها همیشه در دید می‌ماند تا از هر بخش بدون اسکرول به بالا برگشت داشت */}
+      <nav
+        aria-label="بخش‌های میز کار"
+        className="sticky top-[108px] z-30 -mx-1 overflow-x-auto rounded-2xl border border-border/70 bg-card/95 px-1.5 py-1.5 shadow-soft backdrop-blur lg:top-[68px] [scrollbar-width:none]"
+      >
+        <div className="flex min-w-max items-center gap-1">
+          {visibleTabs.map((item) => {
+            const Icon = item.icon;
+            const active = tab === item.id;
+            return (
+              <button
+                key={item.id}
+                type="button"
+                data-active={active}
+                onClick={() => setTab(item.id)}
+                className={cn(
+                  "flex items-center gap-1.5 rounded-xl px-3 py-1.5 text-xs font-semibold transition-colors",
+                  active
+                    ? cn(skin.solid, "text-white shadow-sm")
+                    : "text-muted-foreground hover:bg-secondary hover:text-foreground",
+                )}
+              >
+                <Icon className="size-4" />
+                {item.label}
+                {item.id === "referrals" && myOpenReferrals.length > 0 && (
+                  <span
+                    className={cn(
+                      "rounded-full px-1.5 text-[10px]",
+                      active ? "bg-white/25 text-white" : "bg-amber-500/20 text-amber-800 dark:text-amber-200",
+                    )}
+                  >
+                    {faNumber(myOpenReferrals.length)}
+                  </span>
+                )}
+              </button>
+            );
+          })}
+          {tab !== "overview" && (
+            <button
+              type="button"
+              onClick={() => setTab("overview")}
+              className={cn(
+                "ms-1 flex items-center gap-1 rounded-xl px-2.5 py-1.5 text-[11px] font-semibold transition-colors",
+                skin.soft,
+                skin.text,
+              )}
+            >
+              <ChevronRight className="size-3.5" />
+              بازگشت به یک نگاه
+            </button>
+          )}
+        </div>
+      </nav>
 
       {showNotifications && (
         <section className="rounded-2xl border border-border/70 bg-card/90 p-4 shadow-soft">

@@ -126,14 +126,14 @@ export function TasksWorkspace({ auth, data, nameOf, refresh, setError }: Props)
           <Empty>کاری با این فیلتر پیدا نشد.</Empty>
         ) : view === "table" ? (
           <div className="max-h-[62vh] overflow-auto rounded-xl border border-border/60">
-            <table className="w-full min-w-[680px] text-right text-xs">
+            <table className="w-full min-w-full text-right text-xs md:min-w-[680px]">
               <thead className="sticky top-0 bg-secondary/80 backdrop-blur">
                 <tr className="text-muted-foreground">
                   <th className="px-3 py-2 font-semibold">عنوان</th>
-                  <th className="px-3 py-2 font-semibold">مسئول</th>
+                  <th className="hidden px-3 py-2 font-semibold md:table-cell">مسئول</th>
                   <th className="px-3 py-2 font-semibold">اولویت</th>
                   <th className="px-3 py-2 font-semibold">وضعیت</th>
-                  <th className="px-3 py-2 font-semibold">پیشرفت</th>
+                  <th className="hidden px-3 py-2 font-semibold md:table-cell">پیشرفت</th>
                   <th className="px-3 py-2 font-semibold">مهلت</th>
                 </tr>
               </thead>
@@ -146,14 +146,14 @@ export function TasksWorkspace({ auth, data, nameOf, refresh, setError }: Props)
                         <p className="line-clamp-1 font-semibold">{task.title}</p>
                         {task.source_kind !== "manual" && <p className="text-[10px] text-muted-foreground">منبع: {task.source_kind}</p>}
                       </td>
-                      <td className="whitespace-nowrap px-3 py-2">{nameOf(task.assignee_id)}</td>
+                      <td className="hidden whitespace-nowrap px-3 py-2 md:table-cell">{nameOf(task.assignee_id)}</td>
                       <td className="whitespace-nowrap px-3 py-2">{taskPriorityLabels[task.priority] ?? task.priority}</td>
                       <td className="whitespace-nowrap px-3 py-2">
                         <Chip className={task.status === "done" ? "bg-emerald-500/15 text-emerald-700 dark:text-emerald-300" : undefined}>
                           {taskStatusLabels[task.status]}
                         </Chip>
                       </td>
-                      <td className="whitespace-nowrap px-3 py-2 tabular-nums">{faNumber(task.progress)}٪</td>
+                      <td className="hidden whitespace-nowrap px-3 py-2 tabular-nums md:table-cell">{faNumber(task.progress)}٪</td>
                       <td className={cn("whitespace-nowrap px-3 py-2", late && "font-bold text-destructive")}>{faDate(task.due_date)}</td>
                     </tr>
                   );

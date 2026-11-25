@@ -149,16 +149,16 @@ export function LettersWorkspace({ auth, data, nameOf, refresh, setError }: Prop
           <Empty>نامه‌ای با این فیلتر پیدا نشد.</Empty>
         ) : (
           <div className="max-h-[62vh] overflow-auto rounded-xl border border-border/60">
-            <table className="w-full min-w-[720px] text-right text-xs">
+            <table className="w-full min-w-full text-right text-xs md:min-w-[720px]">
               <thead className="sticky top-0 bg-secondary/80 backdrop-blur">
                 <tr className="text-muted-foreground">
                   <th className="px-3 py-2 font-semibold">شماره</th>
                   <th className="px-3 py-2 font-semibold">موضوع</th>
-                  <th className="px-3 py-2 font-semibold">نوع</th>
-                  <th className="px-3 py-2 font-semibold">طرف مکاتبه</th>
+                  <th className="hidden px-3 py-2 font-semibold md:table-cell">نوع</th>
+                  <th className="hidden px-3 py-2 font-semibold md:table-cell">طرف مکاتبه</th>
                   <th className="px-3 py-2 font-semibold">وضعیت</th>
                   <th className="px-3 py-2 font-semibold">مهلت</th>
-                  <th className="px-3 py-2 font-semibold">تاریخ</th>
+                  <th className="hidden px-3 py-2 font-semibold md:table-cell">تاریخ</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-border/60">
@@ -191,8 +191,8 @@ export function LettersWorkspace({ auth, data, nameOf, refresh, setError }: Prop
                           {openReferrals > 0 && <span>{faNumber(openReferrals)} ارجاع باز</span>}
                         </p>
                       </td>
-                      <td className="whitespace-nowrap px-3 py-2">{letterKindLabels[letter.letter_kind]}</td>
-                      <td className="px-3 py-2">{letter.recipient || letter.sender_name || "—"}</td>
+                      <td className="hidden whitespace-nowrap px-3 py-2 md:table-cell">{letterKindLabels[letter.letter_kind]}</td>
+                      <td className="hidden px-3 py-2 md:table-cell">{letter.recipient || letter.sender_name || "—"}</td>
                       <td className="whitespace-nowrap px-3 py-2">
                         <Chip className={letterStatusTone[letter.status]}>{letterStatusLabels[letter.status]}</Chip>
                       </td>
@@ -201,7 +201,7 @@ export function LettersWorkspace({ auth, data, nameOf, refresh, setError }: Prop
                           {faDate(letter.due_date)}
                         </span>
                       </td>
-                      <td className="whitespace-nowrap px-3 py-2 text-[11px]">{faDate(letter.letter_date || letter.created_at)}</td>
+                      <td className="hidden whitespace-nowrap px-3 py-2 text-[11px] md:table-cell">{faDate(letter.letter_date || letter.created_at)}</td>
                     </tr>
                   );
                 })}
