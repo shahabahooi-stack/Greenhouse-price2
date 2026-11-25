@@ -1390,6 +1390,10 @@ export function ProjectsModule({ role }: { role: AppRole }) {
   const [error, setError] = useState("");
   const [message, setMessage] = useState("");
   const canEdit = role === "admin" || role === "sales";
+  /* حذف پروژه فقط برای مدیر سامانه مجاز است (اتکا به سیاست projects_admin_delete در دیتابیس) */
+  const canDelete = role === "admin";
+  const [confirmDelete, setConfirmDelete] = useState<string | null>(null);
+  const [deletingId, setDeletingId] = useState<string | null>(null);
   const [form, setForm] = useState({
     name: "",
     customer_name: "",
@@ -1458,6 +1462,29 @@ export function ProjectsModule({ role }: { role: AppRole }) {
       await load();
     }
     setBusy(false);
+  }
+
+  async function deleteProject(project: Project) {
+    if (!canDelete) return;
+    setDeletingId(project.id);
+    setError("");
+    setMessage("");
+    const { error: deleteError } = await supabase.from("projects").delete().eq("id", project.id);
+    setDeletingId(null);
+    if (deleteError) {
+      console.error("Unable to delete a CRM project.", deleteError);
+      const blocked = (deleteError as { code?: string }).code === "23503";
+      setError(
+        blocked
+          ? "این پروژه سند مالی یا قرارداد مرتبط دارد؛ برای حذف ابتدا اسناد مالی آن را منتقل یا حذف کنید."
+          : "حذف پروژه انجام نشد؛ دسترسی مدیر و اتصال پایگاه‌داده را بررسی کنید.",
+      );
+      setConfirmDelete(null);
+      return;
+    }
+    setMessage(`پروژهٔ «${project.name}» حذف شد.`);
+    setConfirmDelete(null);
+    await load();
   }
 
   async function changeStatus(projectId: string, status: string) {
@@ -1602,6 +1629,42 @@ export function ProjectsModule({ role }: { role: AppRole }) {
                     </td>
                     <td className="px-4 py-3 text-xs text-muted-foreground">
                       {faDate(project.updated_at)}
+                      {canDelete &&
+                        (confirmDelete === project.id ? (
+                          <span className="mt-1 flex items-center gap-1">
+                            <Button
+                              type="button"
+                              size="sm"
+                              variant="destructive"
+                              className="h-7 px-2 text-[11px]"
+                              disabled={deletingId === project.id}
+                              onClick={() => void deleteProject(project)}
+                            >
+                              {deletingId === project.id ? "در حال حذف…" : "تأیید حذف"}
+                            </Button>
+                            <Button
+                              type="button"
+                              size="sm"
+                              variant="outline"
+                              className="h-7 px-2 text-[11px]"
+                              onClick={() => setConfirmDelete(null)}
+                            >
+                              لغو
+                            </Button>
+                          </span>
+                        ) : (
+                          <Button
+                            type="button"
+                            size="sm"
+                            variant="ghost"
+                            className="mt-1 h-7 gap-1 px-2 text-[11px] text-destructive hover:bg-destructive/10"
+                            aria-label={`حذف پروژهٔ ${project.name}`}
+                            onClick={() => setConfirmDelete(project.id)}
+                          >
+                            <Trash2 className="size-3.5" />
+                            حذف
+                          </Button>
+                        ))}
                     </td>
                   </tr>
                 ))}
