@@ -37,6 +37,7 @@ import {
 import { cn } from "@/lib/utils";
 import {
   markNotificationsRead,
+  technicalError,
   toApiError,
   wd,
   type ApiError,
@@ -96,6 +97,48 @@ const emptyBundle: WorkdeskBundle = {
   substitutes: [],
 };
 
+/* ------------------------------------------------------------------ *
+ * تا وقتی مهاجرت 0013 روی دیتابیس اجرا نشده، جدول‌ها و ستون‌های جدید
+ * وجود ندارند. خواندن ایمن آن‌ها را به نتیجهٔ خالی تبدیل می‌کند تا میز کار
+ * با داده‌های موجود (نامه، کار، پروژه، افراد) بالا بیاید و خطای PGRST205
+ * صفحه را از کار نیندازد.
+ * ------------------------------------------------------------------ */
+type LoadResult = { data: unknown[] | null; error: unknown };
+
+const missingSchemaCodes = new Set(["PGRST205", "PGRST204", "42P01", "42703"]);
+
+const isMissingSchemaError = (error: unknown): boolean => {
+  if (!error) return false;
+  const code = (error as { code?: string } | null)?.code;
+  if (code && missingSchemaCodes.has(code)) return true;
+  return /does not exist|schema cache|Could not find the table/i.test(technicalError(error));
+};
+
+const readRows = async (query: PromiseLike<{ data: unknown; error: unknown }>): Promise<LoadResult> => {
+  const { data, error } = await query;
+  if (error && isMissingSchemaError(error)) return { data: [], error: null };
+  return { data: Array.isArray(data) ? data : [], error: error ?? null };
+};
+
+/** جدول‌هایی که هنوز روی دیتابیس ابری ساخته نشده‌اند: بدون کوئری، خالی */
+const emptyRows = (): Promise<LoadResult> => Promise.resolve({ data: [], error: null });
+
+/**
+ * ماتریس دسترسی در دیتابیس نیست؛ برای کارکنان فعال پیش‌فرض «مجاز» در نظر
+ * گرفته می‌شود تا میز کار بدون ماتریس هم قابل استفاده باشد (ناظر و مدیر
+ * مستقل از این مقدار بررسی می‌شوند).
+ */
+const defaultPermissions: WorkdeskPermissions = {
+  "letters.create": true,
+  "letters.refer": true,
+  "results.create": true,
+  "letters.confidential.read": false,
+  "reports.view_all": false,
+  "letters.void": false,
+  "letters.close": true,
+  "tasks.manage": true,
+};
+
 type TabId = "overview" | "letters" | "tasks" | "referrals" | "followups" | "reports" | "admin";
 
 const tabs: { id: TabId; label: string; icon: LucideIcon; adminOnly?: boolean }[] = [
@@ -123,26 +166,37 @@ export function WorkDeskCenter({
 
   const load = useCallback(async () => {
     setLoading(true);
-    const queries = await Promise.all([
-      wd.from("official_letters").select("*").order("created_at", { ascending: false }).limit(300),
-      wd.from("referrals").select("*").order("created_at", { ascending: false }).limit(600),
-      wd.from("desk_tasks").select("*").order("created_at", { ascending: false }).limit(300),
-      wd.from("follow_ups").select("*").order("next_date", { ascending: true }).limit(300),
-      wd.from("follow_up_logs").select("*").order("happened_at", { ascending: false }).limit(300),
-      wd.from("results").select("*").order("created_at", { ascending: false }).limit(300),
-      wd.from("comments").select("*").order("created_at", { ascending: false }).limit(500),
-      wd.from("notifications").select("*").order("created_at", { ascending: false }).limit(100),
-      wd.from("chain_summaries").select("*").order("created_at", { ascending: false }).limit(200),
-      wd
+    /* اگر ستون‌های شخصی هنوز اضافه نشده باشند، با ستون‌های پایه دوباره خوانده می‌شود */
+    const peopleQuery = async (): Promise<LoadResult> => {
+      const first = await wd
         .from("profiles")
-        .select("user_id, display_name, email, position, org_unit_id, manager_id, status, avatar_path")
-        .order("display_name"),
-      wd.from("org_units").select("id, name, parent_id, code").order("name"),
-      wd.from("projects").select("id, name").order("updated_at", { ascending: false }).limit(300),
-      wd.from("workdesk_permissions").select("role, action, allowed"),
-      wd.from("user_substitutes").select("*").order("start_date", { ascending: false }).limit(100),
+        .select("user_id, display_name, email, status, avatar_path")
+        .order("display_name");
+      if (first.error && isMissingSchemaError(first.error)) {
+        return readRows(wd.from("profiles").select("user_id, display_name, email").order("display_name"));
+      }
+      return readRows(Promise.resolve(first));
+    };
+    const queries = await Promise.all([
+      readRows(
+        wd.from("official_letters").select("*").order("created_at", { ascending: false }).limit(300),
+      ),
+      emptyRows(), // referrals — جدول هنوز ساخته نشده
+      readRows(wd.from("desk_tasks").select("*").order("created_at", { ascending: false }).limit(300)),
+      emptyRows(), // follow_ups — جدول هنوز ساخته نشده
+      emptyRows(), // follow_up_logs — جدول هنوز ساخته نشده
+      emptyRows(), // results — جدول هنوز ساخته نشده
+      emptyRows(), // comments — جدول هنوز ساخته نشده
+      emptyRows(), // notifications — جدول هنوز ساخته نشده
+      emptyRows(), // chain_summaries — جدول هنوز ساخته نشده
+      peopleQuery(), // profiles — فقط ستون‌های موجود
+      emptyRows(), // org_units — جدول هنوز ساخته نشده
+      readRows(wd.from("projects").select("id, name").order("updated_at", { ascending: false }).limit(300)),
+      emptyRows(), // workdesk_permissions — جدول هنوز ساخته نشده
+      emptyRows(), // user_substitutes — جدول هنوز ساخته نشده
     ]);
-    const firstError = queries.find((result) => result.error)?.error;
+    const firstError =
+      queries.map((result) => result.error).find((error) => error && !isMissingSchemaError(error)) ?? null;
     const [
       letters,
       referrals,
@@ -159,6 +213,10 @@ export function WorkDeskCenter({
       matrix,
       substitutes,
     ] = queries;
+    const matrixRows = (matrix.data ?? []) as MatrixRow[];
+    const rolePermissions = Object.fromEntries(
+      matrixRows.filter((row) => row.role === auth.role).map((row) => [row.action, row.allowed]),
+    ) as WorkdeskPermissions;
     setData({
       letters: (letters.data ?? []) as LetterRow[],
       referrals: (referrals.data ?? []) as ReferralRow[],
@@ -172,13 +230,9 @@ export function WorkDeskCenter({
       people: (people.data ?? []) as ProfileRow[],
       orgUnits: (orgUnits.data ?? []) as OrgUnitRow[],
       projects: (projects.data ?? []) as ProjectRef[],
-      matrix: (matrix.data ?? []) as MatrixRow[],
+      matrix: matrixRows,
       substitutes: (substitutes.data ?? []) as SubstituteRow[],
-      permissions: Object.fromEntries(
-        ((matrix.data ?? []) as MatrixRow[])
-          .filter((row) => row.role === auth.role)
-          .map((row) => [row.action, row.allowed]),
-      ) as WorkdeskPermissions,
+      permissions: Object.keys(rolePermissions).length > 0 ? rolePermissions : defaultPermissions,
     });
     setError(firstError ? toApiError(firstError, "بارگذاری اطلاعات میز کار انجام نشد.") : null);
     setLoading(false);
