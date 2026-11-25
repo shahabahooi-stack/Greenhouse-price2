@@ -1,11 +1,12 @@
 import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { Camera, ImagePlus } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { FaDateInput } from "@/components/ui/fa-date-input";
 import { Input } from "@/components/ui/input";
 import { supabase } from "@/integrations/supabase/client";
 import { uploadViaServer, fileUrlViaServer, fileExt, isAllowedUpload } from "@/lib/storage-proxy";
 import type { Database } from "@/integrations/supabase/types";
-import { formatPersianDate, parsePersianDate, todayPersianDate } from "@/lib/erp-operations";
+import { formatPersianDate, todayIsoDate } from "@/lib/erp-operations";
 import type { AppRole } from "@/integrations/supabase/roles";
 
 type Project = Database["public"]["Tables"]["projects"]["Row"];
@@ -46,7 +47,7 @@ export function SiteDailyLogsModule({ role }: { role: AppRole }) {
   const [logs, setLogs] = useState<SiteLog[]>([]);
   const [signedPhotos, setSignedPhotos] = useState<Record<string, string>>({});
   const [projectId, setProjectId] = useState("");
-  const [workDate, setWorkDate] = useState(todayPersianDate);
+  const [workDate, setWorkDate] = useState(todayIsoDate);
   const [stage, setStage] = useState<Stage>("foundation");
   const [description, setDescription] = useState("");
   const [files, setFiles] = useState<File[]>([]);
@@ -97,9 +98,9 @@ export function SiteDailyLogsModule({ role }: { role: AppRole }) {
     if (!canWrite) return;
     setError("");
     setMessage("");
-    const isoDate = parsePersianDate(workDate);
+    const isoDate = workDate;
     if (!projectId || !isoDate || !description.trim()) {
-      setError("پروژه، تاریخ شمسی معتبر و شرح گزارش را وارد کنید.");
+      setError("پروژه، تاریخ و شرح گزارش را انتخاب یا وارد کنید.");
       return;
     }
     if (files.length > 5) {
@@ -164,7 +165,7 @@ export function SiteDailyLogsModule({ role }: { role: AppRole }) {
 
     setDescription("");
     setFiles([]);
-    setWorkDate(todayPersianDate());
+    setWorkDate(todayIsoDate());
     setMessage("گزارش روزانه و تصاویر پروژه ثبت شدند.");
     await load();
     setBusy(false);
@@ -222,12 +223,10 @@ export function SiteDailyLogsModule({ role }: { role: AppRole }) {
                 </label>
                 <label className="space-y-1.5 text-sm font-medium">
                   تاریخ شمسی
-                  <Input
-                    required
-                    inputMode="numeric"
-                    placeholder="۱۴۰۵/۰۸/۲۰"
+                  <FaDateInput
                     value={workDate}
-                    onChange={(event) => setWorkDate(event.target.value)}
+                    onChange={setWorkDate}
+                    ariaLabel="تاریخ روز کاری"
                   />
                 </label>
               </div>

@@ -1,20 +1,37 @@
-import { useEffect, useRef, useState } from "react";
-import { Input } from "@/components/ui/input";
-import {
-  formatPersianDate,
-  normalizeDateDigits,
-  parsePersianDate,
-} from "@/lib/erp-operations";
+import { useEffect, useMemo, useState } from "react";
+import { CalendarDays } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { Calendar } from "@/components/ui/calendar";
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+import { formatPersianDate } from "@/lib/erp-operations";
 import { cn } from "@/lib/utils";
 
-const faDigits = (value: string) => value.replace(/\d/g, (digit) => "۰۱۲۳۴۵۶۷۸۹"[Number(digit)] ?? digit);
+const persianDigits = (value: string) =>
+  value.replace(/\d/g, (digit) => "۰۱۲۳۴۵۶۷۸۹"[Number(digit)] ?? digit);
+
+function dateFromISO(value: string): Date | undefined {
+  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(value);
+  if (!match) return undefined;
+  const year = Number(match[1]);
+  const month = Number(match[2]);
+  const day = Number(match[3]);
+  const date = new Date(year, month - 1, day, 12);
+  if (date.getFullYear() !== year || date.getMonth() !== month - 1 || date.getDate() !== day) {
+    return undefined;
+  }
+  return date;
+}
+
+function dateToISO(date: Date): string {
+  const year = date.getFullYear();
+  const month = String(date.getMonth() + 1).padStart(2, "0");
+  const day = String(date.getDate()).padStart(2, "0");
+  return `${year}-${month}-${day}`;
+}
 
 /**
- * ورودی تاریخ شمسی.
- *
- * مقدار ورودی و خروجی همان ISO میلادی (`YYYY-MM-DD`) است تا در دیتابیس مثل قبل
- * ذخیره شود، ولی کاربر همیشه تاریخ شمسی را می‌بیند و تایپ می‌کند.
- * ارقام فارسی و لاتین هر دو پذیرفته می‌شوند و جداکننده می‌تواند `/` یا `-` باشد.
+ * انتخاب‌گر تاریخ شمسی؛ مقدار کنترل‌شده و خروجی همیشه تاریخ میلادی ISO است.
+ * تاریخ از تقویم انتخاب می‌شود و امکان تایپ مستقیم برای جلوگیری از خطای ورود وجود ندارد.
  */
 export function FaDateInput({
   value,
@@ -22,7 +39,7 @@ export function FaDateInput({
   ariaLabel,
   className,
   disabled,
-  placeholder = "۱۴۰۵/۰۸/۲۲",
+  placeholder = "انتخاب تاریخ",
 }: {
   value: string;
   onChange: (isoDate: string) => void;
@@ -31,80 +48,79 @@ export function FaDateInput({
   disabled?: boolean;
   placeholder?: string;
 }) {
-  const [text, setText] = useState(() => (value ? faDigits(formatPersianDate(value)) : ""));
-  const [invalid, setInvalid] = useState(false);
-  const lastEmitted = useRef<string | null>(null);
+  const selectedDate = useMemo(() => dateFromISO(value), [value]);
+  const [open, setOpen] = useState(false);
+  const [month, setMonth] = useState(() => selectedDate ?? new Date());
 
-  /* اگر مقدار از بیرون عوض شود (بارگذاری یا انتخاب امروز) متن هم به‌روز می‌شود،
-     ولی تغییر خود کاربر وسط تایپ دست‌کاری نمی‌شود. */
   useEffect(() => {
-    if (value === lastEmitted.current) return;
-    lastEmitted.current = value;
-    setText(value ? faDigits(formatPersianDate(value)) : "");
-    setInvalid(false);
-  }, [value]);
+    if (selectedDate) setMonth(selectedDate);
+  }, [selectedDate]);
 
-  const handleChange = (next: string) => {
-    setText(next);
-    const trimmed = next.trim();
-    if (!trimmed) {
-      setInvalid(false);
-      lastEmitted.current = "";
-      onChange("");
-      return;
-    }
-    const iso = parsePersianDate(trimmed);
-    if (iso) {
-      if (iso !== lastEmitted.current) {
-        lastEmitted.current = iso;
-        onChange(iso);
-      }
-      setInvalid(false);
-      return;
-    }
-    setInvalid(true);
+  const selectDate = (date: Date) => {
+    onChange(dateToISO(date));
+    setOpen(false);
   };
 
-  const handleBlur = () => {
-    const trimmed = text.trim();
-    if (!trimmed) {
-      setText("");
-      setInvalid(false);
-      return;
-    }
-    const iso = parsePersianDate(trimmed);
-    if (!iso) {
-      setInvalid(true);
-      return;
-    }
-    setText(faDigits(formatPersianDate(iso)));
-    setInvalid(false);
-  };
+  const today = () => selectDate(new Date());
+  const selectedLabel = selectedDate ? persianDigits(formatPersianDate(value)) : "";
 
   return (
     <div className={cn("min-w-0", className)}>
-      <Input
-        dir="ltr"
-        inputMode="numeric"
-        autoComplete="off"
-        aria-label={ariaLabel}
-        aria-invalid={invalid || undefined}
-        title="تاریخ شمسی؛ نمونه: ۱۴۰۵/۰۸/۲۲"
-        disabled={disabled}
-        placeholder={placeholder}
-        value={text}
-        onChange={(event) => handleChange(event.target.value)}
-        onBlur={handleBlur}
-        className={cn(
-          "h-10 rounded-xl text-center tracking-wide",
-          invalid && "border-destructive focus-visible:ring-destructive/30",
-        )}
-      />
-      {invalid && (
-        <p className="mt-1 text-[10px] font-semibold text-destructive">
-          تاریخ شمسی معتبر نیست؛ نمونه: ۱۴۰۵/۰۸/۲۲
-        </p>
-      )}
+      <Popover open={open} onOpenChange={setOpen}>
+        <PopoverTrigger asChild>
+          <Button
+            type="button"
+            variant="outline"
+            disabled={disabled}
+            aria-label={ariaLabel ?? "انتخاب تاریخ شمسی"}
+            aria-haspopup="dialog"
+            title="انتخاب تاریخ از تقویم شمسی"
+            dir="rtl"
+            className={cn(
+              "h-10 w-full justify-start rounded-xl px-3 text-center font-normal tracking-wide",
+              !selectedDate && "text-muted-foreground",
+            )}
+          >
+            <span className="min-w-0 flex-1 truncate">{selectedLabel || placeholder}</span>
+            <CalendarDays aria-hidden="true" className="size-4 shrink-0 text-muted-foreground" />
+          </Button>
+        </PopoverTrigger>
+        <PopoverContent
+          align="start"
+          dir="rtl"
+          className="w-auto rounded-2xl border-border/80 p-2 shadow-lg"
+        >
+          <Calendar
+            mode="single"
+            calendarSystem="persian"
+            autoFocus
+            selected={selectedDate}
+            month={month}
+            onMonthChange={setMonth}
+            onSelect={(date) => {
+              if (date) selectDate(date);
+            }}
+            className="bg-transparent"
+          />
+          <div className="flex items-center justify-between border-t border-border/70 px-2 pt-2">
+            <Button type="button" variant="ghost" size="sm" onClick={today}>
+              امروز
+            </Button>
+            <Button
+              type="button"
+              variant="ghost"
+              size="sm"
+              disabled={!value}
+              onClick={() => {
+                onChange("");
+                setOpen(false);
+              }}
+            >
+              پاک کردن
+            </Button>
+          </div>
+        </PopoverContent>
+      </Popover>
     </div>
   );
 }

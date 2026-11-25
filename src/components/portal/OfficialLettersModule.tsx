@@ -4,9 +4,11 @@ const useIsomorphicLayoutEffect = typeof window === "undefined" ? useEffect : us
 import { createPortal } from "react-dom";
 import { FilePlus2, Printer, Save, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { FaDateInput } from "@/components/ui/fa-date-input";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { supabase } from "@/integrations/supabase/client";
+import { formatPersianDate, parsePersianDate, todayIsoDate } from "@/lib/erp-operations";
 import letterhead from "@/assets/proforma/letterhead.png.asset.json";
 import footer from "@/assets/proforma/footer.png.asset.json";
 import watermark from "@/assets/proforma/watermark.jpg.asset.json";
@@ -45,8 +47,14 @@ const nextLetterNumber = (letters: Letter[]) => {
   return `${LETTER_PREFIX}${last + 1}`;
 };
 
-const today = () => new Intl.DateTimeFormat("fa-IR-u-ca-persian", { dateStyle: "short" }).format(new Date());
+const today = todayIsoDate;
 const faNum = (value: number) => value.toLocaleString("fa-IR");
+const pickerDate = (value: string) =>
+  /^\d{4}-\d{2}-\d{2}$/.test(value) ? value : (parsePersianDate(value) ?? "");
+const displayDate = (value: string) => {
+  const iso = pickerDate(value);
+  return iso ? formatPersianDate(iso) : value || "—";
+};
 
 /** ارتفاع ناحیهٔ متن دریک صفحهٔ A4 (1123px منهای سربرگ 148px، پدینگ بالا 10px و پدینگ پایین 140px) */
 const PAGE_CONTENT_HEIGHT = 825;
@@ -184,7 +192,7 @@ export function OfficialLettersModule({ auth }: { auth: PortalAuth }) {
   const open = (letter: Letter) => {
     setSelected(letter);
     const { id: _i, created_by: _c, updated_at: _u, ...rest } = letter;
-    setDraft(rest);
+    setDraft({ ...rest, letter_date: pickerDate(rest.letter_date) });
     setMessage("");
   };
 
@@ -197,6 +205,10 @@ export function OfficialLettersModule({ auth }: { auth: PortalAuth }) {
   const save = async () => {
     if (!draft.subject.trim() || !draft.recipient.trim()) {
       setMessage("گیرنده و موضوع نامه را وارد کنید.");
+      return;
+    }
+    if (!pickerDate(draft.letter_date)) {
+      setMessage("تاریخ نامه را از تقویم انتخاب کنید.");
       return;
     }
     setBusy(true);
@@ -257,7 +269,7 @@ export function OfficialLettersModule({ auth }: { auth: PortalAuth }) {
       >
         <span className="block font-bold">{l.subject || "بدون موضوع"}</span>
         <span className="text-muted-foreground">
-          {l.letter_number} · {l.letter_date} · {l.recipient}
+          {l.letter_number} · {displayDate(l.letter_date)} · {l.recipient}
         </span>
       </button>
     </li>
@@ -275,7 +287,7 @@ export function OfficialLettersModule({ auth }: { auth: PortalAuth }) {
             <>
               <div className="letter-meta">
                 <p>شماره: {draft.letter_number || "—"}</p>
-                <p>تاریخ: {draft.letter_date}</p>
+                <p>تاریخ: {displayDate(draft.letter_date)}</p>
                 <p>پیوست: {draft.attachments}</p>
               </div>
               <p className="letter-recipient">{draft.recipient}</p>
@@ -284,7 +296,7 @@ export function OfficialLettersModule({ auth }: { auth: PortalAuth }) {
           ) : (
             <div className="letter-cont">
               <span>ادامهٔ نامه شماره {draft.letter_number || "—"}</span>
-              <span>تاریخ: {draft.letter_date}</span>
+              <span>تاریخ: {displayDate(draft.letter_date)}</span>
             </div>
           )}
           <div className="letter-text">
@@ -355,7 +367,15 @@ export function OfficialLettersModule({ auth }: { auth: PortalAuth }) {
               placeholder={`${LETTER_PREFIX}1001`}
             />
           </label>
-          <label className="text-xs">تاریخ<Input value={draft.letter_date} disabled={!canEdit} onChange={(e) => set("letter_date", e.target.value)} /></label>
+          <label className="text-xs">
+            تاریخ
+            <FaDateInput
+              value={draft.letter_date}
+              disabled={!canEdit}
+              onChange={(value) => set("letter_date", value)}
+              ariaLabel="تاریخ نامه"
+            />
+          </label>
           <label className="text-xs">گیرنده<Input value={draft.recipient} disabled={!canEdit} onChange={(e) => set("recipient", e.target.value)} placeholder="جناب آقای ... / شرکت ..." /></label>
           <label className="text-xs">موضوع<Input value={draft.subject} disabled={!canEdit} onChange={(e) => set("subject", e.target.value)} /></label>
           <label className="text-xs sm:col-span-2">
