@@ -1,6 +1,7 @@
 import { useMemo, useState } from "react";
 import { FilePlus2, Filter, GitBranch, Printer, Search } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { FaDateInput } from "@/components/ui/fa-date-input";
 import type { PortalAuth } from "@/components/portal/auth-context";
 import {
   buildChainSummary,
@@ -415,8 +416,8 @@ function LetterComposer({
         <Field label="فوریت">
           <SelectInput value={urgency} onChange={(value) => setUrgency(value as typeof urgency)} options={urgencyOptions} />
         </Field>
-        <Field label="مهلت پاسخ" hint="تاریخ میلادی ذخیره و شمسی نمایش داده می‌شود.">
-          <TextInput type="date" value={dueDate} onChange={(event) => setDueDate(event.target.value)} />
+        <Field label="مهلت پاسخ" hint="تاریخ را شمسی وارد کنید؛ نمونه: ۱۴۰۵/۰۸/۲۲">
+          <FaDateInput value={dueDate} onChange={setDueDate} ariaLabel="مهلت پاسخ نامه" />
         </Field>
         <Field label="دسته‌بندی">
           <TextInput value={category} onChange={(event) => setCategory(event.target.value)} />
@@ -563,7 +564,7 @@ function LetterDetail({
               />
             </Field>
             <Field label="مهلت">
-              <TextInput type="date" value={referralDue} onChange={(event) => setReferralDue(event.target.value)} />
+              <FaDateInput value={referralDue} onChange={setReferralDue} ariaLabel="مهلت ارجاع" />
             </Field>
             <div className="sm:col-span-2">
               <Field label="دستور">
@@ -651,7 +652,7 @@ function LetterDetail({
               <SelectInput value={resultKind} onChange={(value) => setResultKind(value as ResultKind)} options={resultOptions} />
             </Field>
             <Field label="تاریخ واقعی">
-              <TextInput type="date" value={resultDate} onChange={(event) => setResultDate(event.target.value)} />
+              <FaDateInput value={resultDate} onChange={setResultDate} ariaLabel="تاریخ نتیجه" />
             </Field>
             <div className="sm:col-span-2">
               <Field label="متن نتیجه">

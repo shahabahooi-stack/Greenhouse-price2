@@ -1,6 +1,7 @@
 import { useMemo, useState } from "react";
 import { CalendarClock, Plus } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { FaDateInput } from "@/components/ui/fa-date-input";
 import type { PortalAuth } from "@/components/portal/auth-context";
 import {
   faDate,
@@ -286,7 +287,7 @@ function FollowUpComposer({
           <PersonSelect value={owner} onChange={setOwner} people={data.people} />
         </Field>
         <Field label="تاریخ بعدی">
-          <TextInput type="date" value={nextDate} onChange={(event) => setNextDate(event.target.value)} />
+          <FaDateInput value={nextDate} onChange={setNextDate} ariaLabel="تاریخ پیگیری بعدی" />
         </Field>
         <Field label="روش">
           <SelectInput value={method} onChange={(value) => setMethod(value as FollowMethod)} options={methodOptions} />
@@ -353,7 +354,7 @@ function LogModal({
           <TextInput value={contact} onChange={(event) => setContact(event.target.value)} />
         </Field>
         <Field label="تاریخ بعدی" hint="خالی بگذارید تا پیگیری تمام شود.">
-          <TextInput type="date" value={nextDate} onChange={(event) => setNextDate(event.target.value)} />
+          <FaDateInput value={nextDate} onChange={setNextDate} ariaLabel="تاریخ پیگیری بعدی" />
         </Field>
         <div className="sm:col-span-2">
           <Field label="چه گفته شد">

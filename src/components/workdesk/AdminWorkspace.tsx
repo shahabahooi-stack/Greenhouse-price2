@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { Plus, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { FaDateInput } from "@/components/ui/fa-date-input";
 import type { PortalAuth } from "@/components/portal/auth-context";
 import { appRoles, roleLabels } from "@/integrations/supabase/roles";
 import { faDate, workdeskActionLabels, type WorkdeskAction } from "@/lib/workdesk";
@@ -364,10 +365,10 @@ function SubstitutePanel({
           <PersonSelect value={substituteId} onChange={setSubstituteId} people={data.people} exclude={userId} />
         </Field>
         <Field label="از تاریخ">
-          <TextInput type="date" value={startDate} onChange={(event) => setStartDate(event.target.value)} />
+          <FaDateInput value={startDate} onChange={setStartDate} ariaLabel="شروع جانشینی" />
         </Field>
         <Field label="تا تاریخ">
-          <TextInput type="date" value={endDate} onChange={(event) => setEndDate(event.target.value)} />
+          <FaDateInput value={endDate} onChange={setEndDate} ariaLabel="پایان جانشینی" />
         </Field>
         <Field label="دلیل">
           <TextInput value={reason} onChange={(event) => setReason(event.target.value)} placeholder="مرخصی" />

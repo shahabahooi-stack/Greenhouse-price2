@@ -32,6 +32,7 @@ import {
   type LucideIcon,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { FaDateInput } from "@/components/ui/fa-date-input";
 import { Input } from "@/components/ui/input";
 import { supabase } from "@/integrations/supabase/client";
 import {
@@ -430,7 +431,7 @@ export function WorkDesk({ auth, onNavigate }: { auth: PortalAuth; onNavigate: (
                 <option key={p.user_id} value={p.user_id}>{p.display_name}</option>
               ))}
             </select>
-            <Input type="date" value={due} onChange={(e) => setDue(e.target.value)} aria-label="مهلت" className="w-36" />
+            <FaDateInput value={due} onChange={setDue} ariaLabel="مهلت" className="w-36" />
             <Button type="submit" disabled={busy || !title.trim()}><Plus className="size-4" /> افزودن</Button>
           </form>
           {error && <p role="alert" className="mb-3 rounded-xl bg-destructive/10 px-3 py-2 text-sm text-destructive">{error}</p>}

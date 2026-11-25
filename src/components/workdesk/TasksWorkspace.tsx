@@ -1,6 +1,7 @@
 import { useMemo, useState } from "react";
 import { CheckCircle2, LayoutList, Plus, Siren } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { FaDateInput } from "@/components/ui/fa-date-input";
 import type { PortalAuth } from "@/components/portal/auth-context";
 import {
   canDo,
@@ -297,7 +298,7 @@ function TaskComposer({
           <SelectInput value={priority} onChange={setPriority} options={priorityOptions} />
         </Field>
         <Field label="مهلت">
-          <TextInput type="date" value={dueDate} onChange={(event) => setDueDate(event.target.value)} />
+          <FaDateInput value={dueDate} onChange={setDueDate} ariaLabel="مهلت کار" />
         </Field>
         <Field label="تکرار">
           <SelectInput
