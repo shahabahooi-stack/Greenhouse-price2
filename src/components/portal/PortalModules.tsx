@@ -2204,7 +2204,7 @@ export function UsersModule({
       </section>
       {editingUser && (
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4"
+          className="fixed inset-0 z-[60] flex items-center justify-center overflow-y-auto bg-black/50 p-4 sm:items-start sm:py-16"
           onMouseDown={(event) => {
             if (event.target === event.currentTarget && !savingUser) setEditingUser(null);
           }}
@@ -2213,7 +2213,7 @@ export function UsersModule({
             role="dialog"
             aria-modal="true"
             aria-labelledby="edit-user-title"
-            className="w-full max-w-md rounded-2xl border border-border bg-card p-5 shadow-xl"
+            className="w-full max-w-md rounded-2xl border border-border bg-card p-5 shadow-xl max-h-[85dvh] overflow-y-auto"
           >
             <div className="mb-5 flex items-center justify-between gap-3">
               <div>

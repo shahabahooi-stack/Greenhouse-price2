@@ -1,4 +1,5 @@
 import { useEffect, type ReactNode } from "react";
+import { createPortal } from "react-dom";
 import { AlertTriangle, ChevronLeft, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -228,11 +229,13 @@ export function Modal({
     };
   }, [open, onClose]);
 
-  if (!open) return null;
-  return (
+  if (!open || typeof document === "undefined") return null;
+  /* پنجره در body رندر می‌شود تا از هر کانتینر با stacking context بیرون بزند و
+     زیر نوار بالای پورتال پنهان نشود؛ تیتر و دکمهٔ بستن همیشه دیده می‌شوند. */
+  return createPortal(
     <div
       dir="rtl"
-      className="fixed inset-0 z-50 flex items-end justify-center bg-slate-950/60 backdrop-blur-sm sm:items-center sm:p-6"
+      className="fixed inset-0 z-[60] flex items-end justify-center bg-slate-950/60 backdrop-blur-sm sm:items-start sm:justify-center sm:px-6 sm:pb-6 sm:pt-20"
       onClick={(event) => {
         if (event.target === event.currentTarget) onClose();
       }}
@@ -253,8 +256,8 @@ export function Modal({
         className={cn(
           /* ارتفاع پنجره همیشه در حد صفحه می‌ماند و فقط بدنهٔ آن اسکرول می‌شود،
              پس دکمهٔ «بستن» هیچ‌وقت از کادر بیرون نمی‌رود. */
-          "flex max-h-[94dvh] w-full flex-col overflow-hidden rounded-t-3xl border border-border bg-background shadow-elegant sm:max-h-[min(90dvh,880px)] sm:rounded-3xl",
-          wide ? "sm:max-w-5xl" : "sm:max-w-2xl",
+          "flex max-h-[90dvh] w-full flex-col overflow-hidden rounded-t-3xl border border-border bg-background shadow-elegant sm:max-h-[min(80dvh,680px)] sm:rounded-3xl",
+          wide ? "sm:max-w-4xl" : "sm:max-w-xl",
           printable && "wd-print-area",
         )}
       >
@@ -279,7 +282,8 @@ export function Modal({
         </header>
         <div className="min-h-0 flex-1 overflow-auto overscroll-contain px-4 py-4 sm:px-5">{children}</div>
       </div>
-    </div>
+    </div>,
+    document.body,
   );
 }
 
