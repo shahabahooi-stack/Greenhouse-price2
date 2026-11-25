@@ -1,5 +1,5 @@
 import { useMemo, useState } from "react";
-import { CalendarClock, Plus } from "lucide-react";
+import { CalendarClock, Pencil, Plus, Save } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { FaDateInput } from "@/components/ui/fa-date-input";
 import type { PortalAuth } from "@/components/portal/auth-context";
@@ -16,9 +16,9 @@ import {
   type FollowTarget,
   type FollowUpRow,
 } from "@/lib/workdesk";
-import { createFollowUp, logFollowUp, toApiError, type ApiError } from "./api";
+import { createFollowUp, deleteRecord, logFollowUp, toApiError, updateFollowUp, type ApiError } from "./api";
 import type { WorkdeskBundle } from "./WorkDeskCenter";
-import { Chip, Empty, ErrorNotice, Field, Modal, Panel, PersonSelect, SelectInput, TextArea, TextInput, TODAY } from "./ui";
+import { Chip, DeleteButton, Empty, ErrorNotice, Field, Modal, Panel, PersonSelect, SelectInput, TextArea, TextInput, TODAY } from "./ui";
 
 type Props = {
   auth: PortalAuth;
@@ -51,6 +51,7 @@ export function FollowUpsWorkspace({ auth, data, nameOf, refresh, setError }: Pr
   const [bucket, setBucket] = useState<Bucket>("today");
   const [composerOpen, setComposerOpen] = useState(false);
   const [logTarget, setLogTarget] = useState<FollowUpRow | null>(null);
+  const [editTarget, setEditTarget] = useState<FollowUpRow | null>(null);
   const [localError, setLocalError] = useState<ApiError>(null);
 
   const tomorrowKey = tomorrow();
@@ -138,20 +139,60 @@ export function FollowUpsWorkspace({ auth, data, nameOf, refresh, setError }: Pr
                       </summary>
                       <ul className="mt-1 space-y-1">
                         {logs.map((log) => (
-                          <li key={log.id}>
-                            {faDate(log.happened_at)} — {log.contact} — {log.outcome || log.summary}
+                          <li key={log.id} className="flex items-center justify-between gap-2">
+                            <span className="min-w-0">
+                              {faDate(log.happened_at)} — {log.contact} — {log.outcome || log.summary}
+                            </span>
+                            {(auth.role === "admin" || log.created_by === auth.userId) && (
+                              <DeleteButton
+                                label="حذف تماس"
+                                onConfirm={async () => {
+                                  try {
+                                    await deleteRecord("follow_up_logs", log.id);
+                                    await refresh();
+                                  } catch (cause) {
+                                    const error = toApiError(cause, "حذف تماس انجام نشد.");
+                                    setLocalError(error);
+                                    setError(error);
+                                  }
+                                }}
+                              />
+                            )}
                           </li>
                         ))}
                       </ul>
                     </details>
                   )}
-                  {item.status === "open" && (
-                    <div className="mt-2">
+                  <div className="mt-2 flex flex-wrap items-center gap-1.5">
+                    {item.status === "open" && (
                       <Button size="sm" variant="outline" className="h-7 rounded-lg text-[11px]" onClick={() => setLogTarget(item)}>
                         ثبت تماس بعدی
                       </Button>
-                    </div>
-                  )}
+                    )}
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      className="h-7 gap-1 rounded-lg text-[11px]"
+                      onClick={() => setEditTarget(item)}
+                    >
+                      <Pencil className="size-3.5" /> ویرایش
+                    </Button>
+                    {(auth.role === "admin" || item.owner_id === auth.userId || item.created_by === auth.userId) && (
+                      <DeleteButton
+                        label="حذف پیگیری"
+                        onConfirm={async () => {
+                          try {
+                            await deleteRecord("follow_ups", item.id);
+                            await refresh();
+                          } catch (cause) {
+                            const error = toApiError(cause, "حذف پیگیری انجام نشد.");
+                            setLocalError(error);
+                            setError(error);
+                          }
+                        }}
+                      />
+                    )}
+                  </div>
                 </li>
               );
             })}
@@ -167,6 +208,25 @@ export function FollowUpsWorkspace({ auth, data, nameOf, refresh, setError }: Pr
         refresh={refresh}
         setError={setError}
       />
+
+      {editTarget && (
+        <FollowUpEditModal
+          item={editTarget}
+          data={data}
+          onClose={() => setEditTarget(null)}
+          onSubmit={async (patch) => {
+            try {
+              await updateFollowUp(editTarget.id, patch);
+              await refresh();
+              setEditTarget(null);
+            } catch (cause) {
+              const error = toApiError(cause, "ویرایش پیگیری انجام نشد.");
+              setLocalError(error);
+              setError(error);
+            }
+          }}
+        />
+      )}
 
       {logTarget && (
         <LogModal
@@ -282,6 +342,73 @@ function FollowUpComposer({
         </Field>
         <Field label="مورد مرتبط">
           <SelectInput value={targetId} onChange={setTargetId} options={[{ value: "", label: "بدون مورد" }, ...targets]} />
+        </Field>
+        <Field label="مسئول">
+          <PersonSelect value={owner} onChange={setOwner} people={data.people} />
+        </Field>
+        <Field label="تاریخ بعدی">
+          <FaDateInput value={nextDate} onChange={setNextDate} ariaLabel="تاریخ پیگیری بعدی" />
+        </Field>
+        <Field label="روش">
+          <SelectInput value={method} onChange={(value) => setMethod(value as FollowMethod)} options={methodOptions} />
+        </Field>
+        <div className="sm:col-span-2">
+          <Field label="توضیح">
+            <TextArea rows={3} value={notes} onChange={(event) => setNotes(event.target.value)} />
+          </Field>
+        </div>
+      </div>
+    </Modal>
+  );
+}
+
+function FollowUpEditModal({
+  item,
+  data,
+  onClose,
+  onSubmit,
+}: {
+  item: FollowUpRow;
+  data: WorkdeskBundle;
+  onClose: () => void;
+  onSubmit: (patch: Record<string, unknown>) => Promise<void>;
+}) {
+  const [title, setTitle] = useState(item.title);
+  const [owner, setOwner] = useState(item.owner_id);
+  const [nextDate, setNextDate] = useState(item.next_date ?? "");
+  const [method, setMethod] = useState<FollowMethod>(item.method);
+  const [notes, setNotes] = useState(item.notes);
+  const [busy, setBusy] = useState(false);
+
+  return (
+    <Modal
+      open
+      onClose={onClose}
+      title="ویرایش پیگیری"
+      subtitle={item.title || followTargetLabels[item.target_kind]}
+      footer={
+        <Button
+          size="sm"
+          className="gap-1.5 rounded-xl"
+          disabled={busy || !title.trim()}
+          onClick={() => {
+            setBusy(true);
+            void onSubmit({
+              title: title.trim(),
+              owner_id: owner,
+              next_date: nextDate || null,
+              method,
+              notes,
+            }).finally(() => setBusy(false));
+          }}
+        >
+          <Save className="size-3.5" /> ذخیرهٔ تغییرات
+        </Button>
+      }
+    >
+      <div className="grid gap-3 text-xs sm:grid-cols-2">
+        <Field label="موضوع پیگیری">
+          <TextInput value={title} onChange={(event) => setTitle(event.target.value)} />
         </Field>
         <Field label="مسئول">
           <PersonSelect value={owner} onChange={setOwner} people={data.people} />

@@ -464,7 +464,7 @@ export function WorkDeskCenter({
       ) : tab === "followups" ? (
         <FollowUpsWorkspace auth={auth} data={data} nameOf={nameOf} refresh={load} setError={setError} />
       ) : tab === "reports" ? (
-        <ReportsWorkspace auth={auth} data={data} nameOf={nameOf} />
+        <ReportsWorkspace auth={auth} data={data} nameOf={nameOf} refresh={load} setError={setError} />
       ) : (
         <AdminWorkspace auth={auth} data={data} nameOf={nameOf} refresh={load} setError={setError} />
       )}

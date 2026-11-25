@@ -19,9 +19,9 @@ import {
   type ReferralStatus,
   type ResultKind,
 } from "@/lib/workdesk";
-import { createReferrals, createResult, toApiError, updateReferral, type ApiError } from "./api";
+import { createReferrals, createResult, deleteRecord, toApiError, updateReferral, type ApiError } from "./api";
 import type { WorkdeskBundle } from "./WorkDeskCenter";
-import { Chip, Empty, ErrorNotice, Field, Modal, Panel, SelectInput, TextArea, TextInput, TODAY } from "./ui";
+import { Chip, DeleteButton, Empty, ErrorNotice, Field, Modal, Panel, SelectInput, TextArea, TextInput, TODAY } from "./ui";
 
 type Props = {
   auth: PortalAuth;
@@ -203,6 +203,13 @@ export function ReferralsWorkspace({ auth, data, nameOf, refresh, setError }: Pr
                         onClick={() => void act(referral, "cancelled")}>
                         لغو
                       </Button>
+                    )}
+                    {(isSender || auth.role === "admin") && (
+                      <DeleteButton
+                        label="حذف ارجاع"
+                        busy={busy}
+                        onConfirm={() => run(() => deleteRecord("referrals", referral.id), "حذف ارجاع انجام نشد.")}
+                      />
                     )}
                   </div>
                 </li>

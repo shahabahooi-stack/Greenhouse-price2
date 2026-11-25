@@ -1,5 +1,5 @@
 import { useMemo, useState } from "react";
-import { CheckCircle2, LayoutList, Plus, Siren } from "lucide-react";
+import { CheckCircle2, LayoutList, Pencil, Plus, Save, Siren } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { FaDateInput } from "@/components/ui/fa-date-input";
 import type { PortalAuth } from "@/components/portal/auth-context";
@@ -25,6 +25,7 @@ import {
   createReferrals,
   createResult,
   createTask,
+  deleteRecord,
   friendlyError,
   technicalError,
   toApiError,
@@ -32,7 +33,20 @@ import {
   type ApiError,
 } from "./api";
 import type { WorkdeskBundle } from "./WorkDeskCenter";
-import { Chip, Empty, ErrorNotice, Field, Modal, Panel, PersonSelect, SelectInput, TextArea, TextInput, TODAY } from "./ui";
+import {
+  Chip,
+  DeleteButton,
+  Empty,
+  ErrorNotice,
+  Field,
+  Modal,
+  Panel,
+  PersonSelect,
+  SelectInput,
+  TextArea,
+  TextInput,
+  TODAY,
+} from "./ui";
 import { cn } from "@/lib/utils";
 
 type Props = {
@@ -136,6 +150,9 @@ export function TasksWorkspace({ auth, data, nameOf, refresh, setError }: Props)
                   <th className="px-3 py-2 font-semibold">وضعیت</th>
                   <th className="hidden px-3 py-2 font-semibold md:table-cell">پیشرفت</th>
                   <th className="px-3 py-2 font-semibold">مهلت</th>
+                  <th className="w-9 px-1 py-2 font-semibold">
+                    <span className="sr-only">حذف</span>
+                  </th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-border/60">
@@ -156,6 +173,22 @@ export function TasksWorkspace({ auth, data, nameOf, refresh, setError }: Props)
                       </td>
                       <td className="hidden whitespace-nowrap px-3 py-2 tabular-nums md:table-cell">{faNumber(task.progress)}٪</td>
                       <td className={cn("whitespace-nowrap px-3 py-2", late && "font-bold text-destructive")}>{faDate(task.due_date)}</td>
+                      <td className="px-1 py-2" onClick={(event) => event.stopPropagation()}>
+                        {(auth.role === "admin" || task.created_by === auth.userId) && (
+                          <DeleteButton
+                            label="حذف کار"
+                            onConfirm={async () => {
+                              try {
+                                await deleteRecord("desk_tasks", task.id);
+                                if (openId === task.id) setOpenId(null);
+                                await refresh();
+                              } catch (cause) {
+                                setError(toApiError(cause, "حذف کار انجام نشد."));
+                              }
+                            }}
+                          />
+                        )}
+                      </td>
                     </tr>
                   );
                 })}
@@ -205,7 +238,15 @@ export function TasksWorkspace({ auth, data, nameOf, refresh, setError }: Props)
           title={selected.title}
           subtitle={`مسئول: ${nameOf(selected.assignee_id)} · ${taskStatusLabels[selected.status]}`}
         >
-          <TaskDetail task={selected} auth={auth} data={data} nameOf={nameOf} refresh={refresh} setError={setError} />
+          <TaskDetail
+            task={selected}
+            auth={auth}
+            data={data}
+            nameOf={nameOf}
+            refresh={refresh}
+            setError={setError}
+            onClose={() => setOpenId(null)}
+          />
         </Modal>
       )}
     </div>
@@ -326,6 +367,80 @@ function TaskComposer({
   );
 }
 
+function TaskEditForm({
+  task,
+  data,
+  busy,
+  onSave,
+  onCancel,
+}: {
+  task: TaskRow;
+  data: WorkdeskBundle;
+  busy: boolean;
+  onSave: (patch: Record<string, unknown>) => void;
+  onCancel: () => void;
+}) {
+  const [title, setTitle] = useState(task.title);
+  const [description, setDescription] = useState(task.description);
+  const [priority, setPriority] = useState(task.priority || "normal");
+  const [dueDate, setDueDate] = useState(task.due_date ?? "");
+  const [assignee, setAssignee] = useState(task.assignee_id);
+  const [projectId, setProjectId] = useState(task.project_id ?? "");
+
+  return (
+    <div className="grid gap-3 rounded-xl border border-primary/30 bg-primary/5 p-3 sm:grid-cols-2">
+      <div className="sm:col-span-2">
+        <Field label="عنوان">
+          <TextInput value={title} onChange={(event) => setTitle(event.target.value)} />
+        </Field>
+      </div>
+      <div className="sm:col-span-2">
+        <Field label="شرح">
+          <TextArea rows={3} value={description} onChange={(event) => setDescription(event.target.value)} />
+        </Field>
+      </div>
+      <Field label="مسئول">
+        <PersonSelect value={assignee} onChange={setAssignee} people={data.people} />
+      </Field>
+      <Field label="اولویت">
+        <SelectInput value={priority} onChange={setPriority} options={priorityOptions} />
+      </Field>
+      <Field label="مهلت">
+        <FaDateInput value={dueDate} onChange={setDueDate} ariaLabel="مهلت کار" />
+      </Field>
+      <Field label="پروژه">
+        <SelectInput
+          value={projectId}
+          onChange={setProjectId}
+          options={[{ value: "", label: "بدون پروژه" }, ...data.projects.map((p) => ({ value: p.id, label: p.name }))]}
+        />
+      </Field>
+      <div className="flex justify-end gap-2 sm:col-span-2">
+        <Button size="sm" variant="ghost" className="rounded-xl" disabled={busy} onClick={onCancel}>
+          انصراف
+        </Button>
+        <Button
+          size="sm"
+          className="gap-1.5 rounded-xl"
+          disabled={busy || !title.trim()}
+          onClick={() =>
+            onSave({
+              title: title.trim(),
+              description,
+              priority,
+              due_date: dueDate || null,
+              assignee_id: assignee,
+              project_id: projectId || null,
+            })
+          }
+        >
+          <Save className="size-3.5" /> ذخیرهٔ تغییرات
+        </Button>
+      </div>
+    </div>
+  );
+}
+
 function TaskDetail({
   task,
   auth,
@@ -333,6 +448,7 @@ function TaskDetail({
   nameOf,
   refresh,
   setError,
+  onClose,
 }: {
   task: TaskRow;
   auth: PortalAuth;
@@ -340,6 +456,7 @@ function TaskDetail({
   nameOf: (id: string | null | undefined) => string;
   refresh: () => Promise<void>;
   setError: (error: ApiError) => void;
+  onClose: () => void;
 }) {
   const referrals = data.referrals.filter((referral) => referral.task_id === task.id);
   const results = data.results.filter((result) => result.target_kind === "task" && result.target_id === task.id);
@@ -353,6 +470,7 @@ function TaskDetail({
   const [instruction, setInstruction] = useState("");
   const [comment, setComment] = useState("");
   const [busy, setBusy] = useState(false);
+  const [editing, setEditing] = useState(false);
 
   const run = async (work: () => Promise<void>, fallback: string) => {
     setBusy(true);
@@ -368,6 +486,52 @@ function TaskDetail({
 
   return (
     <div className="space-y-4 text-xs">
+      <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-dashed border-border bg-secondary/30 px-3 py-2">
+        <p className="text-[11px] text-muted-foreground">ویرایش یا حذف کار از همین کادر انجام می‌شود.</p>
+        <div className="flex items-center gap-1.5">
+          <Button
+            size="sm"
+            variant={editing ? "default" : "outline"}
+            className="h-7 gap-1 rounded-lg text-[11px]"
+            aria-expanded={editing}
+            onClick={() => setEditing((value) => !value)}
+          >
+            <Pencil className="size-3.5" />
+            {editing ? "بستن ویرایش" : "ویرایش کار"}
+          </Button>
+          {(auth.role === "admin" || task.created_by === auth.userId) && (
+            <DeleteButton
+              label="حذف کار"
+              busy={busy}
+              onConfirm={async () => {
+                try {
+                  await deleteRecord("desk_tasks", task.id);
+                  await refresh();
+                  onClose();
+                } catch (cause) {
+                  setError(toApiError(cause, "حذف کار انجام نشد."));
+                }
+              }}
+            />
+          )}
+        </div>
+      </div>
+
+      {editing && (
+        <TaskEditForm
+          task={task}
+          data={data}
+          busy={busy}
+          onCancel={() => setEditing(false)}
+          onSave={(patch) =>
+            void run(async () => {
+              await updateTask(task.id, patch);
+              setEditing(false);
+            }, "ویرایش کار انجام نشد.")
+          }
+        />
+      )}
+
       {task.description && <p className="rounded-xl bg-secondary/40 p-3 leading-6 whitespace-pre-wrap">{task.description}</p>}
       <div className="grid gap-2 rounded-xl border border-border/60 p-3 sm:grid-cols-3">
         <div>

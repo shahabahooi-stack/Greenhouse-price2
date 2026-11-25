@@ -387,4 +387,39 @@ export async function saveProfileOrg(input: {
   if (error) throw error;
 }
 
+/** جدول‌هایی که از میز کار قابل حذف‌اند؛ سیاست‌های مهاجرت 0015 اجازهٔ حذف را می‌دهند. */
+export type WorkdeskTable =
+  | "official_letters"
+  | "referrals"
+  | "desk_tasks"
+  | "results"
+  | "follow_ups"
+  | "follow_up_logs"
+  | "comments"
+  | "chain_summaries";
+
+/** حذف یک رکورد میز کار (نامه، ارجاع، کار، نتیجه، پیگیری، یادداشت، خلاصه) */
+export async function deleteRecord(table: WorkdeskTable, id: string) {
+  const { error } = await wd.from(table).delete().eq("id", id);
+  if (error) throw error;
+}
+
+export async function updateFollowUp(id: string, patch: Record<string, unknown>) {
+  const { error } = await wd
+    .from("follow_ups")
+    .update({ ...patch, updated_at: new Date().toISOString() })
+    .eq("id", id);
+  if (error) throw error;
+}
+
+export async function updateResult(id: string, patch: Record<string, unknown>) {
+  const { error } = await wd.from("results").update(patch).eq("id", id);
+  if (error) throw error;
+}
+
+export async function updateComment(id: string, patch: Record<string, unknown>) {
+  const { error } = await wd.from("comments").update(patch).eq("id", id);
+  if (error) throw error;
+}
+
 export { toApiError };

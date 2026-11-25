@@ -1,6 +1,6 @@
-import { useEffect, type ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
-import { AlertTriangle, ChevronLeft, X } from "lucide-react";
+import { AlertTriangle, Check, ChevronLeft, Trash2, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
@@ -71,6 +71,77 @@ export function ErrorNotice({ error, onClose }: { error: ApiError; onClose?: () 
         </details>
       )}
     </div>
+  );
+}
+
+/**
+ * دکمهٔ حذف دو مرحله‌ای: کلیک اول می‌پرسد، کلیک دوم حذف می‌کند.
+ * هر جای میز کار با همین دکمه حذف می‌شود تا رفتار همه‌جا یکسان باشد.
+ */
+export function DeleteButton({
+  onConfirm,
+  label = "حذف",
+  busy = false,
+  className,
+}: {
+  onConfirm: () => void | Promise<void>;
+  label?: string;
+  busy?: boolean;
+  className?: string;
+}) {
+  const [asking, setAsking] = useState(false);
+  const [working, setWorking] = useState(false);
+
+  if (!asking) {
+    return (
+      <Button
+        type="button"
+        size="icon"
+        variant="ghost"
+        title={label}
+        aria-label={label}
+        disabled={busy}
+        className={cn(
+          "size-7 shrink-0 rounded-lg text-muted-foreground hover:bg-destructive/10 hover:text-destructive",
+          className,
+        )}
+        onClick={() => setAsking(true)}
+      >
+        <Trash2 className="size-3.5" />
+      </Button>
+    );
+  }
+
+  return (
+    <span className="inline-flex shrink-0 items-center gap-1 rounded-lg border border-destructive/40 bg-destructive/10 px-1 py-0.5">
+      <span className="px-1 text-[10px] font-bold text-destructive">{label}؟</span>
+      <Button
+        type="button"
+        size="sm"
+        variant="destructive"
+        className="h-6 gap-1 rounded-md px-1.5 text-[10px]"
+        disabled={busy || working}
+        onClick={() => {
+          setWorking(true);
+          void Promise.resolve(onConfirm()).finally(() => {
+            setWorking(false);
+            setAsking(false);
+          });
+        }}
+      >
+        <Check className="size-3" /> بله
+      </Button>
+      <Button
+        type="button"
+        size="sm"
+        variant="ghost"
+        className="size-6 rounded-md p-0"
+        aria-label="انصراف از حذف"
+        onClick={() => setAsking(false)}
+      >
+        <X className="size-3" />
+      </Button>
+    </span>
   );
 }
 

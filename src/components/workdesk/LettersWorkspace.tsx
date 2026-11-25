@@ -1,5 +1,5 @@
 import { useMemo, useState } from "react";
-import { FilePlus2, Filter, GitBranch, Printer, Search } from "lucide-react";
+import { FilePlus2, Filter, GitBranch, Pencil, Printer, Save, Search } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { FaDateInput } from "@/components/ui/fa-date-input";
 import type { PortalAuth } from "@/components/portal/auth-context";
@@ -36,6 +36,7 @@ import {
   createLetter,
   createReferrals,
   createResult,
+  deleteRecord,
   saveChainSummary,
   toApiError,
   updateLetter,
@@ -47,6 +48,7 @@ import {
   ChainTimeline,
   ChainTree,
   Chip,
+  DeleteButton,
   Empty,
   ErrorNotice,
   Field,
@@ -92,6 +94,18 @@ export function LettersWorkspace({ auth, data, nameOf, refresh, setError }: Prop
 
   const canCreate = canDo(data.permissions, auth.role, "letters.create");
   const selected = data.letters.find((letter) => letter.id === selectedId) ?? null;
+  /* هر کس اشتباه ثبت خودش را حذف می‌کند؛ مدیر همهٔ نامه‌ها را */
+  const canDelete = (owner: string | null | undefined) => auth.role === "admin" || owner === auth.userId;
+
+  const removeLetter = async (letter: LetterRow) => {
+    try {
+      await deleteRecord("official_letters", letter.id);
+      setSelectedId(null);
+      await refresh();
+    } catch (cause) {
+      setError(toApiError(cause, "حذف نامه انجام نشد."));
+    }
+  };
 
   const letters = useMemo(() => {
     const needle = query.trim();
@@ -160,6 +174,9 @@ export function LettersWorkspace({ auth, data, nameOf, refresh, setError }: Prop
                   <th className="px-3 py-2 font-semibold">وضعیت</th>
                   <th className="px-3 py-2 font-semibold">مهلت</th>
                   <th className="hidden px-3 py-2 font-semibold md:table-cell">تاریخ</th>
+                  <th className="w-9 px-1 py-2 font-semibold">
+                    <span className="sr-only">حذف</span>
+                  </th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-border/60">
@@ -203,6 +220,16 @@ export function LettersWorkspace({ auth, data, nameOf, refresh, setError }: Prop
                         </span>
                       </td>
                       <td className="hidden whitespace-nowrap px-3 py-2 text-[11px] md:table-cell">{faDate(letter.letter_date || letter.created_at)}</td>
+                      <td className="px-1 py-2" onClick={(event) => event.stopPropagation()}>
+                        {canDelete(letter.created_by) && (
+                          <DeleteButton
+                            label="حذف نامه"
+                            onConfirm={async () => {
+                              await removeLetter(letter);
+                            }}
+                          />
+                        )}
+                      </td>
                     </tr>
                   );
                 })}
@@ -232,10 +259,20 @@ export function LettersWorkspace({ auth, data, nameOf, refresh, setError }: Prop
           title={selected.subject || "نامهٔ بدون موضوع"}
           subtitle={`شماره ${selected.letter_number} · ${letterKindLabels[selected.letter_kind]} · ${letterStatusLabels[selected.status]}`}
           footer={
-            <Button size="sm" variant="outline" className="gap-1.5 rounded-xl" onClick={() => setPrintOpen(true)}>
-              <Printer className="size-4" />
-              برگ سیر
-            </Button>
+            <>
+              {canDelete(selected.created_by) && (
+                <DeleteButton
+                  label="حذف نامه"
+                  onConfirm={async () => {
+                    await removeLetter(selected);
+                  }}
+                />
+              )}
+              <Button size="sm" variant="outline" className="gap-1.5 rounded-xl" onClick={() => setPrintOpen(true)}>
+                <Printer className="size-4" />
+                برگ سیر
+              </Button>
+            </>
           }
         >
           {formError && <ErrorNotice error={formError} onClose={() => setFormError(null)} />}
@@ -478,6 +515,8 @@ function LetterDetail({
   const [commentBody, setCommentBody] = useState("");
   const [summaryDraft, setSummaryDraft] = useState(summary?.body ?? "");
   const [summaryTouched, setSummaryTouched] = useState(false);
+  const [editing, setEditing] = useState(false);
+  const canEdit = auth.role === "admin" || letter.created_by === auth.userId;
 
   const canRefer = canDo(data.permissions, auth.role, "letters.refer");
   const canResult = canDo(data.permissions, auth.role, "results.create");
@@ -498,6 +537,36 @@ function LetterDetail({
 
   return (
     <div className="space-y-4 text-xs">
+      <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-dashed border-border bg-secondary/30 px-3 py-2">
+        <p className="text-[11px] text-muted-foreground">اگر اطلاعات نامه اشتباه ثبت شده، همین‌جا اصلاح یا حذفش کنید.</p>
+        {canEdit && (
+          <Button
+            size="sm"
+            variant={editing ? "default" : "outline"}
+            className="h-7 gap-1 rounded-lg text-[11px]"
+            aria-expanded={editing}
+            onClick={() => setEditing((value) => !value)}
+          >
+            <Pencil className="size-3.5" />
+            {editing ? "بستن ویرایش" : "ویرایش اطلاعات"}
+          </Button>
+        )}
+      </div>
+
+      {editing && (
+        <LetterEditForm
+          letter={letter}
+          busy={busy}
+          onCancel={() => setEditing(false)}
+          onSave={(patch) =>
+            void run(async () => {
+              await updateLetter(letter.id, patch);
+              setEditing(false);
+            }, "ویرایش نامه انجام نشد.")
+          }
+        />
+      )}
+
       <div className="grid gap-2 rounded-xl border border-border/60 bg-secondary/30 p-3 sm:grid-cols-3">
         <Info label="فرستنده" value={letter.sender_name || nameOf(letter.sender_user_id)} />
         <Info label="گیرنده" value={letter.recipient || "—"} />
@@ -636,10 +705,19 @@ function LetterDetail({
           <ul className="space-y-1.5">
             {results.map((result) => (
               <li key={result.id} className="rounded-xl border border-border/60 bg-card/60 p-2">
-                <p className="font-semibold">
-                  {resultKindLabels[result.kind]} · {faDate(result.happened_at)}
-                  {result.created_entity_label && <span className="mr-2 text-muted-foreground">← {result.created_entity_label}</span>}
-                </p>
+                <div className="flex items-start justify-between gap-2">
+                  <p className="font-semibold">
+                    {resultKindLabels[result.kind]} · {faDate(result.happened_at)}
+                    {result.created_entity_label && <span className="mr-2 text-muted-foreground">← {result.created_entity_label}</span>}
+                  </p>
+                  {(auth.role === "admin" || result.created_by === auth.userId) && (
+                    <DeleteButton
+                      label="حذف نتیجه"
+                      busy={busy}
+                      onConfirm={() => run(() => deleteRecord("results", result.id), "حذف نتیجه انجام نشد.")}
+                    />
+                  )}
+                </div>
                 <p className="mt-1 leading-6 text-muted-foreground">{result.body}</p>
               </li>
             ))}
@@ -732,6 +810,22 @@ function LetterDetail({
           >
             ذخیرهٔ خلاصه
           </Button>
+          {summary && (auth.role === "admin" || summary.created_by === auth.userId) && (
+            <Button
+              size="sm"
+              variant="ghost"
+              className="rounded-xl text-destructive"
+              disabled={busy}
+              onClick={() =>
+                void run(
+                  () => deleteRecord("chain_summaries", summary.id),
+                  "حذف خلاصه انجام نشد.",
+                )
+              }
+            >
+              حذف خلاصه
+            </Button>
+          )}
         </div>
       </section>
 
@@ -743,9 +837,18 @@ function LetterDetail({
           <ul className="space-y-1">
             {comments.map((comment) => (
               <li key={comment.id} className="rounded-xl bg-secondary/40 px-3 py-2">
-                <p className="text-[11px] font-semibold">
-                  {nameOf(comment.created_by)} · {faDateTime(comment.created_at)}
-                </p>
+                <div className="flex items-start justify-between gap-2">
+                  <p className="text-[11px] font-semibold">
+                    {nameOf(comment.created_by)} · {faDateTime(comment.created_at)}
+                  </p>
+                  {(auth.role === "admin" || comment.created_by === auth.userId) && (
+                    <DeleteButton
+                      label="حذف یادداشت"
+                      busy={busy}
+                      onConfirm={() => run(() => deleteRecord("comments", comment.id), "حذف یادداشت انجام نشد.")}
+                    />
+                  )}
+                </div>
                 <p className="mt-1 leading-6">{comment.body}</p>
               </li>
             ))}
@@ -832,6 +935,84 @@ function LetterDetail({
         )}
         {blocker && <span className="text-[11px] text-destructive">{blocker}</span>}
       </section>
+    </div>
+  );
+}
+
+function LetterEditForm({
+  letter,
+  busy,
+  onSave,
+  onCancel,
+}: {
+  letter: LetterRow;
+  busy: boolean;
+  onSave: (patch: Record<string, unknown>) => void;
+  onCancel: () => void;
+}) {
+  const [subject, setSubject] = useState(letter.subject);
+  const [body, setBody] = useState(letter.body);
+  const [recipient, setRecipient] = useState(letter.recipient);
+  const [letterDate, setLetterDate] = useState(letter.letter_date || "");
+  const [category, setCategory] = useState(letter.category);
+  const [tags, setTags] = useState((letter.tags ?? []).join("، "));
+  const [dueDate, setDueDate] = useState(letter.due_date ?? "");
+
+  return (
+    <div className="grid gap-3 rounded-xl border border-primary/30 bg-primary/5 p-3 sm:grid-cols-2">
+      <div className="sm:col-span-2">
+        <Field label="موضوع">
+          <TextInput value={subject} onChange={(event) => setSubject(event.target.value)} />
+        </Field>
+      </div>
+      <Field label="گیرنده (متنی)">
+        <TextInput value={recipient} onChange={(event) => setRecipient(event.target.value)} />
+      </Field>
+      <Field label="تاریخ نامه (شمسی)">
+        <TextInput value={letterDate} onChange={(event) => setLetterDate(event.target.value)} placeholder="۱۴۰۵/۰۳/۰۴" />
+      </Field>
+      <Field label="دسته‌بندی">
+        <TextInput value={category} onChange={(event) => setCategory(event.target.value)} />
+      </Field>
+      <Field label="مهلت پاسخ" hint="شمسی؛ نمونه ۱۴۰۵/۰۸/۲۲">
+        <FaDateInput value={dueDate} onChange={setDueDate} ariaLabel="مهلت پاسخ نامه" />
+      </Field>
+      <div className="sm:col-span-2">
+        <Field label="برچسب‌ها" hint="با ویرگول جدا کنید.">
+          <TextInput value={tags} onChange={(event) => setTags(event.target.value)} />
+        </Field>
+      </div>
+      <div className="sm:col-span-2">
+        <Field label="متن نامه">
+          <TextArea rows={5} value={body} onChange={(event) => setBody(event.target.value)} />
+        </Field>
+      </div>
+      <div className="flex justify-end gap-2 sm:col-span-2">
+        <Button size="sm" variant="ghost" className="rounded-xl" disabled={busy} onClick={onCancel}>
+          انصراف
+        </Button>
+        <Button
+          size="sm"
+          className="gap-1.5 rounded-xl"
+          disabled={busy || !subject.trim()}
+          onClick={() =>
+            onSave({
+              subject: subject.trim(),
+              body,
+              recipient,
+              letter_date: letterDate,
+              category,
+              tags: tags
+                .split(/[,،]/)
+                .map((tag) => tag.trim())
+                .filter(Boolean),
+              due_date: dueDate || null,
+            })
+          }
+        >
+          <Save className="size-3.5" /> ذخیرهٔ تغییرات
+        </Button>
+      </div>
     </div>
   );
 }

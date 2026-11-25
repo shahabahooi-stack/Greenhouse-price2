@@ -18,18 +18,34 @@ import {
   type TaskRow,
 } from "@/lib/workdesk";
 import type { WorkdeskBundle } from "./WorkDeskCenter";
-import { Chip, Empty, Panel, Stat } from "./ui";
+import { deleteRecord, toApiError, type ApiError } from "./api";
+import { Chip, DeleteButton, Empty, Panel, Stat } from "./ui";
 
 export function ReportsWorkspace({
   auth,
   data,
   nameOf,
+  refresh,
+  setError,
 }: {
   auth: PortalAuth;
   data: WorkdeskBundle;
   nameOf: (id: string | null | undefined) => string;
+  refresh: () => Promise<void>;
+  setError: (error: ApiError) => void;
 }) {
   const canSeeAll = canDo(data.permissions, auth.role, "reports.view_all");
+  const canDelete = (owner: string | null | undefined) => auth.role === "admin" || owner === auth.userId;
+
+  /* حذف مستقیم از گزارش، تا برای پاک‌کردن یک ردیف اشتباه لازم نباشد تب عوض شود */
+  const remove = async (table: "official_letters" | "desk_tasks", id: string) => {
+    try {
+      await deleteRecord(table, id);
+      await refresh();
+    } catch (cause) {
+      setError(toApiError(cause, "حذف از گزارش انجام نشد."));
+    }
+  };
 
   const workload = useMemo(() => {
     const rows = data.people
@@ -173,24 +189,46 @@ export function ReportsWorkspace({
           </div>
         </Panel>
 
-        <Panel title="نامه‌های دیرکرد">
+        <Panel title="نامه‌های دیرکرد" subtitle="حذف ردیف اشتباه همان‌جا انجام می‌شود">
           {overdueLetters.length === 0 ? (
             <Empty>نامهٔ دیرکردی وجود ندارد.</Empty>
           ) : (
             <ul className="max-h-48 space-y-1 overflow-y-auto text-xs">
               {overdueLetters.slice(0, 20).map((letter) => (
                 <li key={letter.id} className="flex items-center justify-between gap-2 rounded-lg bg-destructive/5 px-2 py-1">
-                  <span className="truncate font-mono text-[11px]" dir="ltr">
+                  <span className="shrink-0 font-mono text-[11px]" dir="ltr">
                     {letter.letter_number}
                   </span>
-                  <span className="truncate">{letter.subject}</span>
+                  <span className="min-w-0 flex-1 truncate">{letter.subject}</span>
                   <span className="shrink-0 text-destructive">{faDate(letter.due_date)}</span>
+                  {canDelete(letter.created_by) && (
+                    <DeleteButton label="حذف نامه" onConfirm={() => remove("official_letters", letter.id)} />
+                  )}
                 </li>
               ))}
             </ul>
           )}
         </Panel>
       </div>
+
+      <Panel title="کارهای دیرکرد" subtitle="مستقیماً از گزارش قابل حذف است">
+        {overdueTasks.length === 0 ? (
+          <Empty>کار دیرکردی وجود ندارد.</Empty>
+        ) : (
+          <ul className="max-h-48 space-y-1 overflow-y-auto text-xs">
+            {overdueTasks.slice(0, 20).map((task) => (
+              <li key={task.id} className="flex items-center justify-between gap-2 rounded-lg bg-destructive/5 px-2 py-1">
+                <span className="min-w-0 flex-1 truncate">{task.title}</span>
+                <span className="shrink-0 text-muted-foreground">{nameOf(task.assignee_id)}</span>
+                <span className="shrink-0 text-destructive">{faDate(task.due_date)}</span>
+                {canDelete(task.created_by) && (
+                  <DeleteButton label="حذف کار" onConfirm={() => remove("desk_tasks", task.id)} />
+                )}
+              </li>
+            ))}
+          </ul>
+        )}
+      </Panel>
 
       <Panel title="پروندهٔ پروژه‌ها" subtitle="نامه، کار و پیگیری باز به‌تفکیک پروژه">
         {byProject.length === 0 ? (
