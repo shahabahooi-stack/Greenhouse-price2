@@ -840,7 +840,6 @@ export type Database = {
         | "procurement"
         | "accountant"
         | "marketing"
-        | "viewer"
       contract_status: "draft" | "active" | "completed" | "cancelled"
       payment_status: "pending" | "paid" | "bounced"
     }
@@ -978,7 +977,6 @@ export const Constants = {
         "procurement",
         "accountant",
         "marketing",
-        "viewer",
       ],
       contract_status: ["draft", "active", "completed", "cancelled"],
       payment_status: ["pending", "paid", "bounced"],
