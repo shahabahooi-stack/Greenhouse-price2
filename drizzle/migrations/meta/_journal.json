@@ -92,6 +92,13 @@
       "when": 1795500000000,
       "tag": "0012_official_letters_numbering_projects",
       "breakpoints": true
+    },
+    {
+      "idx": 13,
+      "version": "7",
+      "when": 1795588288044,
+      "tag": "0013_add_viewer_role",
+      "breakpoints": true
     }
   ]
 }

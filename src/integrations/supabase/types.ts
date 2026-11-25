@@ -131,6 +131,7 @@ export type Database = {
           id: string
           letter_date: string
           letter_number: string
+          project_id: string | null
           recipient: string
           signer_name: string
           signer_title: string
@@ -145,6 +146,7 @@ export type Database = {
           id?: string
           letter_date?: string
           letter_number?: string
+          project_id?: string | null
           recipient?: string
           signer_name?: string
           signer_title?: string
@@ -159,13 +161,22 @@ export type Database = {
           id?: string
           letter_date?: string
           letter_number?: string
+          project_id?: string | null
           recipient?: string
           signer_name?: string
           signer_title?: string
           subject?: string
           updated_at?: string
         }
-        Relationships: []
+        Relationships: [
+          {
+            foreignKeyName: "official_letters_project_id_fkey"
+            columns: ["project_id"]
+            isOneToOne: false
+            referencedRelation: "projects"
+            referencedColumns: ["id"]
+          },
+        ]
       }
       payment_milestones: {
         Row: {
@@ -840,6 +851,7 @@ export type Database = {
         | "procurement"
         | "accountant"
         | "marketing"
+        | "viewer"
       contract_status: "draft" | "active" | "completed" | "cancelled"
       payment_status: "pending" | "paid" | "bounced"
     }
@@ -977,6 +989,7 @@ export const Constants = {
         "procurement",
         "accountant",
         "marketing",
+        "viewer",
       ],
       contract_status: ["draft", "active", "completed", "cancelled"],
       payment_status: ["pending", "paid", "bounced"],
