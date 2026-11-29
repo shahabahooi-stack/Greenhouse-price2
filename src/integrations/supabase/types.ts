@@ -71,41 +71,329 @@ export type Database = {
         }
         Relationships: []
       }
+      chain_summaries: {
+        Row: {
+          auto_generated: boolean
+          body: string
+          chain_key: string
+          created_at: string
+          created_by: string
+          id: string
+          letter_id: string | null
+          task_id: string | null
+          updated_at: string
+        }
+        Insert: {
+          auto_generated?: boolean
+          body?: string
+          chain_key?: string
+          created_at?: string
+          created_by?: string
+          id?: string
+          letter_id?: string | null
+          task_id?: string | null
+          updated_at?: string
+        }
+        Update: {
+          auto_generated?: boolean
+          body?: string
+          chain_key?: string
+          created_at?: string
+          created_by?: string
+          id?: string
+          letter_id?: string | null
+          task_id?: string | null
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "chain_summaries_letter_id_fkey"
+            columns: ["letter_id"]
+            isOneToOne: false
+            referencedRelation: "official_letters"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "chain_summaries_task_id_fkey"
+            columns: ["task_id"]
+            isOneToOne: false
+            referencedRelation: "desk_tasks"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      comments: {
+        Row: {
+          body: string
+          created_at: string
+          created_by: string
+          entity_id: string
+          entity_kind: string
+          id: string
+          mentions: string[]
+        }
+        Insert: {
+          body: string
+          created_at?: string
+          created_by?: string
+          entity_id: string
+          entity_kind: string
+          id?: string
+          mentions?: string[]
+        }
+        Update: {
+          body?: string
+          created_at?: string
+          created_by?: string
+          entity_id?: string
+          entity_kind?: string
+          id?: string
+          mentions?: string[]
+        }
+        Relationships: []
+      }
       desk_tasks: {
         Row: {
           assignee_id: string
+          checklist: Json
+          completed_at: string | null
           created_at: string
           created_by: string
+          description: string
           done: boolean
           due_date: string | null
           id: string
+          parent_task_id: string | null
           priority: string
+          progress: number
+          project_id: string | null
+          recurrence: string
+          result_summary: string
+          source_id: string | null
+          source_kind: string
+          status: string
           title: string
           updated_at: string
         }
         Insert: {
           assignee_id: string
+          checklist?: Json
+          completed_at?: string | null
           created_at?: string
           created_by?: string
+          description?: string
           done?: boolean
           due_date?: string | null
           id?: string
+          parent_task_id?: string | null
           priority?: string
+          progress?: number
+          project_id?: string | null
+          recurrence?: string
+          result_summary?: string
+          source_id?: string | null
+          source_kind?: string
+          status?: string
           title: string
           updated_at?: string
         }
         Update: {
           assignee_id?: string
+          checklist?: Json
+          completed_at?: string | null
           created_at?: string
           created_by?: string
+          description?: string
           done?: boolean
           due_date?: string | null
           id?: string
+          parent_task_id?: string | null
           priority?: string
+          progress?: number
+          project_id?: string | null
+          recurrence?: string
+          result_summary?: string
+          source_id?: string | null
+          source_kind?: string
+          status?: string
           title?: string
           updated_at?: string
         }
-        Relationships: []
+        Relationships: [
+          {
+            foreignKeyName: "desk_tasks_parent_task_id_fkey"
+            columns: ["parent_task_id"]
+            isOneToOne: false
+            referencedRelation: "desk_tasks"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "desk_tasks_project_id_fkey"
+            columns: ["project_id"]
+            isOneToOne: false
+            referencedRelation: "projects"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      external_parties: {
+        Row: {
+          active: boolean
+          address: string
+          city: string
+          created_at: string
+          created_by: string
+          email: string
+          id: string
+          kind: string
+          name: string
+          notes: string
+          phone: string
+          supplier_id: string | null
+          updated_at: string
+        }
+        Insert: {
+          active?: boolean
+          address?: string
+          city?: string
+          created_at?: string
+          created_by?: string
+          email?: string
+          id?: string
+          kind?: string
+          name: string
+          notes?: string
+          phone?: string
+          supplier_id?: string | null
+          updated_at?: string
+        }
+        Update: {
+          active?: boolean
+          address?: string
+          city?: string
+          created_at?: string
+          created_by?: string
+          email?: string
+          id?: string
+          kind?: string
+          name?: string
+          notes?: string
+          phone?: string
+          supplier_id?: string | null
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "external_parties_supplier_id_fkey"
+            columns: ["supplier_id"]
+            isOneToOne: false
+            referencedRelation: "suppliers"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      follow_up_logs: {
+        Row: {
+          contact: string
+          created_at: string
+          created_by: string
+          document_ref: string
+          follow_up_id: string
+          happened_at: string
+          id: string
+          next_date: string | null
+          outcome: string
+          summary: string
+        }
+        Insert: {
+          contact?: string
+          created_at?: string
+          created_by?: string
+          document_ref?: string
+          follow_up_id: string
+          happened_at?: string
+          id?: string
+          next_date?: string | null
+          outcome?: string
+          summary?: string
+        }
+        Update: {
+          contact?: string
+          created_at?: string
+          created_by?: string
+          document_ref?: string
+          follow_up_id?: string
+          happened_at?: string
+          id?: string
+          next_date?: string | null
+          outcome?: string
+          summary?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "follow_up_logs_follow_up_id_fkey"
+            columns: ["follow_up_id"]
+            isOneToOne: false
+            referencedRelation: "follow_ups"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      follow_ups: {
+        Row: {
+          attempts: number
+          created_at: string
+          created_by: string
+          id: string
+          method: string
+          next_date: string | null
+          notes: string
+          owner_id: string
+          status: string
+          target_id: string | null
+          target_kind: string
+          title: string
+          updated_at: string
+        }
+        Insert: {
+          attempts?: number
+          created_at?: string
+          created_by?: string
+          id?: string
+          method?: string
+          next_date?: string | null
+          notes?: string
+          owner_id: string
+          status?: string
+          target_id?: string | null
+          target_kind: string
+          title?: string
+          updated_at?: string
+        }
+        Update: {
+          attempts?: number
+          created_at?: string
+          created_by?: string
+          id?: string
+          method?: string
+          next_date?: string | null
+          notes?: string
+          owner_id?: string
+          status?: string
+          target_id?: string | null
+          target_kind?: string
+          title?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "follow_ups_owner_id_fkey"
+            columns: ["owner_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["user_id"]
+          },
+        ]
       }
       invoice_number_counters: {
         Row: {
@@ -122,58 +410,444 @@ export type Database = {
         }
         Relationships: []
       }
-      official_letters: {
+      letter_number_counters: {
         Row: {
-          attachments: string
+          kind: string
+          last_number: number
+          updated_at: string
+          year: number
+        }
+        Insert: {
+          kind: string
+          last_number?: number
+          updated_at?: string
+          year: number
+        }
+        Update: {
+          kind?: string
+          last_number?: number
+          updated_at?: string
+          year?: number
+        }
+        Relationships: []
+      }
+      letter_recipients: {
+        Row: {
+          created_at: string
+          id: string
+          kind: string
+          letter_id: string
+          party_id: string | null
+          user_id: string | null
+        }
+        Insert: {
+          created_at?: string
+          id?: string
+          kind?: string
+          letter_id: string
+          party_id?: string | null
+          user_id?: string | null
+        }
+        Update: {
+          created_at?: string
+          id?: string
+          kind?: string
+          letter_id?: string
+          party_id?: string | null
+          user_id?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "letter_recipients_letter_id_fkey"
+            columns: ["letter_id"]
+            isOneToOne: false
+            referencedRelation: "official_letters"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "letter_recipients_party_id_fkey"
+            columns: ["party_id"]
+            isOneToOne: false
+            referencedRelation: "external_parties"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "letter_recipients_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["user_id"]
+          },
+        ]
+      }
+      letter_templates: {
+        Row: {
           body: string
           created_at: string
           created_by: string
           id: string
+          kind: string
+          name: string
+        }
+        Insert: {
+          body?: string
+          created_at?: string
+          created_by?: string
+          id?: string
+          kind?: string
+          name: string
+        }
+        Update: {
+          body?: string
+          created_at?: string
+          created_by?: string
+          id?: string
+          kind?: string
+          name?: string
+        }
+        Relationships: []
+      }
+      meeting_resolutions: {
+        Row: {
+          body: string
+          created_at: string
+          due_date: string | null
+          id: string
+          meeting_id: string
+          owner_id: string | null
+          task_id: string | null
+        }
+        Insert: {
+          body: string
+          created_at?: string
+          due_date?: string | null
+          id?: string
+          meeting_id: string
+          owner_id?: string | null
+          task_id?: string | null
+        }
+        Update: {
+          body?: string
+          created_at?: string
+          due_date?: string | null
+          id?: string
+          meeting_id?: string
+          owner_id?: string | null
+          task_id?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "meeting_resolutions_meeting_id_fkey"
+            columns: ["meeting_id"]
+            isOneToOne: false
+            referencedRelation: "meetings"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "meeting_resolutions_owner_id_fkey"
+            columns: ["owner_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["user_id"]
+          },
+          {
+            foreignKeyName: "meeting_resolutions_task_id_fkey"
+            columns: ["task_id"]
+            isOneToOne: false
+            referencedRelation: "desk_tasks"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      meetings: {
+        Row: {
+          attendees: string
+          created_at: string
+          created_by: string
+          id: string
+          meeting_date: string
+          minutes: string
+          project_id: string | null
+          title: string
+        }
+        Insert: {
+          attendees?: string
+          created_at?: string
+          created_by?: string
+          id?: string
+          meeting_date?: string
+          minutes?: string
+          project_id?: string | null
+          title: string
+        }
+        Update: {
+          attendees?: string
+          created_at?: string
+          created_by?: string
+          id?: string
+          meeting_date?: string
+          minutes?: string
+          project_id?: string | null
+          title?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "meetings_project_id_fkey"
+            columns: ["project_id"]
+            isOneToOne: false
+            referencedRelation: "projects"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      notification_prefs: {
+        Row: {
+          daily_digest: boolean
+          email: boolean
+          in_app: boolean
+          quiet_hours: boolean
+          updated_at: string
+          user_id: string
+          weekly_digest: boolean
+        }
+        Insert: {
+          daily_digest?: boolean
+          email?: boolean
+          in_app?: boolean
+          quiet_hours?: boolean
+          updated_at?: string
+          user_id: string
+          weekly_digest?: boolean
+        }
+        Update: {
+          daily_digest?: boolean
+          email?: boolean
+          in_app?: boolean
+          quiet_hours?: boolean
+          updated_at?: string
+          user_id?: string
+          weekly_digest?: boolean
+        }
+        Relationships: [
+          {
+            foreignKeyName: "notification_prefs_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: true
+            referencedRelation: "profiles"
+            referencedColumns: ["user_id"]
+          },
+        ]
+      }
+      notifications: {
+        Row: {
+          body: string
+          created_at: string
+          id: string
+          kind: string
+          link_id: string
+          link_module: string
+          read_at: string | null
+          title: string
+          user_id: string
+        }
+        Insert: {
+          body?: string
+          created_at?: string
+          id?: string
+          kind?: string
+          link_id?: string
+          link_module?: string
+          read_at?: string | null
+          title?: string
+          user_id: string
+        }
+        Update: {
+          body?: string
+          created_at?: string
+          id?: string
+          kind?: string
+          link_id?: string
+          link_module?: string
+          read_at?: string | null
+          title?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "notifications_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["user_id"]
+          },
+        ]
+      }
+      official_letters: {
+        Row: {
+          attachments: string
+          body: string
+          category: string
+          close_reason: string
+          closed_at: string | null
+          confidentiality: string
+          created_at: string
+          created_by: string
+          due_date: string | null
+          external_date: string
+          external_number: string
+          id: string
           letter_date: string
+          letter_kind: string
           letter_number: string
+          parent_letter_id: string | null
           project_id: string | null
           recipient: string
+          reference_letter_id: string | null
+          sender_name: string
+          sender_party_id: string | null
+          sender_user_id: string | null
           signer_name: string
           signer_title: string
+          status: string
           subject: string
+          tags: string[]
           updated_at: string
+          urgency: string
+          void_reason: string | null
+          voided_at: string | null
         }
         Insert: {
           attachments?: string
           body?: string
+          category?: string
+          close_reason?: string
+          closed_at?: string | null
+          confidentiality?: string
           created_at?: string
           created_by?: string
+          due_date?: string | null
+          external_date?: string
+          external_number?: string
           id?: string
           letter_date?: string
+          letter_kind?: string
           letter_number?: string
+          parent_letter_id?: string | null
           project_id?: string | null
           recipient?: string
+          reference_letter_id?: string | null
+          sender_name?: string
+          sender_party_id?: string | null
+          sender_user_id?: string | null
           signer_name?: string
           signer_title?: string
+          status?: string
           subject?: string
+          tags?: string[]
           updated_at?: string
+          urgency?: string
+          void_reason?: string | null
+          voided_at?: string | null
         }
         Update: {
           attachments?: string
           body?: string
+          category?: string
+          close_reason?: string
+          closed_at?: string | null
+          confidentiality?: string
           created_at?: string
           created_by?: string
+          due_date?: string | null
+          external_date?: string
+          external_number?: string
           id?: string
           letter_date?: string
+          letter_kind?: string
           letter_number?: string
+          parent_letter_id?: string | null
           project_id?: string | null
           recipient?: string
+          reference_letter_id?: string | null
+          sender_name?: string
+          sender_party_id?: string | null
+          sender_user_id?: string | null
           signer_name?: string
           signer_title?: string
+          status?: string
           subject?: string
+          tags?: string[]
           updated_at?: string
+          urgency?: string
+          void_reason?: string | null
+          voided_at?: string | null
         }
         Relationships: [
+          {
+            foreignKeyName: "official_letters_parent_letter_id_fkey"
+            columns: ["parent_letter_id"]
+            isOneToOne: false
+            referencedRelation: "official_letters"
+            referencedColumns: ["id"]
+          },
           {
             foreignKeyName: "official_letters_project_id_fkey"
             columns: ["project_id"]
             isOneToOne: false
             referencedRelation: "projects"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "official_letters_reference_letter_id_fkey"
+            columns: ["reference_letter_id"]
+            isOneToOne: false
+            referencedRelation: "official_letters"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "official_letters_sender_party_id_fkey"
+            columns: ["sender_party_id"]
+            isOneToOne: false
+            referencedRelation: "external_parties"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "official_letters_sender_user_id_fkey"
+            columns: ["sender_user_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["user_id"]
+          },
+        ]
+      }
+      org_units: {
+        Row: {
+          code: string
+          created_at: string
+          id: string
+          name: string
+          parent_id: string | null
+        }
+        Insert: {
+          code?: string
+          created_at?: string
+          id?: string
+          name: string
+          parent_id?: string | null
+        }
+        Update: {
+          code?: string
+          created_at?: string
+          id?: string
+          name?: string
+          parent_id?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "org_units_parent_id_fkey"
+            columns: ["parent_id"]
+            isOneToOne: false
+            referencedRelation: "org_units"
             referencedColumns: ["id"]
           },
         ]
@@ -240,6 +914,10 @@ export type Database = {
           created_at: string
           display_name: string
           email: string
+          manager_id: string | null
+          org_unit_id: string | null
+          phone: string
+          position: string
           status: string
           updated_at: string
           user_id: string
@@ -250,6 +928,10 @@ export type Database = {
           created_at?: string
           display_name?: string
           email: string
+          manager_id?: string | null
+          org_unit_id?: string | null
+          phone?: string
+          position?: string
           status?: string
           updated_at?: string
           user_id: string
@@ -260,12 +942,31 @@ export type Database = {
           created_at?: string
           display_name?: string
           email?: string
+          manager_id?: string | null
+          org_unit_id?: string | null
+          phone?: string
+          position?: string
           status?: string
           updated_at?: string
           user_id?: string
           username?: string
         }
-        Relationships: []
+        Relationships: [
+          {
+            foreignKeyName: "profiles_manager_id_fkey"
+            columns: ["manager_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["user_id"]
+          },
+          {
+            foreignKeyName: "profiles_org_unit_id_fkey"
+            columns: ["org_unit_id"]
+            isOneToOne: false
+            referencedRelation: "org_units"
+            referencedColumns: ["id"]
+          },
+        ]
       }
       project_contracts: {
         Row: {
@@ -429,6 +1130,200 @@ export type Database = {
           updated_at?: string
         }
         Relationships: []
+      }
+      referrals: {
+        Row: {
+          action_kind: string
+          chain_id: string
+          chain_level: number
+          completed_at: string | null
+          completion_mode: string
+          created_at: string
+          due_date: string | null
+          from_user_id: string
+          id: string
+          instruction: string
+          letter_id: string | null
+          parallel_group: string | null
+          parent_referral_id: string | null
+          read_at: string | null
+          return_reason: string
+          returned_at: string | null
+          sent_at: string
+          started_at: string | null
+          status: string
+          task_id: string | null
+          to_behalf_of: string | null
+          to_user_id: string
+          updated_at: string
+        }
+        Insert: {
+          action_kind?: string
+          chain_id?: string
+          chain_level?: number
+          completed_at?: string | null
+          completion_mode?: string
+          created_at?: string
+          due_date?: string | null
+          from_user_id: string
+          id?: string
+          instruction?: string
+          letter_id?: string | null
+          parallel_group?: string | null
+          parent_referral_id?: string | null
+          read_at?: string | null
+          return_reason?: string
+          returned_at?: string | null
+          sent_at?: string
+          started_at?: string | null
+          status?: string
+          task_id?: string | null
+          to_behalf_of?: string | null
+          to_user_id: string
+          updated_at?: string
+        }
+        Update: {
+          action_kind?: string
+          chain_id?: string
+          chain_level?: number
+          completed_at?: string | null
+          completion_mode?: string
+          created_at?: string
+          due_date?: string | null
+          from_user_id?: string
+          id?: string
+          instruction?: string
+          letter_id?: string | null
+          parallel_group?: string | null
+          parent_referral_id?: string | null
+          read_at?: string | null
+          return_reason?: string
+          returned_at?: string | null
+          sent_at?: string
+          started_at?: string | null
+          status?: string
+          task_id?: string | null
+          to_behalf_of?: string | null
+          to_user_id?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "referrals_from_user_id_fkey"
+            columns: ["from_user_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["user_id"]
+          },
+          {
+            foreignKeyName: "referrals_letter_id_fkey"
+            columns: ["letter_id"]
+            isOneToOne: false
+            referencedRelation: "official_letters"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "referrals_parent_referral_id_fkey"
+            columns: ["parent_referral_id"]
+            isOneToOne: false
+            referencedRelation: "referrals"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "referrals_to_behalf_of_fkey"
+            columns: ["to_behalf_of"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["user_id"]
+          },
+          {
+            foreignKeyName: "referrals_to_user_id_fkey"
+            columns: ["to_user_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["user_id"]
+          },
+        ]
+      }
+      results: {
+        Row: {
+          body: string
+          created_at: string
+          created_by: string
+          created_entity_id: string | null
+          created_entity_kind: string | null
+          created_entity_label: string
+          document_ref: string
+          happened_at: string
+          id: string
+          kind: string
+          target_id: string
+          target_kind: string
+        }
+        Insert: {
+          body?: string
+          created_at?: string
+          created_by?: string
+          created_entity_id?: string | null
+          created_entity_kind?: string | null
+          created_entity_label?: string
+          document_ref?: string
+          happened_at?: string
+          id?: string
+          kind: string
+          target_id: string
+          target_kind: string
+        }
+        Update: {
+          body?: string
+          created_at?: string
+          created_by?: string
+          created_entity_id?: string | null
+          created_entity_kind?: string | null
+          created_entity_label?: string
+          document_ref?: string
+          happened_at?: string
+          id?: string
+          kind?: string
+          target_id?: string
+          target_kind?: string
+        }
+        Relationships: []
+      }
+      saved_views: {
+        Row: {
+          created_at: string
+          filters: Json
+          id: string
+          module: string
+          name: string
+          user_id: string
+        }
+        Insert: {
+          created_at?: string
+          filters?: Json
+          id?: string
+          module?: string
+          name: string
+          user_id?: string
+        }
+        Update: {
+          created_at?: string
+          filters?: Json
+          id?: string
+          module?: string
+          name?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "saved_views_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["user_id"]
+          },
+        ]
       }
       shared_prices: {
         Row: {
@@ -770,6 +1665,39 @@ export type Database = {
         }
         Relationships: []
       }
+      task_collaborators: {
+        Row: {
+          created_at: string
+          task_id: string
+          user_id: string
+        }
+        Insert: {
+          created_at?: string
+          task_id: string
+          user_id: string
+        }
+        Update: {
+          created_at?: string
+          task_id?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "task_collaborators_task_id_fkey"
+            columns: ["task_id"]
+            isOneToOne: false
+            referencedRelation: "desk_tasks"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "task_collaborators_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["user_id"]
+          },
+        ]
+      }
       user_module_permissions: {
         Row: {
           allowed: boolean
@@ -820,12 +1748,96 @@ export type Database = {
         }
         Relationships: []
       }
+      user_substitutes: {
+        Row: {
+          created_at: string
+          created_by: string
+          end_date: string
+          id: string
+          reason: string
+          start_date: string
+          substitute_id: string
+          user_id: string
+        }
+        Insert: {
+          created_at?: string
+          created_by?: string
+          end_date: string
+          id?: string
+          reason?: string
+          start_date: string
+          substitute_id: string
+          user_id: string
+        }
+        Update: {
+          created_at?: string
+          created_by?: string
+          end_date?: string
+          id?: string
+          reason?: string
+          start_date?: string
+          substitute_id?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "user_substitutes_substitute_id_fkey"
+            columns: ["substitute_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["user_id"]
+          },
+          {
+            foreignKeyName: "user_substitutes_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["user_id"]
+          },
+        ]
+      }
+      workdesk_permissions: {
+        Row: {
+          action: string
+          allowed: boolean
+          role: string
+          updated_at: string
+          updated_by: string | null
+        }
+        Insert: {
+          action: string
+          allowed?: boolean
+          role: string
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Update: {
+          action?: string
+          allowed?: boolean
+          role?: string
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "workdesk_permissions_updated_by_fkey"
+            columns: ["updated_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["user_id"]
+          },
+        ]
+      }
     }
     Views: {
       [_ in never]: never
     }
     Functions: {
       allocate_invoice_number: { Args: { p_year: number }; Returns: number }
+      allocate_letter_number: {
+        Args: { p_kind?: string; p_year: number }
+        Returns: string
+      }
       can_access_staff_chat_conversation: {
         Args: { p_conversation_key: string }
         Returns: boolean
@@ -841,6 +1853,14 @@ export type Database = {
       is_app_admin: { Args: never; Returns: boolean }
       is_staff_chat_admin: { Args: never; Returns: boolean }
       peek_invoice_number: { Args: { p_year: number }; Returns: number }
+      peek_letter_number: {
+        Args: { p_kind?: string; p_year: number }
+        Returns: string
+      }
+      workdesk_can: { Args: { p_action: string }; Returns: boolean }
+      workdesk_can_view_letter: { Args: { p_letter: string }; Returns: boolean }
+      workdesk_can_view_task: { Args: { p_task: string }; Returns: boolean }
+      workdesk_effective_assignee: { Args: { p_user: string }; Returns: string }
     }
     Enums: {
       app_role:
