@@ -88,6 +88,8 @@ export const Route = createRootRouteWithContext<{
   beforeLoad: async ({ location }) => {
     const publicPaths = [
       "/login",
+      // Public product landing page for AetherSwap DEX.
+      "/aetherswap",
       "/.lovable/oauth/consent",
       "/.well-known/oauth-protected-resource",
     ];

@@ -1,0 +1,231 @@
+/* ==========================================================================
+   AetherSwap DEX — landing page visual layer.
+   Every rule is scoped to `.ax-*` classes or the `.ax-root` wrapper so the
+   greenhouse portal keeps its own theme untouched.
+   ========================================================================== */
+
+.ax-root {
+  --ax-bg: #080a14;
+  --ax-violet: #8b5cf6;
+  --ax-violet-soft: #a78bfa;
+  --ax-emerald: #10b981;
+  --ax-text: #e7eaf3;
+  --ax-muted: #a3acc2;
+  --ax-hairline: rgba(255, 255, 255, 0.07);
+
+  background-color: var(--ax-bg);
+  color: var(--ax-text);
+  font-family:
+    "Inter", "Segoe UI", system-ui, -apple-system, "Helvetica Neue", Arial, sans-serif;
+  font-synthesis-weight: none;
+  -webkit-text-size-adjust: 100%;
+}
+
+.ax-root ::selection {
+  background: rgba(139, 92, 246, 0.4);
+  color: #ffffff;
+}
+
+/* Skip link — visible only while keyboard-focused. */
+.ax-skip {
+  position: absolute;
+  left: 1rem;
+  top: -4rem;
+  z-index: 70;
+  border-radius: 0.6rem;
+  background: var(--ax-violet);
+  color: #fff;
+  padding: 0.6rem 1rem;
+  font-size: 0.875rem;
+  font-weight: 600;
+  transition: top 0.18s ease;
+}
+.ax-skip:focus {
+  top: 1rem;
+}
+
+/* --- Surfaces ------------------------------------------------------------- */
+
+.ax-panel {
+  background: linear-gradient(180deg, rgba(21, 25, 44, 0.78) 0%, rgba(10, 13, 25, 0.9) 100%);
+  border: 1px solid var(--ax-hairline);
+  box-shadow:
+    0 0 40px rgba(139, 92, 246, 0.15),
+    inset 0 1px 0 rgba(255, 255, 255, 0.045);
+  backdrop-filter: blur(18px);
+  -webkit-backdrop-filter: blur(18px);
+}
+
+.ax-panel-hover {
+  transition:
+    border-color 0.25s ease,
+    box-shadow 0.25s ease,
+    transform 0.25s ease;
+}
+.ax-panel-hover:hover {
+  border-color: rgba(167, 139, 250, 0.35);
+  box-shadow:
+    0 0 48px rgba(139, 92, 246, 0.22),
+    inset 0 1px 0 rgba(255, 255, 255, 0.06);
+}
+
+.ax-inset {
+  background: rgba(6, 8, 16, 0.62);
+  border: 1px solid rgba(255, 255, 255, 0.055);
+}
+
+/* Rotating gradient border used by the primary "Connect Wallet" button. */
+.ax-gradient-border {
+  display: inline-flex;
+  border-radius: 9999px;
+  padding: 1px;
+  background: linear-gradient(120deg, #8b5cf6 0%, #a78bfa 45%, #10b981 100%);
+  transition:
+    box-shadow 0.25s ease,
+    filter 0.25s ease;
+}
+.ax-gradient-border:hover {
+  box-shadow: 0 0 28px rgba(139, 92, 246, 0.45);
+  filter: brightness(1.06);
+}
+.ax-gradient-border > .ax-gradient-border-inner {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  border-radius: 9999px;
+  background: #0b0e1a;
+  padding: 0.55rem 1.1rem;
+  font-size: 0.875rem;
+  font-weight: 600;
+  color: #f2f0ff;
+}
+
+/* Subtle top-lit hairline for cards. */
+.ax-hairline {
+  position: relative;
+}
+.ax-hairline::before {
+  content: "";
+  position: absolute;
+  inset: 0 15% auto;
+  height: 1px;
+  background: linear-gradient(90deg, transparent, rgba(167, 139, 250, 0.55), transparent);
+}
+
+/* --- Decorative background ------------------------------------------------ */
+
+.ax-grid {
+  background-image:
+    linear-gradient(to right, rgba(139, 92, 246, 0.09) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(139, 92, 246, 0.09) 1px, transparent 1px);
+  background-size: 56px 56px;
+  -webkit-mask-image: radial-gradient(ellipse 65% 55% at 50% 0%, #000 30%, transparent 100%);
+  mask-image: radial-gradient(ellipse 65% 55% at 50% 0%, #000 30%, transparent 100%);
+}
+
+.ax-orb {
+  border-radius: 9999px;
+  filter: blur(90px);
+  opacity: 0.55;
+  will-change: transform;
+}
+.ax-orb-violet {
+  background: radial-gradient(circle at 50% 50%, rgba(139, 92, 246, 0.55), transparent 68%);
+}
+.ax-orb-emerald {
+  background: radial-gradient(circle at 50% 50%, rgba(16, 185, 129, 0.38), transparent 70%);
+}
+
+/* --- Motion --------------------------------------------------------------- */
+
+@keyframes ax-float {
+  0%,
+  100% {
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+  50% {
+    transform: translate3d(0, -22px, 0) scale(1.05);
+  }
+}
+
+@keyframes ax-pulse {
+  0% {
+    opacity: 0.5;
+    transform: scale(0.8);
+  }
+  70% {
+    opacity: 0;
+    transform: scale(1.55);
+  }
+  100% {
+    opacity: 0;
+    transform: scale(1.55);
+  }
+}
+
+@keyframes ax-live {
+  0%,
+  100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.35;
+  }
+}
+
+@keyframes ax-drift {
+  from {
+    background-position: 0 0;
+  }
+  to {
+    background-position: 56px 56px;
+  }
+}
+
+/* Animations exist only when the visitor allows motion. */
+@media (prefers-reduced-motion: no-preference) {
+  .ax-anim-float {
+    animation: ax-float 16s ease-in-out infinite;
+  }
+  .ax-anim-float-slow {
+    animation: ax-float 24s ease-in-out infinite reverse;
+  }
+  .ax-anim-pulse {
+    animation: ax-pulse 2.8s ease-out infinite;
+  }
+  .ax-anim-live {
+    animation: ax-live 2.6s ease-in-out infinite;
+  }
+  .ax-anim-drift {
+    animation: ax-drift 26s linear infinite;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ax-root *,
+  .ax-root *::before,
+  .ax-root *::after {
+    transition-duration: 0.001ms !important;
+    animation-duration: 0.001ms !important;
+    animation-iteration-count: 1 !important;
+  }
+}
+
+/* --- Misc ----------------------------------------------------------------- */
+
+/* Hide the native select chrome; it still drives keyboard interaction. */
+.ax-select {
+  appearance: none;
+  -webkit-appearance: none;
+  background: transparent;
+  border: 0;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+
+/* Firefox renders the option popup with the OS palette, so keep it readable. */
+.ax-select option {
+  background: #0d1020;
+  color: #e7eaf3;
+}
