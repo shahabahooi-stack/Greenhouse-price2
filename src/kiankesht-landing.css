@@ -1,0 +1,209 @@
+/* ==========================================================================
+   Kian Kesht — public landing page visual layer.
+   Scoped to `.kk-*` so the portal screens keep their own theme untouched.
+   Dark, glassy, neon-emerald accents built for the Persian RTL page.
+   ========================================================================== */
+
+.kk-root {
+  --kk-bg: #080a14;
+  --kk-emerald: #10b981;
+  --kk-emerald-soft: #6ee7b7;
+  --kk-gold: #e8b34b;
+  --kk-text: #eef2ec;
+  --kk-muted: #a7b3ab;
+  --kk-hairline: rgba(255, 255, 255, 0.07);
+
+  background-color: var(--kk-bg);
+  color: var(--kk-text);
+  font-family: "Vazirmatn", system-ui, sans-serif;
+  -webkit-text-size-adjust: 100%;
+}
+
+.kk-root ::selection {
+  background: rgba(16, 185, 129, 0.35);
+  color: #ffffff;
+}
+
+/* Keyboard-only skip link. */
+.kk-skip {
+  position: absolute;
+  right: 1rem;
+  top: -4rem;
+  z-index: 70;
+  border-radius: 0.6rem;
+  background: var(--kk-emerald);
+  color: #04120c;
+  padding: 0.6rem 1rem;
+  font-size: 0.875rem;
+  font-weight: 700;
+  transition: top 0.18s ease;
+}
+.kk-skip:focus {
+  top: 1rem;
+}
+
+/* --- Surfaces ------------------------------------------------------------- */
+
+.kk-panel {
+  background: linear-gradient(180deg, rgba(20, 26, 35, 0.78) 0%, rgba(9, 13, 20, 0.92) 100%);
+  border: 1px solid var(--kk-hairline);
+  box-shadow:
+    0 0 40px rgba(16, 185, 129, 0.12),
+    inset 0 1px 0 rgba(255, 255, 255, 0.045);
+  backdrop-filter: blur(18px);
+  -webkit-backdrop-filter: blur(18px);
+}
+
+.kk-panel-hover {
+  transition:
+    border-color 0.25s ease,
+    box-shadow 0.25s ease;
+}
+.kk-panel-hover:hover {
+  border-color: rgba(110, 231, 183, 0.32);
+  box-shadow:
+    0 0 48px rgba(16, 185, 129, 0.2),
+    inset 0 1px 0 rgba(255, 255, 255, 0.06);
+}
+
+.kk-inset {
+  background: rgba(6, 9, 15, 0.62);
+  border: 1px solid rgba(255, 255, 255, 0.055);
+}
+
+/* Gradient hairline along the top of a card. */
+.kk-hairline {
+  position: relative;
+}
+.kk-hairline::before {
+  content: "";
+  position: absolute;
+  inset: 0 15% auto;
+  height: 1px;
+  background: linear-gradient(90deg, transparent, rgba(110, 231, 183, 0.5), transparent);
+}
+
+/* Primary call-to-action with a gradient border. */
+.kk-gradient-border {
+  display: inline-flex;
+  border-radius: 9999px;
+  padding: 1px;
+  background: linear-gradient(120deg, #10b981 0%, #6ee7b7 55%, #e8b34b 100%);
+  transition:
+    box-shadow 0.25s ease,
+    filter 0.25s ease;
+}
+.kk-gradient-border:hover {
+  box-shadow: 0 0 26px rgba(16, 185, 129, 0.42);
+  filter: brightness(1.06);
+}
+.kk-gradient-border > .kk-gradient-border-inner {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  border-radius: 9999px;
+  background: #0a1017;
+  padding: 0.55rem 1.1rem;
+  font-size: 0.875rem;
+  font-weight: 700;
+  color: #eafff6;
+}
+
+/* Brand emblem sits on a light tile so the dark-green mark stays visible. */
+.kk-logo-tile {
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  border-radius: 0.75rem;
+  background: #f7f9f2;
+  box-shadow: 0 0 24px rgba(16, 185, 129, 0.28);
+}
+
+/* --- Decorative background ------------------------------------------------ */
+
+.kk-grid {
+  background-image:
+    linear-gradient(to left, rgba(16, 185, 129, 0.08) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(16, 185, 129, 0.08) 1px, transparent 1px);
+  background-size: 58px 58px;
+  -webkit-mask-image: radial-gradient(ellipse 62% 55% at 50% 0%, #000 30%, transparent 100%);
+  mask-image: radial-gradient(ellipse 62% 55% at 50% 0%, #000 30%, transparent 100%);
+}
+
+.kk-orb {
+  border-radius: 9999px;
+  filter: blur(90px);
+  opacity: 0.5;
+  will-change: transform;
+}
+.kk-orb-emerald {
+  background: radial-gradient(circle at 50% 50%, rgba(16, 185, 129, 0.5), transparent 68%);
+}
+.kk-orb-gold {
+  background: radial-gradient(circle at 50% 50%, rgba(232, 179, 75, 0.3), transparent 70%);
+}
+
+/* --- Motion --------------------------------------------------------------- */
+
+@keyframes kk-float {
+  0%,
+  100% {
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+  50% {
+    transform: translate3d(0, -20px, 0) scale(1.05);
+  }
+}
+
+@keyframes kk-live {
+  0%,
+  100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.35;
+  }
+}
+
+@keyframes kk-drift {
+  from {
+    background-position: 0 0;
+  }
+  to {
+    background-position: 58px 58px;
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .kk-anim-float {
+    animation: kk-float 17s ease-in-out infinite;
+  }
+  .kk-anim-float-slow {
+    animation: kk-float 25s ease-in-out infinite reverse;
+  }
+  .kk-anim-live {
+    animation: kk-live 2.6s ease-in-out infinite;
+  }
+  .kk-anim-drift {
+    animation: kk-drift 28s linear infinite;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .kk-root *,
+  .kk-root *::before,
+  .kk-root *::after {
+    transition-duration: 0.001ms !important;
+    animation-duration: 0.001ms !important;
+    animation-iteration-count: 1 !important;
+  }
+}
+
+/* --- Numeric fields ------------------------------------------------------- */
+
+/* Latin digits inside numeric inputs read more predictably while typing. */
+.kk-num {
+  font-variant-numeric: tabular-nums;
+  direction: ltr;
+  text-align: right;
+}

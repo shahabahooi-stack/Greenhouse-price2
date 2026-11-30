@@ -10,7 +10,7 @@
 
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
-import { Route as AetherswapRouteImport } from './routes/aetherswap'
+import { Route as KiankeshtRouteImport } from './routes/kiankesht'
 import { Route as LoginRouteImport } from './routes/login'
 import { Route as McpRouteImport } from './routes/mcp'
 import { Route as ModelRouteImport } from './routes/model'
@@ -27,9 +27,9 @@ const IndexRoute = IndexRouteImport.update({
   path: '/',
   getParentRoute: () => rootRouteImport,
 } as any)
-const AetherswapRoute = AetherswapRouteImport.update({
-  id: '/aetherswap',
-  path: '/aetherswap',
+const KiankeshtRoute = KiankeshtRouteImport.update({
+  id: '/kiankesht',
+  path: '/kiankesht',
   getParentRoute: () => rootRouteImport,
 } as any)
 const LoginRoute = LoginRouteImport.update({
@@ -86,7 +86,7 @@ const ApiPublicStorageRoute = ApiPublicStorageRouteImport.update({
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
-  '/aetherswap': typeof AetherswapRoute
+  '/kiankesht': typeof KiankeshtRoute
   '/login': typeof LoginRoute
   '/mcp': typeof McpRoute
   '/model': typeof ModelRoute
@@ -100,7 +100,7 @@ export interface FileRoutesByFullPath {
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
-  '/aetherswap': typeof AetherswapRoute
+  '/kiankesht': typeof KiankeshtRoute
   '/login': typeof LoginRoute
   '/mcp': typeof McpRoute
   '/model': typeof ModelRoute
@@ -115,7 +115,7 @@ export interface FileRoutesByTo {
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
-  '/aetherswap': typeof AetherswapRoute
+  '/kiankesht': typeof KiankeshtRoute
   '/login': typeof LoginRoute
   '/mcp': typeof McpRoute
   '/model': typeof ModelRoute
@@ -131,7 +131,7 @@ export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
   fullPaths:
     | '/'
-    | '/aetherswap'
+    | '/kiankesht'
     | '/login'
     | '/mcp'
     | '/model'
@@ -145,7 +145,7 @@ export interface FileRouteTypes {
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
-    | '/aetherswap'
+    | '/kiankesht'
     | '/login'
     | '/mcp'
     | '/model'
@@ -159,7 +159,7 @@ export interface FileRouteTypes {
   id:
     | '__root__'
     | '/'
-    | '/aetherswap'
+    | '/kiankesht'
     | '/login'
     | '/mcp'
     | '/model'
@@ -174,7 +174,7 @@ export interface FileRouteTypes {
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
-  AetherswapRoute: typeof AetherswapRoute
+  KiankeshtRoute: typeof KiankeshtRoute
   LoginRoute: typeof LoginRoute
   McpRoute: typeof McpRoute
   ModelRoute: typeof ModelRoute
@@ -196,11 +196,11 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof IndexRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/aetherswap': {
-      id: '/aetherswap'
-      path: '/aetherswap'
-      fullPath: '/aetherswap'
-      preLoaderRoute: typeof AetherswapRouteImport
+    '/kiankesht': {
+      id: '/kiankesht'
+      path: '/kiankesht'
+      fullPath: '/kiankesht'
+      preLoaderRoute: typeof KiankeshtRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/login': {
@@ -278,7 +278,7 @@ declare module '@tanstack/react-router' {
 
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
-  AetherswapRoute: AetherswapRoute,
+  KiankeshtRoute: KiankeshtRoute,
   LoginRoute: LoginRoute,
   McpRoute: McpRoute,
   ModelRoute: ModelRoute,
