@@ -106,6 +106,13 @@
       "when": 1795944913507,
       "tag": "0014_workdesk_core",
       "breakpoints": true
+    },
+    {
+      "idx": 15,
+      "version": "7",
+      "when": 1796014956075,
+      "tag": "0015_workdesk_owner_edit_delete",
+      "breakpoints": true
     }
   ]
 }

@@ -27,7 +27,7 @@ export function friendlyError(error: unknown, fallback: string): string {
   const technical = technicalError(error);
   if (!technical) return fallback;
   if (missingSchema(technical))
-    return "ساختار میز کار در دیتابیس ساخته نشده است؛ مهاجرت 0013 را اجرا کنید.";
+    return "بخشی از ساختار میز کار در دیتابیس پیدا نشد؛ صفحه را تازه کنید و اگر تکرار شد به مدیر سامانه خبر دهید.";
   if (/row-level security|permission denied|new row violates/i.test(technical))
     return "دسترسی شما به این عملیات کافی نیست یا این رکورد برای شما مجاز نیست.";
   if (/duplicate key/i.test(technical)) return "این مورد قبلاً ثبت شده است.";
