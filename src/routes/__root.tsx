@@ -9,11 +9,9 @@ import {
   type ErrorComponentProps,
   redirect,
 } from "@tanstack/react-router";
-import { useEffect, type ReactNode } from "react";
+import { type ReactNode } from "react";
 
 import appCss from "../styles.css?url";
-import { reportLovableError } from "../lib/lovable-error-reporting";
-import { registerAppServiceWorker } from "../lib/pwa-register";
 import { supabase } from "@/integrations/supabase/client";
 import { PortalAuthProvider, type PortalAuth } from "@/components/portal/auth-context";
 import { CustomCursor } from "@/components/CustomCursor";
@@ -45,9 +43,6 @@ function NotFoundComponent() {
 function ErrorComponent({ error, reset }: ErrorComponentProps) {
   console.error(error);
   const router = useRouter();
-  useEffect(() => {
-    reportLovableError(error, { boundary: "tanstack_root_error_component" });
-  }, [error]);
 
   return (
     <div className="flex min-h-screen items-center justify-center bg-background px-4">
@@ -90,8 +85,6 @@ export const Route = createRootRouteWithContext<{
       "/login",
       // Public introduction page for the Kian Kesht platform.
       "/kiankesht",
-      "/.lovable/oauth/consent",
-      "/.well-known/oauth-protected-resource",
     ];
     if (publicPaths.includes(location.pathname) || location.pathname.startsWith("/api/")) {
       return { portalAuth: null };
@@ -225,10 +218,6 @@ function RootShell({ children }: { children: ReactNode }) {
 function RootComponent() {
   const { queryClient } = Route.useRouteContext();
   const { portalAuth } = Route.useRouteContext();
-
-  useEffect(() => {
-    registerAppServiceWorker();
-  }, []);
 
   return (
     <QueryClientProvider client={queryClient}>

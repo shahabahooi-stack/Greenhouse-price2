@@ -20,6 +20,10 @@ dist-ssr
 .wrangler/
 .dev.vars
 
+# Freebuff Sites deploy manifest and staged bundle (scripts/sites-manifest.mjs)
+sites-manifest.json
+sites-build
+
 # Editor directories and files
 .vscode/*
 !.vscode/extensions.json

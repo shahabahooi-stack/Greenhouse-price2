@@ -12,13 +12,10 @@ import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as KiankeshtRouteImport } from './routes/kiankesht'
 import { Route as LoginRouteImport } from './routes/login'
-import { Route as McpRouteImport } from './routes/mcp'
 import { Route as ModelRouteImport } from './routes/model'
-import { Route as Char91DotwellKnownChar93OauthProtectedResourceRouteImport } from './routes/[.well-known]/oauth-protected-resource'
 import { Route as ApiAiReviewRouteImport } from './routes/api.ai-review'
 import { Route as ApiLoginRouteImport } from './routes/api.login'
 import { Route as ApiProjectLocationRouteImport } from './routes/api.project-location'
-import { Route as DotlovableOauthConsentRouteImport } from './routes/[.]lovable.oauth.consent'
 import { Route as ApiAdminUsersRouteImport } from './routes/api.admin.users'
 import { Route as ApiPublicStorageRouteImport } from './routes/api/public/storage'
 
@@ -37,22 +34,11 @@ const LoginRoute = LoginRouteImport.update({
   path: '/login',
   getParentRoute: () => rootRouteImport,
 } as any)
-const McpRoute = McpRouteImport.update({
-  id: '/mcp',
-  path: '/mcp',
-  getParentRoute: () => rootRouteImport,
-} as any)
 const ModelRoute = ModelRouteImport.update({
   id: '/model',
   path: '/model',
   getParentRoute: () => rootRouteImport,
 } as any)
-const Char91DotwellKnownChar93OauthProtectedResourceRoute =
-  Char91DotwellKnownChar93OauthProtectedResourceRouteImport.update({
-    id: '/.well-known/oauth-protected-resource',
-    path: '/.well-known/oauth-protected-resource',
-    getParentRoute: () => rootRouteImport,
-  } as any)
 const ApiAiReviewRoute = ApiAiReviewRouteImport.update({
   id: '/api/ai-review',
   path: '/api/ai-review',
@@ -66,11 +52,6 @@ const ApiLoginRoute = ApiLoginRouteImport.update({
 const ApiProjectLocationRoute = ApiProjectLocationRouteImport.update({
   id: '/api/project-location',
   path: '/api/project-location',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const DotlovableOauthConsentRoute = DotlovableOauthConsentRouteImport.update({
-  id: '/.lovable/oauth/consent',
-  path: '/.lovable/oauth/consent',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ApiAdminUsersRoute = ApiAdminUsersRouteImport.update({
@@ -88,13 +69,10 @@ export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/kiankesht': typeof KiankeshtRoute
   '/login': typeof LoginRoute
-  '/mcp': typeof McpRoute
   '/model': typeof ModelRoute
-  '/.well-known/oauth-protected-resource': typeof Char91DotwellKnownChar93OauthProtectedResourceRoute
   '/api/ai-review': typeof ApiAiReviewRoute
   '/api/login': typeof ApiLoginRoute
   '/api/project-location': typeof ApiProjectLocationRoute
-  '/.lovable/oauth/consent': typeof DotlovableOauthConsentRoute
   '/api/admin/users': typeof ApiAdminUsersRoute
   '/api/public/storage': typeof ApiPublicStorageRoute
 }
@@ -102,13 +80,10 @@ export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/kiankesht': typeof KiankeshtRoute
   '/login': typeof LoginRoute
-  '/mcp': typeof McpRoute
   '/model': typeof ModelRoute
-  '/.well-known/oauth-protected-resource': typeof Char91DotwellKnownChar93OauthProtectedResourceRoute
   '/api/ai-review': typeof ApiAiReviewRoute
   '/api/login': typeof ApiLoginRoute
   '/api/project-location': typeof ApiProjectLocationRoute
-  '/.lovable/oauth/consent': typeof DotlovableOauthConsentRoute
   '/api/admin/users': typeof ApiAdminUsersRoute
   '/api/public/storage': typeof ApiPublicStorageRoute
 }
@@ -117,13 +92,10 @@ export interface FileRoutesById {
   '/': typeof IndexRoute
   '/kiankesht': typeof KiankeshtRoute
   '/login': typeof LoginRoute
-  '/mcp': typeof McpRoute
   '/model': typeof ModelRoute
-  '/.well-known/oauth-protected-resource': typeof Char91DotwellKnownChar93OauthProtectedResourceRoute
   '/api/ai-review': typeof ApiAiReviewRoute
   '/api/login': typeof ApiLoginRoute
   '/api/project-location': typeof ApiProjectLocationRoute
-  '/.lovable/oauth/consent': typeof DotlovableOauthConsentRoute
   '/api/admin/users': typeof ApiAdminUsersRoute
   '/api/public/storage': typeof ApiPublicStorageRoute
 }
@@ -133,13 +105,10 @@ export interface FileRouteTypes {
     | '/'
     | '/kiankesht'
     | '/login'
-    | '/mcp'
     | '/model'
-    | '/.well-known/oauth-protected-resource'
     | '/api/ai-review'
     | '/api/login'
     | '/api/project-location'
-    | '/.lovable/oauth/consent'
     | '/api/admin/users'
     | '/api/public/storage'
   fileRoutesByTo: FileRoutesByTo
@@ -147,13 +116,10 @@ export interface FileRouteTypes {
     | '/'
     | '/kiankesht'
     | '/login'
-    | '/mcp'
     | '/model'
-    | '/.well-known/oauth-protected-resource'
     | '/api/ai-review'
     | '/api/login'
     | '/api/project-location'
-    | '/.lovable/oauth/consent'
     | '/api/admin/users'
     | '/api/public/storage'
   id:
@@ -161,13 +127,10 @@ export interface FileRouteTypes {
     | '/'
     | '/kiankesht'
     | '/login'
-    | '/mcp'
     | '/model'
-    | '/.well-known/oauth-protected-resource'
     | '/api/ai-review'
     | '/api/login'
     | '/api/project-location'
-    | '/.lovable/oauth/consent'
     | '/api/admin/users'
     | '/api/public/storage'
   fileRoutesById: FileRoutesById
@@ -176,13 +139,10 @@ export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   KiankeshtRoute: typeof KiankeshtRoute
   LoginRoute: typeof LoginRoute
-  McpRoute: typeof McpRoute
   ModelRoute: typeof ModelRoute
-  Char91DotwellKnownChar93OauthProtectedResourceRoute: typeof Char91DotwellKnownChar93OauthProtectedResourceRoute
   ApiAiReviewRoute: typeof ApiAiReviewRoute
   ApiLoginRoute: typeof ApiLoginRoute
   ApiProjectLocationRoute: typeof ApiProjectLocationRoute
-  DotlovableOauthConsentRoute: typeof DotlovableOauthConsentRoute
   ApiAdminUsersRoute: typeof ApiAdminUsersRoute
   ApiPublicStorageRoute: typeof ApiPublicStorageRoute
 }
@@ -210,25 +170,11 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof LoginRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/mcp': {
-      id: '/mcp'
-      path: '/mcp'
-      fullPath: '/mcp'
-      preLoaderRoute: typeof McpRouteImport
-      parentRoute: typeof rootRouteImport
-    }
     '/model': {
       id: '/model'
       path: '/model'
       fullPath: '/model'
       preLoaderRoute: typeof ModelRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/.well-known/oauth-protected-resource': {
-      id: '/.well-known/oauth-protected-resource'
-      path: '/.well-known/oauth-protected-resource'
-      fullPath: '/.well-known/oauth-protected-resource'
-      preLoaderRoute: typeof Char91DotwellKnownChar93OauthProtectedResourceRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/api/ai-review': {
@@ -252,13 +198,6 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiProjectLocationRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/.lovable/oauth/consent': {
-      id: '/.lovable/oauth/consent'
-      path: '/.lovable/oauth/consent'
-      fullPath: '/.lovable/oauth/consent'
-      preLoaderRoute: typeof DotlovableOauthConsentRouteImport
-      parentRoute: typeof rootRouteImport
-    }
     '/api/admin/users': {
       id: '/api/admin/users'
       path: '/api/admin/users'
@@ -280,14 +219,10 @@ const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   KiankeshtRoute: KiankeshtRoute,
   LoginRoute: LoginRoute,
-  McpRoute: McpRoute,
   ModelRoute: ModelRoute,
-  Char91DotwellKnownChar93OauthProtectedResourceRoute:
-    Char91DotwellKnownChar93OauthProtectedResourceRoute,
   ApiAiReviewRoute: ApiAiReviewRoute,
   ApiLoginRoute: ApiLoginRoute,
   ApiProjectLocationRoute: ApiProjectLocationRoute,
-  DotlovableOauthConsentRoute: DotlovableOauthConsentRoute,
   ApiAdminUsersRoute: ApiAdminUsersRoute,
   ApiPublicStorageRoute: ApiPublicStorageRoute,
 }

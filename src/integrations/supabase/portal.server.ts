@@ -55,6 +55,11 @@ function getSupabaseCredentials() {
 }
 
 export async function handlePortalLogin(request: Request) {
+  if (!process.env["SUPABASE_URL"] || !process.env["SUPABASE_PUBLISHABLE_KEY"]) {
+    console.error("[Supabase] SUPABASE_URL / SUPABASE_PUBLISHABLE_KEY are not set for this deployment.");
+    return json({ error: "اتصال سامانه به دیتابیس هنوز تنظیم نشده است." }, 503);
+  }
+
   if (Number(request.headers.get("content-length") ?? 0) > 2_000) {
     return json({ error: "اطلاعات ورود بیش از حد مجاز است." }, 413);
   }

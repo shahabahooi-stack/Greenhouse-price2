@@ -5,59 +5,10 @@
 //     React/TanStack dedupe, error logger plugins, and sandbox detection (port/host/strictPort).
 // You can pass additional config via defineConfig({ vite: { ... }, etc... }) if needed.
 import { defineConfig } from "@lovable.dev/vite-tanstack-config";
-import { VitePWA } from "vite-plugin-pwa";
-import { mcpPlugin } from '@lovable.dev/mcp-js/stacks/tanstack/vite';
 
 export default defineConfig({
   vite: {
-    // Dev-only source tagging adds data-tsd-source to every JSX element; three.js scene
-    // objects reject unknown attributes and blank the 3D view, so strip it from that folder.
     plugins: [
-      mcpPlugin(),
-      // Offline support for the published app. Registration happens only from
-      // src/lib/pwa-register.ts, which refuses dev/preview hosts — so injectRegister
-      // stays null and devOptions stay disabled.
-      VitePWA({
-        registerType: "autoUpdate",
-        injectRegister: null,
-        devOptions: { enabled: false },
-        filename: "sw.js",
-        manifest: false, // we ship our own public/manifest.webmanifest
-        workbox: {
-          globPatterns: ["**/*.{js,css,html,png,jpg,svg,woff2,webmanifest}"],
-          navigateFallback: "/",
-          navigateFallbackDenylist: [/^\/~oauth/, /^\/api\//, /^\/mcp(?:\/|$)/, /^\/\.well-known\//, /^\/\.lovable\/oauth\//, /^\/login(?:\/|$)/],
-          runtimeCaching: [
-            {
-              // HTML navigations: network first, fall back to cache offline.
-              urlPattern: ({ request, url }: { request: Request; url: URL }) => request.mode === "navigate" && !/^\/(?:mcp(?:\/|$)|\.well-known\/|\.lovable\/oauth\/|login(?:\/|$)|api\/)/.test(url.pathname),
-              handler: "NetworkFirst",
-              options: { cacheName: "html-pages", networkTimeoutSeconds: 5 },
-            },
-            {
-              // Same-origin hashed build assets: cache first.
-              urlPattern: ({ url, request }: { url: URL; request: Request }) =>
-                url.origin === self.location.origin &&
-                request.destination !== "document" &&
-                /\/assets\/.+\.(?:js|css|png|jpg|svg|woff2?)$/.test(url.pathname),
-              handler: "CacheFirst",
-              options: {
-                cacheName: "build-assets",
-                expiration: { maxEntries: 200, maxAgeSeconds: 60 * 60 * 24 * 30 },
-              },
-            },
-            {
-              // Persian web fonts.
-              urlPattern: /^https:\/\/fonts\.(?:googleapis|gstatic)\.com\/.*/i,
-              handler: "CacheFirst",
-              options: {
-                cacheName: "web-fonts",
-                expiration: { maxEntries: 30, maxAgeSeconds: 60 * 60 * 24 * 365 },
-              },
-            },
-          ],
-        },
-      }),
       {
         name: "strip-tsd-source-from-three",
         transform(code: string, id: string) {

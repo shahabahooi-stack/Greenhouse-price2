@@ -3,13 +3,11 @@ import { useEffect, useState, type FormEvent } from "react";
 import { Eye, EyeOff } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { lovable } from "@/integrations/lovable";
 import { supabase } from "@/integrations/supabase/client";
 import { appRoles, roleLabels, type AppRole } from "@/integrations/supabase/roles";
 import { oauthReturnPath } from "@/lib/oauth-return-path";
 import { LoginStarfield } from "@/components/LoginStarfield";
 import companyLogo from "@/assets/kiankesht-emblem.png.asset.json";
-import "@lovable.dev/cloud-auth-js/styles.css";
 
 export const Route = createFileRoute("/login")({
   validateSearch: (s: Record<string, unknown>) => {
@@ -167,22 +165,6 @@ function Login() {
     }
   }
 
-  async function login(provider: "google" | "lovable") {
-    setBusy(true);
-    setError("");
-    try {
-      const result = await lovable.auth.signInWithOAuth(provider, {
-        redirect_uri: new URL(next, window.location.origin).href,
-      });
-      if (result.error) throw result.error;
-      const { data } = await supabase.auth.getSession();
-      if (data.session) window.location.assign(next);
-    } catch {
-      setError("ورود انجام نشد؛ دوباره تلاش کنید.");
-    } finally {
-      setBusy(false);
-    }
-  }
   return (
     <main
       className="relative isolate flex min-h-screen items-center justify-center overflow-hidden px-4 py-10"
@@ -409,26 +391,6 @@ function Login() {
               دسترسی سامانه پس از بررسی و تأیید مدیر ارشد فعال می‌شود.
             </p>
           </form>
-        )}
-        {mode === "login" && (
-          <div className="border-t border-border pt-4">
-            <p className="mb-3 text-center text-xs text-muted-foreground">
-              یا ورود با حساب سازمانی متصل‌شده
-            </p>
-            <div className="grid gap-2 sm:grid-cols-2">
-              <Button
-                className="lovable-auth-button"
-                variant="outline"
-                disabled={busy}
-                onClick={() => login("lovable")}
-              >
-                ورود با Lovable
-              </Button>
-              <Button variant="outline" disabled={busy} onClick={() => login("google")}>
-                ادامه با Google
-              </Button>
-            </div>
-          </div>
         )}
       </section>
     </main>
