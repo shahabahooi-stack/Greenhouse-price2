@@ -138,7 +138,7 @@ export const Route = createRootRouteWithContext<{
 
     const { data: permissionRows, error: permissionError } = await supabase
       .from("user_module_permissions")
-      .select("module,allowed,can_edit,can_delete")
+      .select("module,allowed")
       .eq("user_id", sessionData.session.user.id);
     if (permissionError) {
       console.error("Unable to read the current user's module permissions.", permissionError);
@@ -150,8 +150,8 @@ export const Route = createRootRouteWithContext<{
       if (isAccessModule(permission.module)) {
         permissions[permission.module] = permission.allowed;
         recordPermissions[permission.module] = {
-          edit: permission.can_edit,
-          delete: permission.can_delete,
+          edit: true,
+          delete: true,
         };
       }
     }
