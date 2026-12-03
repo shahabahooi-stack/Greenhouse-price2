@@ -694,21 +694,30 @@ function TaskDetail({
   };
 
   const viewAttachment = async (attachment: TaskAttachment) => {
-    const previewWindow = window.open("about:blank", "_blank");
-    if (!previewWindow) {
-      setError({ message: "مرورگر اجازهٔ بازکردن پنجرهٔ فایل را نداد.", technical: "" });
-      return;
-    }
-    previewWindow.opener = null;
     setFileAction(`${attachment.id}:view`);
     try {
       const url = await fileUrlViaServer("finance-docs", attachment.path);
       if (!url) {
-        previewWindow.close();
         setError({ message: "بازکردن فایل انجام نشد؛ دسترسی یا اتصال را بررسی کنید.", technical: "" });
         return;
       }
-      previewWindow.location.href = url;
+
+      const previewWindow = window.open(url, "_blank");
+      if (previewWindow) {
+        previewWindow.opener = null;
+        window.setTimeout(() => URL.revokeObjectURL(url), 5 * 60 * 1000);
+      } else {
+        const link = document.createElement("a");
+        link.href = url;
+        link.download = attachment.name;
+        link.rel = "noopener";
+        document.body.appendChild(link);
+        link.click();
+        link.remove();
+        window.setTimeout(() => URL.revokeObjectURL(url), 30_000);
+      }
+    } catch (cause) {
+      setError(toApiError(cause, "بازکردن فایل انجام نشد؛ دسترسی یا اتصال را بررسی کنید."));
     } finally {
       setFileAction(null);
     }

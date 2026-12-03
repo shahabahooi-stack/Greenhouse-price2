@@ -10,6 +10,7 @@ import { mcpPlugin } from '@lovable.dev/mcp-js/stacks/tanstack/vite';
 
 export default defineConfig({
   vite: {
+    server: { allowedHosts: true },
     // Dev-only source tagging adds data-tsd-source to every JSX element; three.js scene
     // objects reject unknown attributes and blank the 3D view, so strip it from that folder.
     plugins: [

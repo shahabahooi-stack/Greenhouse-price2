@@ -88,7 +88,7 @@ export function FaDateInput({
         <PopoverContent
           align="start"
           dir="rtl"
-          className="w-auto rounded-2xl border-border/80 p-2 shadow-lg"
+          className="z-[100] w-auto rounded-2xl border-border/80 p-2 shadow-2xl"
         >
           <Calendar
             mode="single"
