@@ -1,11 +1,12 @@
 import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react';
-import { Award, CalendarClock, CheckCircle2, Phone, Trash2, Truck } from 'lucide-react';
+import { Award, CalendarClock, CheckCircle2, Pencil, Phone, Trash2, Truck } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { supabase } from '@/integrations/supabase/client';
 import type { Database } from '@/integrations/supabase/types';
-import type { AppRole } from '@/integrations/supabase/roles';
+import { canManageRecord, type AppRole } from '@/integrations/supabase/roles';
+import { usePortalAuth } from '@/components/portal/auth-context';
 import { formatPersianDate } from '@/lib/erp-operations';
 import { addDaysIso, daysLeft, landedUnitCost, onlyDigits, paymentTerms, rankQuotes, supplierCategories, todayIso } from '@/lib/supplier-quotes';
 
@@ -22,8 +23,11 @@ function moneyInput(v: string) { const d = onlyDigits(v); return d ? Number(d).t
 export function QuotePanel({ item, role, open, onOpenChange, onChanged }: {
   item: QuoteItem | null; role: AppRole; open: boolean; onOpenChange: (o: boolean) => void; onChanged?: () => void;
 }) {
+  const auth = usePortalAuth();
   const canQuote = ['admin', 'procurement', 'engineering', 'sales'].includes(role);
-  const canSelect = role === 'admin' || role === 'procurement';
+  const canEditRecords = Boolean(auth && canManageRecord(role, 'suppliers', auth.permissions, auth.recordPermissions, 'edit'));
+  const canDeleteRecords = Boolean(auth && canManageRecord(role, 'suppliers', auth.permissions, auth.recordPermissions, 'delete'));
+  const canSelect = (role === 'admin' || role === 'procurement') && canEditRecords;
   const [suppliers, setSuppliers] = useState<Supplier[]>([]);
   const [quotes, setQuotes] = useState<Quote[]>([]);
   const [showAll, setShowAll] = useState(false);
@@ -31,6 +35,7 @@ export function QuotePanel({ item, role, open, onOpenChange, onChanged }: {
   const [busy, setBusy] = useState(false);
   const blank = { supplier_id: '', price: '', ship: '', vat: false, terms: 'cash', days: 3, brand: '', notes: '' };
   const [f, setF] = useState(blank);
+  const [editingQuote, setEditingQuote] = useState<Quote | null>(null);
   const today = todayIso();
 
   const load = useCallback(async () => {
@@ -42,7 +47,7 @@ export function QuotePanel({ item, role, open, onOpenChange, onChanged }: {
     if (s.error || q.error) setError('دریافت اطلاعات ممکن نشد؛ اتصال را بررسی کنید.');
     setSuppliers(s.data ?? []); setQuotes((q.data as Quote[]) ?? []);
   }, [item]);
-  useEffect(() => { if (open) { setError(''); setF(blank); void load(); } }, [open, load]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { if (open) { setError(''); setF(blank); setEditingQuote(null); void load(); } }, [open, load]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const related = useMemo(() => suppliers.filter(s => showAll || s.categories.includes(item?.section ?? '')), [suppliers, showAll, item]);
   const { sorted, best, usable } = useMemo(() => rankQuotes(quotes, item?.unit ?? '', today), [quotes, item, today]);
@@ -50,28 +55,49 @@ export function QuotePanel({ item, role, open, onOpenChange, onChanged }: {
 
   async function submit(e: FormEvent) {
     e.preventDefault(); if (!item) return;
+    if (editingQuote ? !canEditRecords : !canQuote) return;
     const price = Number(onlyDigits(f.price)); const ship = Number(onlyDigits(f.ship) || 0);
     if (!f.supplier_id) return setError('تأمین‌کننده را انتخاب کنید.');
     if (!price) return setError(`قیمت هر ${item.unit} را به تومان وارد کنید.`);
     setBusy(true); setError('');
-    const { error: err } = await supabase.from('supplier_quotes').insert({
+    const quoteValues = {
       supplier_id: f.supplier_id, item_key: item.key, item_title: item.title, section: item.section, unit: item.unit,
       unit_price_toman: price, shipping_per_unit_toman: ship, includes_vat: f.vat, payment_terms: f.terms,
-      quote_date: today, valid_until: addDaysIso(today, f.days), brand: f.brand.trim(), notes: f.notes.trim(),
-    });
+      valid_until: addDaysIso(today, f.days), brand: f.brand.trim(), notes: f.notes.trim(),
+    };
+    const { error: err } = editingQuote
+      ? await supabase.from('supplier_quotes').update(quoteValues).eq('id', editingQuote.id)
+      : await supabase.from('supplier_quotes').insert({ ...quoteValues, quote_date: today });
     setBusy(false);
     if (err) return setError('ثبت قیمت ممکن نشد: ' + err.message);
-    setF(blank); await load(); onChanged?.();
+    setF(blank); setEditingQuote(null); await load(); onChanged?.();
   }
   async function choose(q: Quote) {
+    if (!canSelect) return;
     const { data: u } = await supabase.auth.getUser();
     const on = !q.selected_at;
     const { error: err } = await supabase.from('supplier_quotes').update({ selected_at: on ? new Date().toISOString() : null, selected_by: on ? u.user?.id ?? null : null }).eq('id', q.id);
     if (err) setError('ثبت انتخاب خرید ممکن نشد.'); else { await load(); onChanged?.(); }
   }
   async function remove(q: Quote) {
+    if (!canDeleteRecords) return;
     const { error: err } = await supabase.from('supplier_quotes').delete().eq('id', q.id);
     if (err) setError('حذف ممکن نشد.'); else { await load(); onChanged?.(); }
+  }
+
+  function edit(q: Quote) {
+    if (!canEditRecords) return;
+    setEditingQuote(q);
+    setF({
+      supplier_id: q.supplier_id,
+      price: moneyInput(String(q.unit_price_toman)),
+      ship: moneyInput(String(q.shipping_per_unit_toman)),
+      vat: q.includes_vat,
+      terms: q.payment_terms,
+      days: Math.max(1, Math.min(365, daysLeft(q.valid_until, today) + 1)),
+      brand: q.brand,
+      notes: q.notes,
+    });
   }
 
   if (!item) return null;
@@ -121,14 +147,15 @@ export function QuotePanel({ item, role, open, onOpenChange, onChanged }: {
             <div className="mt-2 flex flex-wrap gap-2">
               {q.selected_at && <span className="flex items-center gap-1 rounded-full bg-primary px-2 py-0.5 text-xs text-primary-foreground"><CheckCircle2 className="size-3" />انتخاب‌شده برای خرید</span>}
               {canSelect && ok && <Button size="sm" variant={q.selected_at ? 'outline' : 'default'} onClick={() => choose(q)}>{q.selected_at ? 'لغو انتخاب' : 'انتخاب برای خرید'}</Button>}
-              {(role === 'admin') && <Button size="sm" variant="ghost" onClick={() => remove(q)}><Trash2 className="size-4" /></Button>}
+              {canEditRecords && <Button size="sm" variant="outline" onClick={() => edit(q)}><Pencil className="size-4" />ویرایش</Button>}
+              {canDeleteRecords && <Button size="sm" variant="ghost" onClick={() => remove(q)}><Trash2 className="size-4" /></Button>}
             </div>
           </div>;
         })}
       </div>
 
-      {canQuote && <form onSubmit={submit} className="space-y-3 rounded-xl border border-border bg-secondary/40 p-4">
-        <h4 className="text-sm font-bold">ثبت قیمت جدید</h4>
+      {(canQuote || (editingQuote && canEditRecords)) && <form onSubmit={submit} className="space-y-3 rounded-xl border border-border bg-secondary/40 p-4">
+        <h4 className="text-sm font-bold">{editingQuote ? 'ویرایش قیمت' : 'ثبت قیمت جدید'}</h4>
         <div className="flex items-center justify-between gap-2 text-xs">
           <span className="text-muted-foreground">{related.length ? `${fa(related.length)} تأمین‌کنندهٔ مرتبط با «${sectionTitle}»` : 'تأمین‌کننده‌ای با این رسته ثبت نشده است.'}</span>
           <label className="flex items-center gap-1"><input type="checkbox" checked={showAll} onChange={e => setShowAll(e.target.checked)} />نمایش همه</label>
@@ -149,7 +176,10 @@ export function QuotePanel({ item, role, open, onOpenChange, onChanged }: {
         <label className="flex items-center gap-2 text-xs"><input type="checkbox" checked={f.vat} onChange={e => setF({ ...f, vat: e.target.checked })} />قیمت شامل ۱۰٪ ارزش افزوده است (فاکتور رسمی)</label>
         <Input placeholder="توضیحات (موجودی، زمان تحویل…)" value={f.notes} onChange={e => setF({ ...f, notes: e.target.value })} />
         {previewLanded > 0 && <p className="text-xs">قیمت تمام‌شده: <strong className="tabular-nums">{fa(previewLanded)} تومان / {item.unit}</strong>{item.qty != null && <> · کل: <strong>{fa(Math.round(previewLanded * item.qty))} تومان</strong></>}</p>}
-        <Button type="submit" disabled={busy} className="w-full">{busy ? 'در حال ثبت…' : 'ثبت قیمت'}</Button>
+        <div className="flex gap-2">
+          <Button type="submit" disabled={busy} className="flex-1">{busy ? 'در حال ثبت…' : editingQuote ? 'ذخیرهٔ تغییرات' : 'ثبت قیمت'}</Button>
+          {editingQuote && <Button type="button" variant="outline" disabled={busy} onClick={() => { setEditingQuote(null); setF(blank); }}>انصراف</Button>}
+        </div>
       </form>}
       {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
     </DialogContent>

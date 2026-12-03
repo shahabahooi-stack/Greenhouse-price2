@@ -1,15 +1,33 @@
 import { describe, expect, it } from "vitest";
-import { appRoles, canAccessModule, normalizeModulePermissions, portalModules } from "./roles";
+import {
+  appRoles,
+  canAccessModule,
+  canManageRecord,
+  defaultRecordPermissions,
+  normalizeModulePermissions,
+  portalModules,
+} from "./roles";
 
 describe("portal role access", () => {
-  it("defines the five assigned portal roles", () => {
-    expect(appRoles).toEqual(["admin", "sales", "engineering", "factory", "procurement", "accountant", "marketing"]);
+  it("defines the assigned portal roles", () => {
+    expect(appRoles).toEqual([
+      "admin",
+      "sales",
+      "engineering",
+      "factory",
+      "procurement",
+      "accountant",
+      "marketing",
+      "viewer",
+    ]);
   });
 
   it("reserves audit, pricing, and user administration for admins", () => {
     for (const role of appRoles) {
       expect(canAccessModule(role, "dashboard")).toBe(true);
-      expect(canAccessModule(role, "calculator")).toBe(role !== "accountant" && role !== "marketing");
+       expect(canAccessModule(role, "calculator")).toBe(
+         ["admin", "sales", "engineering", "factory", "procurement"].includes(role),
+       );
       expect(canAccessModule(role, "projects")).toBe(true);
       expect(canAccessModule(role, "activity")).toBe(role === "admin");
       expect(canAccessModule(role, "pricing")).toBe(role === "admin");
@@ -60,5 +78,36 @@ describe("work desk", () => {
   it("keeps marketing out of finance and pricing", () => {
     expect(canAccessModule("marketing", "ledger")).toBe(false);
     expect(canAccessModule("marketing", "pricing")).toBe(false);
+  });
+});
+
+describe("per-user record permissions", () => {
+  it("defaults each section to no edit or delete access", () => {
+    const permissions = defaultRecordPermissions();
+    for (const module of portalModules) {
+      expect(permissions[module]).toEqual({ edit: false, delete: false });
+    }
+  });
+
+  it("requires module access and the matching record action grant", () => {
+    const modulePermissions = normalizeModulePermissions("sales", { ledger: true });
+    const recordPermissions = defaultRecordPermissions();
+    recordPermissions.ledger.edit = true;
+    expect(canManageRecord("sales", "ledger", modulePermissions, recordPermissions, "edit")).toBe(true);
+    expect(canManageRecord("sales", "ledger", modulePermissions, recordPermissions, "delete")).toBe(false);
+    modulePermissions.ledger = false;
+    expect(canManageRecord("sales", "ledger", modulePermissions, recordPermissions, "edit")).toBe(false);
+  });
+
+  it("keeps full record access reserved for administrators", () => {
+    expect(
+      canManageRecord(
+        "admin",
+        "ledger",
+        normalizeModulePermissions("admin", {}),
+        defaultRecordPermissions(),
+        "delete",
+      ),
+    ).toBe(true);
   });
 });

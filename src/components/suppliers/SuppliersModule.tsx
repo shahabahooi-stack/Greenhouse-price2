@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState, type FormEvent, type ReactNode } from 'react';
-import { Award, Building2, CreditCard, MapPin, Pencil, Phone, Plus, Search, Star, Store } from 'lucide-react';
+import { Award, Building2, CreditCard, MapPin, Pencil, Phone, Plus, Search, Star, Store, Trash2 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
@@ -7,7 +7,8 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/u
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { supabase } from '@/integrations/supabase/client';
 import type { Database } from '@/integrations/supabase/types';
-import type { AppRole } from '@/integrations/supabase/roles';
+import { canManageRecord, type AppRole } from '@/integrations/supabase/roles';
+import { usePortalAuth } from '@/components/portal/auth-context';
 import { formatCard, landedUnitCost, onlyDigits, paymentTerms, rankQuotes, supplierCategories, todayIso, validateSupplier } from '@/lib/supplier-quotes';
 import { QuotePanel, type Quote, type QuoteItem } from './QuotePanel';
 
@@ -23,7 +24,10 @@ function Field({ label, error, children }: { label: string; error?: string | und
 }
 
 export function SuppliersModule({ role }: { role: AppRole }) {
-  const canEdit = role === 'admin' || role === 'procurement';
+  const auth = usePortalAuth();
+  const canCreate = role === 'admin' || role === 'procurement';
+  const canEdit = Boolean(auth && canManageRecord(role, 'suppliers', auth.permissions, auth.recordPermissions, 'edit'));
+  const canDelete = Boolean(auth && canManageRecord(role, 'suppliers', auth.permissions, auth.recordPermissions, 'delete'));
   const [suppliers, setSuppliers] = useState<Supplier[]>([]);
   const [quotes, setQuotes] = useState<Quote[]>([]);
   const [q, setQ] = useState('');
@@ -59,11 +63,22 @@ export function SuppliersModule({ role }: { role: AppRole }) {
   function open(s: Supplier | 'new') { setEditing(s); setErrors({}); setForm(s === 'new' ? empty : { ...empty, ...s }); }
   async function save(e: FormEvent) {
     e.preventDefault();
+    if (editing === 'new' ? !canCreate : !canEdit) return;
     const errs = validateSupplier(form); setErrors(errs); if (Object.keys(errs).length) return;
     const row = { ...form, mobile: onlyDigits(form.mobile), sheba: onlyDigits(form.sheba), card_number: onlyDigits(form.card_number), national_id: onlyDigits(form.national_id), updated_at: new Date().toISOString() };
     const res = editing === 'new' ? await supabase.from('suppliers').insert(row) : await supabase.from('suppliers').update(row).eq('id', (editing as Supplier).id);
     if (res.error) return setErrors({ name: 'ذخیره ممکن نشد: ' + res.error.message });
     setEditing(null); setMsg('مشخصات تأمین‌کننده ذخیره شد.'); void load();
+  }
+  async function removeSupplier(supplier: Supplier) {
+    if (!canDelete || !window.confirm(`تأمین‌کنندهٔ «${supplier.name}» و استعلام‌های مرتبط حذف شوند؟`)) return;
+    const { data, error } = await supabase.from('suppliers').delete().eq('id', supplier.id).select('id').maybeSingle();
+    if (error || !data) {
+      setMsg('حذف تأمین‌کننده انجام نشد؛ دسترسی یا استعلام‌های وابسته را بررسی کنید.');
+      return;
+    }
+    setMsg('تأمین‌کننده و استعلام‌های مرتبط حذف شدند.');
+    void load();
   }
   const set = <K extends keyof SupplierForm>(k: K, v: SupplierForm[K]) => setForm(f => ({ ...f, [k]: v }));
 
@@ -71,7 +86,7 @@ export function SuppliersModule({ role }: { role: AppRole }) {
     <div className="flex flex-wrap items-end justify-between gap-3">
       <div><h1 className="flex items-center gap-2 font-display text-2xl font-bold text-primary"><Store className="size-6" />تأمین‌کنندگان و استعلام قیمت</h1>
         <p className="mt-1 text-sm text-muted-foreground">قیمت‌ها به تومان و به ازای واحد همان قلم متره مقایسه می‌شوند.</p></div>
-      {canEdit && <Button onClick={() => open('new')}><Plus className="size-4" />تأمین‌کنندهٔ جدید</Button>}
+      {canCreate && <Button onClick={() => open('new')}><Plus className="size-4" />تأمین‌کنندهٔ جدید</Button>}
     </div>
     <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
       {[['تأمین‌کنندهٔ فعال', suppliers.filter(s => s.is_active).length], ['اقلام استعلام‌شده', items.length], ['قیمت معتبر', quotes.filter(x => x.valid_until >= today).length], ['انتخاب برای خرید', quotes.filter(x => x.selected_at).length]].map(([l, v]) =>
@@ -116,7 +131,10 @@ export function SuppliersModule({ role }: { role: AppRole }) {
             </div>
             <div className="mt-3 flex flex-wrap gap-1">{s.categories.map(c => <span key={c} className="rounded-full bg-secondary px-2 py-0.5 text-[11px]">{catTitle(c)}</span>)}</div>
             <div className="mt-3 flex items-center justify-between text-xs"><span className="text-muted-foreground">{fa(quotes.filter(x => x.supplier_id === s.id).length)} قیمت ثبت‌شده</span>
-              {canEdit && <Button size="sm" variant="outline" onClick={() => open(s)}><Pencil className="size-3.5" />ویرایش</Button>}</div>
+              <div className="flex gap-1">
+                {canEdit && <Button size="sm" variant="outline" onClick={() => open(s)}><Pencil className="size-3.5" />ویرایش</Button>}
+                {canDelete && <Button size="sm" variant="ghost" className="text-destructive" onClick={() => void removeSupplier(s)} aria-label={`حذف ${s.name}`}><Trash2 className="size-4" />حذف</Button>}
+              </div></div>
           </article>)}
           {!filtered.length && <p className="col-span-full py-8 text-center text-sm text-muted-foreground">تأمین‌کننده‌ای یافت نشد.</p>}
         </div>
@@ -162,7 +180,7 @@ export function SuppliersModule({ role }: { role: AppRole }) {
             </div>
             <Field label="یادداشت کارپرداز"><Textarea rows={2} value={form.notes} onChange={e => set('notes', e.target.value)} /></Field>
             <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={form.is_active} onChange={e => set('is_active', e.target.checked)} />فعال (در استعلام‌ها نمایش داده شود)</label></fieldset>
-          <Button type="submit" className="w-full">ذخیرهٔ مشخصات</Button>
+          <Button type="submit" className="w-full" disabled={editing === 'new' ? !canCreate : !canEdit}>ذخیرهٔ مشخصات</Button>
         </form>
       </DialogContent>
     </Dialog>

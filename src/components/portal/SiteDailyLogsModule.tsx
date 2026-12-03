@@ -4,9 +4,11 @@ import { Button } from "@/components/ui/button";
 import { FaDateInput } from "@/components/ui/fa-date-input";
 import { supabase } from "@/integrations/supabase/client";
 import { uploadViaServer, fileUrlViaServer, fileExt, isAllowedUpload } from "@/lib/storage-proxy";
+import { canManageRecord } from "@/integrations/supabase/roles";
 import type { Database } from "@/integrations/supabase/types";
 import { formatPersianDate, todayIsoDate } from "@/lib/erp-operations";
 import type { AppRole } from "@/integrations/supabase/roles";
+import { usePortalAuth } from "./auth-context";
 
 type Project = Database["public"]["Tables"]["projects"]["Row"];
 type SiteLog = Database["public"]["Tables"]["site_daily_logs"]["Row"];
@@ -41,6 +43,7 @@ function Notice({ children, error = false }: { children: string; error?: boolean
 }
 
 export function SiteDailyLogsModule({ role }: { role: AppRole }) {
+  const auth = usePortalAuth();
   const canWrite = role === "admin" || role === "engineering" || role === "factory";
   const [projects, setProjects] = useState<Project[]>([]);
   const [logs, setLogs] = useState<SiteLog[]>([]);
@@ -50,22 +53,11 @@ export function SiteDailyLogsModule({ role }: { role: AppRole }) {
   const [stage, setStage] = useState<Stage>("foundation");
   const [description, setDescription] = useState("");
   const [files, setFiles] = useState<File[]>([]);
-  const [userId, setUserId] = useState<string | null>(null);
   const [editingLog, setEditingLog] = useState<SiteLog | null>(null);
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [message, setMessage] = useState("");
-
-  useEffect(() => {
-    let active = true;
-    void supabase.auth.getUser().then(({ data, error: authError }) => {
-      if (active && !authError) setUserId(data.user?.id ?? null);
-    });
-    return () => {
-      active = false;
-    };
-  }, []);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -182,8 +174,16 @@ export function SiteDailyLogsModule({ role }: { role: AppRole }) {
     setBusy(false);
   }
 
-  function canEditLog(log: SiteLog) {
-    return role === "admin" || Boolean(userId && log.author_id === userId);
+  function canEditLog(_log?: SiteLog) {
+    return Boolean(
+      auth && canManageRecord(role, "site-logs", auth.permissions, auth.recordPermissions, "edit"),
+    );
+  }
+
+  function canDeleteLog() {
+    return Boolean(
+      auth && canManageRecord(role, "site-logs", auth.permissions, auth.recordPermissions, "delete"),
+    );
   }
 
   async function saveLogEdit(event: FormEvent<HTMLFormElement>) {
@@ -229,7 +229,7 @@ export function SiteDailyLogsModule({ role }: { role: AppRole }) {
   }
 
   async function deleteLog(log: SiteLog) {
-    if (role !== "admin") return;
+    if (!canDeleteLog()) return;
     if (!window.confirm("آیا از حذف این گزارش روزانه و تصاویر آن مطمئن هستید؟")) return;
 
     setBusy(true);
@@ -409,7 +409,7 @@ export function SiteDailyLogsModule({ role }: { role: AppRole }) {
                         {editingLog?.id === log.id ? "بستن ویرایش" : "ویرایش"}
                       </Button>
                     )}
-                    {role === "admin" && (
+                    {canDeleteLog() && (
                       <Button
                         type="button"
                         size="sm"

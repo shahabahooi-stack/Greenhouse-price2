@@ -16,6 +16,7 @@ import {
 import { Button } from "@/components/ui/button";
 import { FaDateInput } from "@/components/ui/fa-date-input";
 import type { PortalAuth } from "@/components/portal/auth-context";
+import { canManageRecord } from "@/integrations/supabase/roles";
 import {
   canDo,
   faDate,
@@ -188,6 +189,20 @@ export function TasksWorkspace({ auth, data, nameOf, refresh, setError }: Props)
 
   const selected = data.tasks.find((task) => task.id === openId) ?? null;
   const canManage = canDo(data.permissions, auth.role, "tasks.manage");
+  const canEditRecords = canManageRecord(
+    auth.role,
+    "workdesk",
+    auth.permissions,
+    auth.recordPermissions,
+    "edit",
+  );
+  const canDeleteRecords = canManageRecord(
+    auth.role,
+    "workdesk",
+    auth.permissions,
+    auth.recordPermissions,
+    "delete",
+  );
 
   return (
     <div className="space-y-4">
@@ -275,7 +290,7 @@ export function TasksWorkspace({ auth, data, nameOf, refresh, setError }: Props)
                       <td className="hidden whitespace-nowrap px-3 py-2 tabular-nums md:table-cell">{faNumber(task.progress)}٪</td>
                       <td className={cn("whitespace-nowrap px-3 py-2", late && "font-bold text-destructive")}>{faDate(task.due_date)}</td>
                       <td className="px-1 py-2" onClick={(event) => event.stopPropagation()}>
-                        {(auth.role === "admin" || task.created_by === auth.userId) && (
+                        {canDeleteRecords && (
                           <DeleteButton
                             label="حذف کار"
                             onConfirm={async () => {
@@ -669,6 +684,20 @@ function TaskDetail({
   const results = data.results.filter((result) => result.target_kind === "task" && result.target_id === task.id);
   const comments = data.comments.filter((comment) => comment.entity_kind === "task" && comment.entity_id === task.id);
   const attachments = taskAttachments(task);
+  const canEditRecords = canManageRecord(
+    auth.role,
+    "workdesk",
+    auth.permissions,
+    auth.recordPermissions,
+    "edit",
+  );
+  const canDeleteRecords = canManageRecord(
+    auth.role,
+    "workdesk",
+    auth.permissions,
+    auth.recordPermissions,
+    "delete",
+  );
   const [status, setStatus] = useState<TaskStatus>(task.status);
   const [progress, setProgress] = useState(task.progress);
   const [resultKind, setResultKind] = useState<ResultKind>("done");
@@ -749,17 +778,19 @@ function TaskDetail({
       <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-dashed border-border bg-secondary/30 px-3 py-2">
         <p className="text-[11px] text-muted-foreground">ویرایش یا حذف کار از همین کادر انجام می‌شود.</p>
         <div className="flex items-center gap-1.5">
-          <Button
-            size="sm"
-            variant={editing ? "default" : "outline"}
-            className="h-7 gap-1 rounded-lg text-[11px]"
-            aria-expanded={editing}
-            onClick={() => setEditing((value) => !value)}
-          >
-            <Pencil className="size-3.5" />
-            {editing ? "بستن ویرایش" : "ویرایش کار"}
-          </Button>
-          {(auth.role === "admin" || task.created_by === auth.userId) && (
+          {canEditRecords && (
+            <Button
+              size="sm"
+              variant={editing ? "default" : "outline"}
+              className="h-7 gap-1 rounded-lg text-[11px]"
+              aria-expanded={editing}
+              onClick={() => setEditing((value) => !value)}
+            >
+              <Pencil className="size-3.5" />
+              {editing ? "بستن ویرایش" : "ویرایش کار"}
+            </Button>
+          )}
+          {canDeleteRecords && (
             <DeleteButton
               label="حذف کار"
               busy={busy}
@@ -796,7 +827,7 @@ function TaskDetail({
       <div className="grid gap-2 rounded-xl border border-border/60 p-3 sm:grid-cols-3">
         <div>
           <p className="text-[10px] text-muted-foreground">وضعیت</p>
-          <SelectInput value={status} onChange={(value) => setStatus(value as TaskStatus)} options={statusOptions} className="mt-1 h-9" />
+          <SelectInput value={status} onChange={(value) => setStatus(value as TaskStatus)} options={statusOptions} className="mt-1 h-9" disabled={!canEditRecords} />
         </div>
         <div>
           <p className="text-[10px] text-muted-foreground">پیشرفت: {faNumber(progress)}٪</p>
@@ -809,13 +840,14 @@ function TaskDetail({
             onChange={(event) => setProgress(Number(event.target.value))}
             className="mt-3 w-full accent-[var(--primary)]"
             aria-label="درصد پیشرفت"
+            disabled={!canEditRecords}
           />
         </div>
         <div className="flex items-end">
           <Button
             size="sm"
             className="w-full rounded-xl gap-1.5"
-            disabled={busy}
+            disabled={busy || !canEditRecords}
             onClick={() =>
               void run(
                 () =>

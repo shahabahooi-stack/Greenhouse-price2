@@ -1353,6 +1353,7 @@ export type Database = {
           created_by: string | null
           destination: string
           driver_name: string
+          vehicle_plate: string
           flatbed_count: number | null
           flatbed_length_m: number | null
           flatbed_payload_kg: number | null
@@ -1371,6 +1372,7 @@ export type Database = {
           created_by?: string | null
           destination?: string
           driver_name?: string
+          vehicle_plate?: string
           flatbed_count?: number | null
           flatbed_length_m?: number | null
           flatbed_payload_kg?: number | null
@@ -1389,6 +1391,7 @@ export type Database = {
           created_by?: string | null
           destination?: string
           driver_name?: string
+          vehicle_plate?: string
           flatbed_count?: number | null
           flatbed_length_m?: number | null
           flatbed_payload_kg?: number | null
@@ -1701,18 +1704,24 @@ export type Database = {
       user_module_permissions: {
         Row: {
           allowed: boolean
+          can_delete: boolean
+          can_edit: boolean
           module: string
           updated_at: string
           user_id: string
         }
         Insert: {
           allowed: boolean
+          can_delete?: boolean
+          can_edit?: boolean
           module: string
           updated_at?: string
           user_id: string
         }
         Update: {
           allowed?: boolean
+          can_delete?: boolean
+          can_edit?: boolean
           module?: string
           updated_at?: string
           user_id?: string

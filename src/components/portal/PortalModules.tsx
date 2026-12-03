@@ -32,16 +32,20 @@ import {
   appRoles,
   canAccessModule,
   canAccessModuleForUser,
+  canManageRecord,
   defaultModulePermissions,
+  defaultRecordPermissions,
   normalizeModulePermissions,
   moduleLabels,
   portalModules,
   roleLabels,
   type AppRole,
   type ModulePermissions,
+  type RecordPermissions,
 } from "@/integrations/supabase/roles";
 import type { Database } from "@/integrations/supabase/types";
 import type { PortalAuth } from "./auth-context";
+import { usePortalAuth } from "./auth-context";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 
 type Project = {
@@ -1384,14 +1388,19 @@ export function DashboardModule({
 }
 
 export function ProjectsModule({ role }: { role: AppRole }) {
+  const auth = usePortalAuth();
   const [projects, setProjects] = useState<Project[]>([]);
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [message, setMessage] = useState("");
-  const canEdit = role === "admin" || role === "sales";
-  /* حذف پروژه فقط برای مدیر سامانه مجاز است (اتکا به سیاست projects_admin_delete در دیتابیس) */
-  const canDelete = role === "admin";
+  const canCreate = role === "admin" || role === "sales";
+  const canEdit = Boolean(
+    auth && canManageRecord(role, "projects", auth.permissions, auth.recordPermissions, "edit"),
+  );
+  const canDelete = Boolean(
+    auth && canManageRecord(role, "projects", auth.permissions, auth.recordPermissions, "delete"),
+  );
   const [confirmDelete, setConfirmDelete] = useState<string | null>(null);
   const [deletingId, setDeletingId] = useState<string | null>(null);
   const [form, setForm] = useState({
@@ -1426,7 +1435,7 @@ export function ProjectsModule({ role }: { role: AppRole }) {
 
   async function addProject(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (!canEdit) return;
+    if (!canCreate) return;
     setBusy(true);
     setError("");
     setMessage("");
@@ -1510,7 +1519,7 @@ export function ProjectsModule({ role }: { role: AppRole }) {
       />
       {error && <Notice message={error} error />}
       {message && <Notice message={message} />}
-      {canEdit && (
+      {canCreate && (
         <form
           onSubmit={addProject}
           className="mb-6 rounded-xl border border-border bg-card p-4 sm:p-5"
@@ -1774,6 +1783,10 @@ const adminUserSchema = z.object({
   role: z.enum(appRoles).nullable(),
   requested_role: z.enum(appRoles).nullable().optional(),
   permissions: z.record(z.enum(portalModules), z.boolean()),
+  recordPermissions: z.record(
+    z.enum(portalModules),
+    z.object({ edit: z.boolean(), delete: z.boolean() }),
+  ),
 });
 const usersResponseSchema = z.object({ users: z.array(adminUserSchema) });
 type ManagedUser = z.infer<typeof adminUserSchema>;
@@ -1797,6 +1810,9 @@ export function UsersModule({
   const [editRole, setEditRole] = useState<AppRole>("sales");
   const [editPermissions, setEditPermissions] = useState<ModulePermissions>(
     defaultModulePermissions("sales"),
+  );
+  const [editRecordPermissions, setEditRecordPermissions] = useState<RecordPermissions>(
+    defaultRecordPermissions(),
   );
   const [approvalRoles, setApprovalRoles] = useState<Record<string, AppRole>>({});
   const [savingUser, setSavingUser] = useState(false);
@@ -1889,6 +1905,10 @@ export function UsersModule({
     setEditDisplayName(user.display_name);
     setEditRole(user.role ?? "sales");
     setEditPermissions(normalizeModulePermissions(user.role, user.permissions));
+    setEditRecordPermissions({
+      ...defaultRecordPermissions(),
+      ...user.recordPermissions,
+    });
     setError("");
     setMessage("");
   }
@@ -1905,6 +1925,7 @@ export function UsersModule({
         displayName: editDisplayName,
         role: editRole,
         permissions: editPermissions,
+        recordPermissions: editRecordPermissions,
         action: editingUser.role === null ? "approve" : undefined,
       });
       setEditingUser(null);
@@ -2213,7 +2234,7 @@ export function UsersModule({
             role="dialog"
             aria-modal="true"
             aria-labelledby="edit-user-title"
-            className="w-full max-w-md rounded-2xl border border-border bg-card p-5 shadow-xl max-h-[85dvh] overflow-y-auto"
+            className="w-full max-w-2xl rounded-2xl border border-border bg-card p-5 shadow-xl max-h-[85dvh] overflow-y-auto"
           >
             <div className="mb-5 flex items-center justify-between gap-3">
               <div>
@@ -2254,6 +2275,13 @@ export function UsersModule({
                       const next = { ...current };
                       for (const module of portalModules) {
                         if (!allowed[module]) next[module] = false;
+                      }
+                      return next;
+                    });
+                    setEditRecordPermissions((current) => {
+                      const next = { ...current };
+                      for (const module of portalModules) {
+                        if (!allowed[module]) next[module] = { edit: false, delete: false };
                       }
                       return next;
                     });
@@ -2299,6 +2327,65 @@ export function UsersModule({
                     );
                   })}
                 </div>
+              </fieldset>
+              <fieldset className="space-y-3 rounded-lg border p-3">
+                <legend className="px-1 text-sm font-semibold">مجوز ویرایش و حذف اطلاعات</legend>
+                <p className="text-xs leading-5 text-muted-foreground">
+                  فقط مدیر می‌تواند این مجوزها را تغییر دهد. دسترسی هر نفر در هر بخش جداگانه ذخیره می‌شود.
+                </p>
+                <div className="space-y-3">
+                  {portalModules.map((module) => {
+                    const moduleAllowed =
+                      editRole === "admin" ||
+                      (canAccessModule(editRole, module) && editPermissions[module]);
+                    const disabled =
+                      !moduleAllowed ||
+                      editRole === "admin" ||
+                      editingUser.user_id === auth.userId ||
+                      savingUser;
+                    return (
+                      <div
+                        key={module}
+                        className="grid grid-cols-[minmax(0,1fr)_auto_auto] items-center gap-3 border-b border-border/60 pb-2 last:border-0 last:pb-0"
+                      >
+                        <span className="text-sm font-medium">{moduleLabels[module]}</span>
+                        <label className="flex items-center gap-2 text-xs">
+                          <input
+                            type="checkbox"
+                            checked={editRole === "admin" || editRecordPermissions[module].edit}
+                            disabled={disabled}
+                            onChange={(event) =>
+                              setEditRecordPermissions((current) => ({
+                                ...current,
+                                [module]: { ...current[module], edit: event.target.checked },
+                              }))
+                            }
+                            className="size-4 accent-primary"
+                          />
+                          ویرایش
+                        </label>
+                        <label className="flex items-center gap-2 text-xs">
+                          <input
+                            type="checkbox"
+                            checked={editRole === "admin" || editRecordPermissions[module].delete}
+                            disabled={disabled}
+                            onChange={(event) =>
+                              setEditRecordPermissions((current) => ({
+                                ...current,
+                                [module]: { ...current[module], delete: event.target.checked },
+                              }))
+                            }
+                            className="size-4 accent-primary"
+                          />
+                          حذف
+                        </label>
+                      </div>
+                    );
+                  })}
+                </div>
+                {editingUser.user_id === auth.userId && (
+                  <p className="text-xs text-muted-foreground">مجوزهای مدیر ارشد همیشه کامل است و قابل تغییر نیست.</p>
+                )}
               </fieldset>
               <div className="flex justify-end gap-2 pt-2">
                 <Button type="button" variant="outline" disabled={savingUser} onClick={() => setEditingUser(null)}>

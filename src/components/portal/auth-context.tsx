@@ -1,5 +1,5 @@
 import { createContext, useContext, type ReactNode } from "react";
-import type { AppRole, ModulePermissions } from "@/integrations/supabase/roles";
+import type { AppRole, ModulePermissions, RecordPermissions } from "@/integrations/supabase/roles";
 
 export type PortalAuth = {
   userId: string;
@@ -7,6 +7,7 @@ export type PortalAuth = {
   displayName: string;
   role: AppRole;
   permissions: ModulePermissions;
+  recordPermissions: RecordPermissions;
   profilePhoto?: string;
 };
 

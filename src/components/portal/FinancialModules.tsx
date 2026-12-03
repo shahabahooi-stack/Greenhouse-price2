@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState, type FormEvent } from "react";
-import { Banknote, Plus } from "lucide-react";
+import { Banknote, Pencil, Plus, Save, Trash2, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { FaDateInput } from "@/components/ui/fa-date-input";
 import { Input } from "@/components/ui/input";
@@ -37,10 +37,20 @@ function Notice({ children, error = false }: { children: string; error?: boolean
   );
 }
 
-export function FinancialModules({ projectId }: { projectId: string }) {
+export function FinancialModules({
+  projectId,
+  canEdit,
+  canDelete,
+}: {
+  projectId: string;
+  canEdit: boolean;
+  canDelete: boolean;
+}) {
   const [projects, setProjects] = useState<Project[]>([]);
   const [contracts, setContracts] = useState<Contract[]>([]);
   const [milestones, setMilestones] = useState<Milestone[]>([]);
+  const [editingContract, setEditingContract] = useState<Contract | null>(null);
+  const [editingMilestone, setEditingMilestone] = useState<Milestone | null>(null);
   const [contractTotal, setContractTotal] = useState("");
   const [proformaNumber, setProformaNumber] = useState("");
   const [contractNotes, setContractNotes] = useState("");
@@ -231,6 +241,7 @@ export function FinancialModules({ projectId }: { projectId: string }) {
   }
 
   async function changeStatus(milestone: Milestone, status: Milestone["status"]) {
+    if (!canEdit) return;
     setError("");
     const { error: updateError } = await supabase
       .from("payment_milestones")
@@ -246,6 +257,129 @@ export function FinancialModules({ projectId }: { projectId: string }) {
       setError("تغییر وضعیت پرداخت ذخیره نشد.");
     } else {
       await load();
+    }
+  }
+
+  async function saveContractEdit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const draft = editingContract;
+    if (!draft || !canEdit) return;
+    setBusy(true);
+    setError("");
+    setMessage("");
+    try {
+      const { data: updated, error: updateError } = await supabase
+        .from("project_contracts")
+        .update({
+          proforma_number: draft.proforma_number.trim(),
+          notes: draft.notes.trim(),
+          status: draft.status,
+          updated_at: new Date().toISOString(),
+        })
+        .eq("id", draft.id)
+        .select("id")
+        .maybeSingle();
+      if (updateError || !updated) {
+        console.error("Unable to edit a project contract.", updateError);
+        setError("ویرایش قرارداد انجام نشد؛ مجوز مدیر را بررسی کنید.");
+        return;
+      }
+      setEditingContract(null);
+      setMessage("قرارداد ویرایش شد.");
+      await load();
+    } catch (cause) {
+      console.error("Unable to edit a project contract.", cause);
+      setError("ویرایش قرارداد انجام نشد؛ اتصال را بررسی کنید.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function deleteContract(id: string) {
+    if (!canDelete || !window.confirm("آیا از حذف قطعی این قرارداد و مراحل پرداخت آن مطمئن هستید؟")) return;
+    setBusy(true);
+    setError("");
+    setMessage("");
+    try {
+      const { error: deleteError } = await supabase.from("project_contracts").delete().eq("id", id);
+      if (deleteError) {
+        console.error("Unable to delete a project contract.", deleteError);
+        setError("حذف قرارداد انجام نشد؛ ابتدا اسناد وابسته را بررسی کنید.");
+        return;
+      }
+      if (editingContract?.id === id) setEditingContract(null);
+      setMessage("قرارداد حذف شد.");
+      await load();
+    } catch (cause) {
+      console.error("Unable to delete a project contract.", cause);
+      setError("حذف قرارداد انجام نشد؛ اتصال را بررسی کنید.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function saveMilestoneEdit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const draft = editingMilestone;
+    if (!draft || !canEdit) return;
+    const amount = Number(normalizeDateDigits(String(draft.amount)));
+    if (!draft.title.trim() || !Number.isFinite(amount) || amount <= 0 || !draft.due_date) {
+      setError("شرح، مبلغ و سررسید معتبر برای قسط یا چک لازم است.");
+      return;
+    }
+    setBusy(true);
+    setError("");
+    setMessage("");
+    try {
+      const { data: updated, error: updateError } = await supabase
+        .from("payment_milestones")
+        .update({
+          title: draft.title.trim(),
+          amount: Math.round(amount),
+          due_date: draft.due_date,
+          sayad_number: draft.sayad_number?.trim() || null,
+          check_number: draft.check_number?.trim() || "",
+          updated_at: new Date().toISOString(),
+        })
+        .eq("id", draft.id)
+        .select("id")
+        .maybeSingle();
+      if (updateError || !updated) {
+        console.error("Unable to edit a payment milestone.", updateError);
+        setError("ویرایش قسط یا چک انجام نشد؛ مجوز مدیر را بررسی کنید.");
+        return;
+      }
+      setEditingMilestone(null);
+      setMessage("قسط یا چک ویرایش شد.");
+      await load();
+    } catch (cause) {
+      console.error("Unable to edit a payment milestone.", cause);
+      setError("ویرایش قسط یا چک انجام نشد؛ اتصال را بررسی کنید.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function deleteMilestone(id: string) {
+    if (!canDelete || !window.confirm("آیا از حذف قطعی این قسط یا چک مطمئن هستید؟")) return;
+    setBusy(true);
+    setError("");
+    setMessage("");
+    try {
+      const { error: deleteError } = await supabase.from("payment_milestones").delete().eq("id", id);
+      if (deleteError) {
+        console.error("Unable to delete a payment milestone.", deleteError);
+        setError("حذف قسط یا چک انجام نشد؛ دسترسی را بررسی کنید.");
+        return;
+      }
+      if (editingMilestone?.id === id) setEditingMilestone(null);
+      setMessage("قسط یا چک حذف شد.");
+      await load();
+    } catch (cause) {
+      console.error("Unable to delete a payment milestone.", cause);
+      setError("حذف قسط یا چک انجام نشد؛ اتصال را بررسی کنید.");
+    } finally {
+      setBusy(false);
     }
   }
 
@@ -466,6 +600,7 @@ export function FinancialModules({ projectId }: { projectId: string }) {
                     aria-label={`وضعیت قرارداد ${contract.proforma_number}`}
                     value={contract.status}
                     onChange={(event) => void changeContractStatus(contract, event.target.value)}
+                    disabled={!canEdit || busy}
                     className="mt-1 h-8 rounded-md border border-input bg-background px-2 text-sm"
                   >
                     <option value="draft">پیش‌نویس</option>
@@ -474,43 +609,203 @@ export function FinancialModules({ projectId }: { projectId: string }) {
                     <option value="cancelled">لغوشده</option>
                   </select>
                 </div>
+                <div className="flex gap-2">
+                  {canEdit && (
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="outline"
+                      disabled={busy || (editingContract !== null && editingContract.id !== contract.id)}
+                      onClick={() =>
+                        setEditingContract((current) =>
+                          current?.id === contract.id ? null : { ...contract },
+                        )
+                      }
+                    >
+                      <Pencil className="size-4" /> ویرایش
+                    </Button>
+                  )}
+                  {canDelete && (
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="destructive"
+                      disabled={busy}
+                      onClick={() => void deleteContract(contract.id)}
+                    >
+                      <Trash2 className="size-4" /> حذف
+                    </Button>
+                  )}
+                </div>
               </header>
+              {editingContract?.id === contract.id && (
+                <form onSubmit={(event) => void saveContractEdit(event)} className="grid gap-2 sm:grid-cols-2">
+                  <Input
+                    value={editingContract.proforma_number}
+                    maxLength={60}
+                    placeholder="شماره پیش‌فاکتور"
+                    onChange={(event) =>
+                      setEditingContract((current) =>
+                        current ? { ...current, proforma_number: event.target.value } : current,
+                      )
+                    }
+                  />
+                  <Input
+                    className="sm:col-span-2"
+                    value={editingContract.notes}
+                    maxLength={2000}
+                    placeholder="یادداشت قرارداد"
+                    onChange={(event) =>
+                      setEditingContract((current) =>
+                        current ? { ...current, notes: event.target.value } : current,
+                      )
+                    }
+                  />
+                  <div className="flex gap-2 sm:col-span-2">
+                    <Button type="submit" size="sm" disabled={busy}>
+                      <Save className="size-4" /> ذخیره تغییرات
+                    </Button>
+                    <Button type="button" size="sm" variant="outline" disabled={busy} onClick={() => setEditingContract(null)}>
+                      <X className="size-4" /> انصراف
+                    </Button>
+                  </div>
+                </form>
+              )}
               <div className="divide-y">
                 {milestones
                   .filter((milestone) => milestone.contract_id === contract.id)
-                  .map((milestone) => (
-                    <div
-                      key={milestone.id}
-                      className="grid gap-2 py-3 text-sm sm:grid-cols-[minmax(0,1fr)_auto_auto]"
-                    >
-                      <div>
-                        <p className="font-semibold">{milestone.title}</p>
-                        <p className="text-xs text-muted-foreground">
-                          {milestone.percentage === null
-                            ? "چک دریافتی"
-                            : `${fa(milestone.percentage, 2)}٪`}
-                          {" · "}
-                          {milestone.due_date
-                            ? formatPersianDate(milestone.due_date)
-                            : "بدون سررسید"}
-                          {milestone.sayad_number ? ` · صیادی ${milestone.sayad_number}` : ""}
-                        </p>
-                      </div>
-                      <p className="font-semibold">{fa(milestone.amount)} ریال</p>
-                      <select
-                        aria-label={`وضعیت ${milestone.title}`}
-                        value={milestone.status}
-                        onChange={(event) =>
-                          void changeStatus(milestone, event.target.value as Milestone["status"])
-                        }
-                        className="h-9 rounded-md border border-input bg-background px-2"
+                  .map((milestone) =>
+                    editingMilestone?.id === milestone.id ? (
+                      <form
+                        key={milestone.id}
+                        onSubmit={(event) => void saveMilestoneEdit(event)}
+                        className="grid gap-2 py-3 sm:grid-cols-2"
                       >
-                        <option value="pending">در انتظار</option>
-                        <option value="paid">پاس‌شده</option>
-                        <option value="bounced">برگشتی</option>
-                      </select>
-                    </div>
-                  ))}
+                        <Input
+                          value={editingMilestone.title}
+                          maxLength={200}
+                          placeholder="شرح قسط یا چک"
+                          onChange={(event) =>
+                            setEditingMilestone((current) =>
+                              current ? { ...current, title: event.target.value } : current,
+                            )
+                          }
+                        />
+                        <Input
+                          type="number"
+                          min="1"
+                          value={String(editingMilestone.amount)}
+                          placeholder="مبلغ (ریال)"
+                          onChange={(event) =>
+                            setEditingMilestone((current) =>
+                              current ? { ...current, amount: Number(event.target.value) } : current,
+                            )
+                          }
+                        />
+                        <FaDateInput
+                          value={editingMilestone.due_date ?? ""}
+                          ariaLabel="سررسید قسط یا چک"
+                          onChange={(due_date) =>
+                            setEditingMilestone((current) =>
+                              current ? { ...current, due_date: due_date || null } : current,
+                            )
+                          }
+                        />
+                        <Input
+                          value={editingMilestone.sayad_number ?? ""}
+                          maxLength={16}
+                          placeholder="شناسه صیادی"
+                          onChange={(event) =>
+                            setEditingMilestone((current) =>
+                              current
+                                ? { ...current, sayad_number: event.target.value || null }
+                                : current,
+                            )
+                          }
+                        />
+                        <Input
+                          value={editingMilestone.check_number}
+                          maxLength={100}
+                          placeholder="شماره چک"
+                          onChange={(event) =>
+                            setEditingMilestone((current) =>
+                              current ? { ...current, check_number: event.target.value } : current,
+                            )
+                          }
+                        />
+                        <div className="flex gap-2">
+                          <Button type="submit" size="sm" disabled={busy}>
+                            <Save className="size-4" /> ذخیره
+                          </Button>
+                          <Button type="button" size="sm" variant="outline" disabled={busy} onClick={() => setEditingMilestone(null)}>
+                            <X className="size-4" /> انصراف
+                          </Button>
+                        </div>
+                      </form>
+                    ) : (
+                      <div
+                        key={milestone.id}
+                        className="grid gap-2 py-3 text-sm sm:grid-cols-[minmax(0,1fr)_auto_auto_auto]"
+                      >
+                        <div>
+                          <p className="font-semibold">{milestone.title}</p>
+                          <p className="text-xs text-muted-foreground">
+                            {milestone.percentage === null
+                              ? "چک دریافتی"
+                              : `${fa(milestone.percentage, 2)}٪`}
+                            {" · "}
+                            {milestone.due_date
+                              ? formatPersianDate(milestone.due_date)
+                              : "بدون سررسید"}
+                            {milestone.sayad_number ? ` · صیادی ${milestone.sayad_number}` : ""}
+                          </p>
+                        </div>
+                        <p className="font-semibold">{fa(milestone.amount)} ریال</p>
+                        <select
+                          aria-label={`وضعیت ${milestone.title}`}
+                          value={milestone.status}
+                          disabled={!canEdit || busy}
+                          onChange={(event) =>
+                            void changeStatus(milestone, event.target.value as Milestone["status"])
+                          }
+                          className="h-9 rounded-md border border-input bg-background px-2"
+                        >
+                          <option value="pending">در انتظار</option>
+                          <option value="paid">پاس‌شده</option>
+                          <option value="bounced">برگشتی</option>
+                        </select>
+                        <div className="flex gap-1">
+                          {canEdit && (
+                            <Button
+                              type="button"
+                              size="sm"
+                              variant="outline"
+                              disabled={busy || (editingMilestone !== null && editingMilestone.id !== milestone.id)}
+                              onClick={() =>
+                                setEditingMilestone((current) =>
+                                  current?.id === milestone.id ? null : { ...milestone },
+                                )
+                              }
+                            >
+                              <Pencil className="size-4" /> ویرایش
+                            </Button>
+                          )}
+                          {canDelete && (
+                            <Button
+                              type="button"
+                              size="sm"
+                              variant="ghost"
+                              className="text-destructive hover:bg-destructive/10 hover:text-destructive"
+                              disabled={busy}
+                              onClick={() => void deleteMilestone(milestone.id)}
+                            >
+                              <Trash2 className="size-4" /> حذف
+                            </Button>
+                          )}
+                        </div>
+                      </div>
+                    ),
+                  )}
               </div>
             </article>
           ))
@@ -520,7 +815,7 @@ export function FinancialModules({ projectId }: { projectId: string }) {
   );
 
   async function changeContractStatus(contract: Contract, status: string) {
-    if (!["draft", "active", "completed", "cancelled"].includes(status)) return;
+    if (!canEdit || !["draft", "active", "completed", "cancelled"].includes(status)) return;
     setError("");
     const { error: updateError } = await supabase
       .from("project_contracts")

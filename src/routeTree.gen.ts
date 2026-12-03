@@ -19,6 +19,7 @@ import { Route as ApiAiReviewRouteImport } from './routes/api.ai-review'
 import { Route as ApiLoginRouteImport } from './routes/api.login'
 import { Route as ApiProjectLocationRouteImport } from './routes/api.project-location'
 import { Route as DotlovableOauthConsentRouteImport } from './routes/[.]lovable.oauth.consent'
+import { Route as ApiAdminTransactionsRouteImport } from './routes/api/admin/transactions'
 import { Route as ApiAdminUsersRouteImport } from './routes/api.admin.users'
 import { Route as ApiPublicStorageRouteImport } from './routes/api/public/storage'
 
@@ -73,6 +74,11 @@ const DotlovableOauthConsentRoute = DotlovableOauthConsentRouteImport.update({
   path: '/.lovable/oauth/consent',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiAdminTransactionsRoute = ApiAdminTransactionsRouteImport.update({
+  id: '/api/admin/transactions',
+  path: '/api/admin/transactions',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiAdminUsersRoute = ApiAdminUsersRouteImport.update({
   id: '/api/admin/users',
   path: '/api/admin/users',
@@ -95,6 +101,7 @@ export interface FileRoutesByFullPath {
   '/api/login': typeof ApiLoginRoute
   '/api/project-location': typeof ApiProjectLocationRoute
   '/.lovable/oauth/consent': typeof DotlovableOauthConsentRoute
+  '/api/admin/transactions': typeof ApiAdminTransactionsRoute
   '/api/admin/users': typeof ApiAdminUsersRoute
   '/api/public/storage': typeof ApiPublicStorageRoute
 }
@@ -109,6 +116,7 @@ export interface FileRoutesByTo {
   '/api/login': typeof ApiLoginRoute
   '/api/project-location': typeof ApiProjectLocationRoute
   '/.lovable/oauth/consent': typeof DotlovableOauthConsentRoute
+  '/api/admin/transactions': typeof ApiAdminTransactionsRoute
   '/api/admin/users': typeof ApiAdminUsersRoute
   '/api/public/storage': typeof ApiPublicStorageRoute
 }
@@ -124,6 +132,7 @@ export interface FileRoutesById {
   '/api/login': typeof ApiLoginRoute
   '/api/project-location': typeof ApiProjectLocationRoute
   '/.lovable/oauth/consent': typeof DotlovableOauthConsentRoute
+  '/api/admin/transactions': typeof ApiAdminTransactionsRoute
   '/api/admin/users': typeof ApiAdminUsersRoute
   '/api/public/storage': typeof ApiPublicStorageRoute
 }
@@ -140,6 +149,7 @@ export interface FileRouteTypes {
     | '/api/login'
     | '/api/project-location'
     | '/.lovable/oauth/consent'
+    | '/api/admin/transactions'
     | '/api/admin/users'
     | '/api/public/storage'
   fileRoutesByTo: FileRoutesByTo
@@ -154,6 +164,7 @@ export interface FileRouteTypes {
     | '/api/login'
     | '/api/project-location'
     | '/.lovable/oauth/consent'
+    | '/api/admin/transactions'
     | '/api/admin/users'
     | '/api/public/storage'
   id:
@@ -168,6 +179,7 @@ export interface FileRouteTypes {
     | '/api/login'
     | '/api/project-location'
     | '/.lovable/oauth/consent'
+    | '/api/admin/transactions'
     | '/api/admin/users'
     | '/api/public/storage'
   fileRoutesById: FileRoutesById
@@ -183,6 +195,7 @@ export interface RootRouteChildren {
   ApiLoginRoute: typeof ApiLoginRoute
   ApiProjectLocationRoute: typeof ApiProjectLocationRoute
   DotlovableOauthConsentRoute: typeof DotlovableOauthConsentRoute
+  ApiAdminTransactionsRoute: typeof ApiAdminTransactionsRoute
   ApiAdminUsersRoute: typeof ApiAdminUsersRoute
   ApiPublicStorageRoute: typeof ApiPublicStorageRoute
 }
@@ -259,6 +272,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof DotlovableOauthConsentRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/admin/transactions': {
+      id: '/api/admin/transactions'
+      path: '/api/admin/transactions'
+      fullPath: '/api/admin/transactions'
+      preLoaderRoute: typeof ApiAdminTransactionsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/admin/users': {
       id: '/api/admin/users'
       path: '/api/admin/users'
@@ -288,6 +308,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiLoginRoute: ApiLoginRoute,
   ApiProjectLocationRoute: ApiProjectLocationRoute,
   DotlovableOauthConsentRoute: DotlovableOauthConsentRoute,
+  ApiAdminTransactionsRoute: ApiAdminTransactionsRoute,
   ApiAdminUsersRoute: ApiAdminUsersRoute,
   ApiPublicStorageRoute: ApiPublicStorageRoute,
 }

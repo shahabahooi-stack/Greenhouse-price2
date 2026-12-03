@@ -6,6 +6,7 @@ import {
   appRoles,
   canAccessModule,
   defaultModulePermissions,
+  defaultRecordPermissions,
   isAccessModule,
   normalizeModulePermissions,
   portalModules,
@@ -39,6 +40,12 @@ const updateUserSchema = z.object({
   role: z.enum(appRoles).optional(),
   displayName: z.string().trim().min(1).max(100).optional(),
   permissions: z.record(z.enum(portalModules), z.boolean()).optional(),
+  recordPermissions: z
+    .record(
+      z.enum(portalModules),
+      z.object({ edit: z.boolean(), delete: z.boolean() }),
+    )
+    .optional(),
   action: z.enum(["approve", "reset_password", "suspend", "activate"]).optional(),
 });
 const deleteUserSchema = z.object({ userId: z.string().uuid() });
@@ -311,7 +318,9 @@ export async function handleAdminUsers(request: Request) {
           .select("user_id,email,username,display_name,created_at,status,avatar_path")
           .order("created_at", { ascending: false }),
         supabaseAdmin.from("user_roles").select("user_id,role"),
-        supabaseAdmin.from("user_module_permissions").select("user_id,module,allowed"),
+        supabaseAdmin
+          .from("user_module_permissions")
+          .select("user_id,module,allowed,can_edit,can_delete"),
       ]);
     if (profileError || rolesError || permissionError) {
       console.error(
@@ -321,10 +330,21 @@ export async function handleAdminUsers(request: Request) {
       return json({ error: "فهرست کاربران بارگیری نشد." }, 503);
     }
     const roleByUser = new Map(roles.map((item) => [item.user_id, item.role]));
-    const permissionsByUser = new Map<string, Map<string, boolean>>();
+    const permissionsByUser = new Map<
+      string,
+      Map<string, { allowed: boolean; can_edit: boolean; can_delete: boolean }>
+    >();
     for (const permission of permissionRows ?? []) {
-      const current = permissionsByUser.get(permission.user_id) ?? new Map<string, boolean>();
-      if (isAccessModule(permission.module)) current.set(permission.module, permission.allowed);
+      const current =
+        permissionsByUser.get(permission.user_id) ??
+        new Map<string, { allowed: boolean; can_edit: boolean; can_delete: boolean }>();
+      if (isAccessModule(permission.module)) {
+        current.set(permission.module, {
+          allowed: permission.allowed,
+          can_edit: permission.can_edit,
+          can_delete: permission.can_delete,
+        });
+      }
       permissionsByUser.set(permission.user_id, current);
     }
     const users: {
@@ -338,26 +358,32 @@ export async function handleAdminUsers(request: Request) {
       role: AppRole | null;
       requested_role: AppRole | null;
       permissions: ReturnType<typeof defaultModulePermissions>;
-    }[] = profiles.map((profile) => ({
-      ...profile,
-      status: z.enum(["active", "suspended"]).parse(profile.status),
-      role: roleByUser.get(profile.user_id) ?? null,
-      requested_role: null,
-      permissions: (() => {
-        const role = roleByUser.get(profile.user_id) ?? null;
-        const permissions = defaultModulePermissions(role);
-        const saved = permissionsByUser.get(profile.user_id);
-        if (saved && role !== "admin") {
-          for (const module of portalModules) {
-            const allowed = saved.get(module);
-            if (allowed !== undefined) {
-              permissions[module] = allowed && canAccessModule(role, module);
-            }
-          }
+      recordPermissions: ReturnType<typeof defaultRecordPermissions>;
+    }[] = profiles.map((profile) => {
+      const role = roleByUser.get(profile.user_id) ?? null;
+      const permissions = defaultModulePermissions(role);
+      const recordPermissions = defaultRecordPermissions();
+      const saved = permissionsByUser.get(profile.user_id);
+      if (saved && role !== "admin") {
+        for (const module of portalModules) {
+          const row = saved.get(module);
+          if (!row) continue;
+          permissions[module] = row.allowed && canAccessModule(role, module);
+          recordPermissions[module] = {
+            edit: row.can_edit && permissions[module],
+            delete: row.can_delete && permissions[module],
+          };
         }
-        return permissions;
-      })(),
-    }));
+      }
+      return {
+        ...profile,
+        status: z.enum(["active", "suspended"]).parse(profile.status),
+        role,
+        requested_role: null,
+        permissions,
+        recordPermissions,
+      };
+    });
     const pendingUsers = users.filter((user) => user.role === null);
     const pendingMetadata = await Promise.all(
       pendingUsers.map(async (user) => {
@@ -402,7 +428,7 @@ export async function handleAdminUsers(request: Request) {
     }
     const parsed = updateUserSchema.safeParse(payload);
     if (!parsed.success) return json({ error: "کاربر، نام، نقش یا دسترسی معتبر نیست." }, 400);
-    const { userId, role, displayName, permissions, action } = parsed.data;
+    const { userId, role, displayName, permissions, recordPermissions, action } = parsed.data;
     if (action === "reset_password") {
       const { data: profile, error: profileError } = await supabaseAdmin
         .from("profiles")
@@ -466,7 +492,7 @@ export async function handleAdminUsers(request: Request) {
       return json({ success: true });
     }
 
-    if (!role && !displayName && !permissions) {
+    if (!role && !displayName && !permissions && !recordPermissions) {
       return json({ error: "برای ویرایش، نام، نقش یا دسترسی کاربر را مشخص کنید." }, 400);
     }
     if (userId === authorization.user.id && role && role !== "admin") {
@@ -525,13 +551,28 @@ export async function handleAdminUsers(request: Request) {
         return json({ error: "حساب تأییدشده فعال نشد." }, 503);
       }
     }
-    if (permissions) {
-      const effectiveRole = role ?? target?.role ?? null;
-      const normalizedPermissions = normalizeModulePermissions(effectiveRole, permissions);
+    const effectiveRole = role ?? target?.role ?? null;
+    const normalizedPermissions = normalizeModulePermissions(
+      effectiveRole,
+      permissions ?? defaultModulePermissions(effectiveRole),
+    );
+    const normalizedRecordPermissions = defaultRecordPermissions();
+    if (recordPermissions && effectiveRole !== "admin") {
+      for (const module of portalModules) {
+        const moduleRecordPermissions = recordPermissions[module] ?? { edit: false, delete: false };
+        normalizedRecordPermissions[module] = {
+          edit: normalizedPermissions[module] && moduleRecordPermissions.edit,
+          delete: normalizedPermissions[module] && moduleRecordPermissions.delete,
+        };
+      }
+    }
+    if (permissions || recordPermissions) {
       const rows = portalModules.map((module) => ({
         user_id: userId,
         module,
         allowed: normalizedPermissions[module],
+        can_edit: normalizedRecordPermissions[module].edit,
+        can_delete: normalizedRecordPermissions[module].delete,
         updated_at: new Date().toISOString(),
       }));
       const { error: permissionWriteError } = await supabaseAdmin
@@ -555,6 +596,15 @@ export async function handleAdminUsers(request: Request) {
                 (role ?? target?.role) === "admin" ||
                 (permissions[module] &&
                   canAccessModule(role ?? target?.role ?? null, module)),
+            })),
+          }
+        : {}),
+      ...(recordPermissions
+        ? {
+            record_permissions: portalModules.map((module) => ({
+              module,
+              edit: normalizedPermissions[module] && normalizedRecordPermissions[module].edit,
+              delete: normalizedPermissions[module] && normalizedRecordPermissions[module].delete,
             })),
           }
         : {}),

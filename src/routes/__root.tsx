@@ -17,7 +17,11 @@ import { registerAppServiceWorker } from "../lib/pwa-register";
 import { supabase } from "@/integrations/supabase/client";
 import { PortalAuthProvider, type PortalAuth } from "@/components/portal/auth-context";
 import { CustomCursor } from "@/components/CustomCursor";
-import { defaultModulePermissions, isAccessModule } from "@/integrations/supabase/roles";
+import {
+  defaultModulePermissions,
+  defaultRecordPermissions,
+  isAccessModule,
+} from "@/integrations/supabase/roles";
 
 function NotFoundComponent() {
   return (
@@ -134,15 +138,22 @@ export const Route = createRootRouteWithContext<{
 
     const { data: permissionRows, error: permissionError } = await supabase
       .from("user_module_permissions")
-      .select("module,allowed")
+      .select("module,allowed,can_edit,can_delete")
       .eq("user_id", sessionData.session.user.id);
     if (permissionError) {
       console.error("Unable to read the current user's module permissions.", permissionError);
       throw new Error("دسترسی‌های سامانه بارگیری نشد؛ صفحه را تازه‌سازی کنید.");
     }
     const permissions = defaultModulePermissions(assignment.role);
+    const recordPermissions = defaultRecordPermissions();
     for (const permission of permissionRows ?? []) {
-      if (isAccessModule(permission.module)) permissions[permission.module] = permission.allowed;
+      if (isAccessModule(permission.module)) {
+        permissions[permission.module] = permission.allowed;
+        recordPermissions[permission.module] = {
+          edit: permission.can_edit,
+          delete: permission.can_delete,
+        };
+      }
     }
 
     const legacyPhoto = sessionData.session.user.user_metadata?.["profile_photo"];
@@ -166,6 +177,7 @@ export const Route = createRootRouteWithContext<{
         displayName: profile?.display_name || sessionData.session.user.email || "",
         role: assignment.role,
         permissions,
+        recordPermissions,
         profilePhoto,
       },
     };

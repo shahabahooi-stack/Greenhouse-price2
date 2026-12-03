@@ -3,6 +3,7 @@ import { FilePlus2, Filter, GitBranch, Pencil, Printer, Save, Search } from "luc
 import { Button } from "@/components/ui/button";
 import { FaDateInput } from "@/components/ui/fa-date-input";
 import type { PortalAuth } from "@/components/portal/auth-context";
+import { canManageRecord } from "@/integrations/supabase/roles";
 import {
   buildChainSummary,
   buildReferralTree,
@@ -90,10 +91,16 @@ export function LettersWorkspace({ auth, data, nameOf, refresh, setError }: Prop
 
   const canCreate = canDo(data.permissions, auth.role, "letters.create");
   const selected = data.letters.find((letter) => letter.id === selectedId) ?? null;
-  /* هر کس اشتباه ثبت خودش را حذف می‌کند؛ مدیر همهٔ نامه‌ها را */
-  const canDelete = (owner: string | null | undefined) => auth.role === "admin" || owner === auth.userId;
+  const canDelete = canManageRecord(
+    auth.role,
+    "workdesk",
+    auth.permissions,
+    auth.recordPermissions,
+    "delete",
+  );
 
   const removeLetter = async (letter: LetterRow) => {
+    if (!canDelete) return;
     try {
       await deleteRecord("official_letters", letter.id);
       setSelectedId(null);
@@ -217,7 +224,7 @@ export function LettersWorkspace({ auth, data, nameOf, refresh, setError }: Prop
                       </td>
                       <td className="hidden whitespace-nowrap px-3 py-2 text-[11px] md:table-cell">{faDate(letter.letter_date || letter.created_at)}</td>
                       <td className="px-1 py-2" onClick={(event) => event.stopPropagation()}>
-                        {canDelete(letter.created_by) && (
+                        {canDelete && (
                           <DeleteButton
                             label="حذف نامه"
                             onConfirm={async () => {
@@ -256,7 +263,7 @@ export function LettersWorkspace({ auth, data, nameOf, refresh, setError }: Prop
           subtitle={`شماره ${selected.letter_number} · ${letterKindLabels[selected.letter_kind]} · ${letterStatusLabels[selected.status]}`}
           footer={
             <>
-              {canDelete(selected.created_by) && (
+              {canDelete && (
                 <DeleteButton
                   label="حذف نامه"
                   onConfirm={async () => {
@@ -512,7 +519,20 @@ function LetterDetail({
   const [summaryDraft, setSummaryDraft] = useState(summary?.body ?? "");
   const [summaryTouched, setSummaryTouched] = useState(false);
   const [editing, setEditing] = useState(false);
-  const canEdit = auth.role === "admin" || letter.created_by === auth.userId;
+  const canEdit = canManageRecord(
+    auth.role,
+    "workdesk",
+    auth.permissions,
+    auth.recordPermissions,
+    "edit",
+  );
+  const canDeleteRecords = canManageRecord(
+    auth.role,
+    "workdesk",
+    auth.permissions,
+    auth.recordPermissions,
+    "delete",
+  );
 
   const canRefer = canDo(data.permissions, auth.role, "letters.refer");
   const canResult = canDo(data.permissions, auth.role, "results.create");
@@ -676,7 +696,7 @@ function LetterDetail({
                   size="sm"
                   variant="outline"
                   className="h-7 rounded-lg text-[11px]"
-                  disabled={busy}
+                  disabled={busy || !canEdit}
                   onClick={() =>
                     void run(
                       () => updateReferral(referral.id, { status: "read", read_at: new Date().toISOString() }),
@@ -706,7 +726,7 @@ function LetterDetail({
                     {resultKindLabels[result.kind]} · {faDate(result.happened_at)}
                     {result.created_entity_label && <span className="mr-2 text-muted-foreground">← {result.created_entity_label}</span>}
                   </p>
-                  {(auth.role === "admin" || result.created_by === auth.userId) && (
+                  {canDeleteRecords && (
                     <DeleteButton
                       label="حذف نتیجه"
                       busy={busy}
@@ -751,7 +771,7 @@ function LetterDetail({
                       happenedAt: resultDate,
                       documentRef: resultDoc,
                     });
-                    await updateLetter(letter.id, { status: "resolved" });
+                    if (canEdit) await updateLetter(letter.id, { status: "resolved" });
                     setResultBody("");
                     setResultDoc("");
                   }, "ثبت نتیجه انجام نشد.")
@@ -790,7 +810,7 @@ function LetterDetail({
           <Button
             size="sm"
             className="rounded-xl"
-            disabled={busy}
+            disabled={busy || !canEdit}
             onClick={() =>
               void run(
                 () =>
@@ -806,7 +826,7 @@ function LetterDetail({
           >
             ذخیرهٔ خلاصه
           </Button>
-          {summary && (auth.role === "admin" || summary.created_by === auth.userId) && (
+          {canDeleteRecords && summary && (
             <Button
               size="sm"
               variant="ghost"
@@ -837,7 +857,7 @@ function LetterDetail({
                   <p className="text-[11px] font-semibold">
                     {nameOf(comment.created_by)} · {faDateTime(comment.created_at)}
                   </p>
-                  {(auth.role === "admin" || comment.created_by === auth.userId) && (
+                  {canDeleteRecords && (
                     <DeleteButton
                       label="حذف یادداشت"
                       busy={busy}
@@ -873,7 +893,7 @@ function LetterDetail({
           size="sm"
           variant="outline"
           className="rounded-xl"
-          disabled={!!blocker || !canClose || busy}
+          disabled={!!blocker || !canClose || !canEdit || busy}
           title={blocker ?? undefined}
           onClick={() =>
             void run(
@@ -893,7 +913,7 @@ function LetterDetail({
           size="sm"
           variant="outline"
           className="rounded-xl"
-          disabled={!canDo(data.permissions, auth.role, "letters.void") || busy}
+          disabled={!canDo(data.permissions, auth.role, "letters.void") || !canEdit || busy}
           onClick={() =>
             void run(
               () =>
@@ -913,7 +933,7 @@ function LetterDetail({
             size="sm"
             variant="ghost"
             className="rounded-xl"
-            disabled={!canClose || busy}
+            disabled={!canClose || !canEdit || busy}
             onClick={() =>
               void run(
                 () =>

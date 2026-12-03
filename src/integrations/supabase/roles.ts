@@ -32,6 +32,8 @@ export const portalModules = [
 
 export type AccessModule = (typeof portalModules)[number];
 export type ModulePermissions = Record<AccessModule, boolean>;
+export type RecordActionPermissions = { edit: boolean; delete: boolean };
+export type RecordPermissions = Record<AccessModule, RecordActionPermissions>;
 
 export function isAccessModule(value: string): value is AccessModule {
   return portalModules.some((module) => module === value);
@@ -88,6 +90,26 @@ export function defaultModulePermissions(role: AppRole | null): ModulePermission
     permissions[module] = role !== null && moduleAccess[module].includes(role);
   }
   return permissions;
+}
+
+export function defaultRecordPermissions(): RecordPermissions {
+  return Object.fromEntries(
+    portalModules.map((module) => [module, { edit: false, delete: false }]),
+  ) as RecordPermissions;
+}
+
+export function canManageRecord(
+  role: AppRole | null,
+  module: AccessModule,
+  modulePermissions: ModulePermissions | undefined,
+  recordPermissions: RecordPermissions | undefined,
+  action: keyof RecordActionPermissions,
+): boolean {
+  if (role === "admin") return true;
+  return Boolean(
+    canAccessModuleForUser(role, module, modulePermissions) &&
+      recordPermissions?.[module]?.[action],
+  );
 }
 
 export function canAccessModuleForUser(

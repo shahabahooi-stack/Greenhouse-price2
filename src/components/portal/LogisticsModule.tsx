@@ -1,10 +1,12 @@
 import { useCallback, useEffect, useMemo, useState, type FormEvent } from "react";
-import { Printer, Truck } from "lucide-react";
+import { Pencil, Printer, Save, Trash2, Truck, X } from "lucide-react";
 import { z } from "zod";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { supabase } from "@/integrations/supabase/client";
 import type { Database } from "@/integrations/supabase/types";
+import { canManageRecord } from "@/integrations/supabase/roles";
+import { usePortalAuth } from "./auth-context";
 import {
   estimateFreight,
   LOGISTICS_BOM_STORAGE_KEY,
@@ -54,6 +56,13 @@ function readBomSnapshot(): LogisticsBomLine[] {
 }
 
 export function LogisticsModule() {
+  const auth = usePortalAuth();
+  const canEdit = Boolean(
+    auth && canManageRecord(auth.role, "logistics", auth.permissions, auth.recordPermissions, "edit"),
+  );
+  const canDelete = Boolean(
+    auth && canManageRecord(auth.role, "logistics", auth.permissions, auth.recordPermissions, "delete"),
+  );
   const [projects, setProjects] = useState<Project[]>([]);
   const [manifests, setManifests] = useState<Manifest[]>([]);
   const [lines, setLines] = useState<LogisticsBomLine[]>([]);
@@ -61,7 +70,15 @@ export function LogisticsModule() {
   const [projectId, setProjectId] = useState("");
   const [manifestNumber, setManifestNumber] = useState("");
   const [driverName, setDriverName] = useState("");
+  const [vehiclePlate, setVehiclePlate] = useState("");
   const [destination, setDestination] = useState("");
+  const [editingManifest, setEditingManifest] = useState<{
+    id: string;
+    driver_name: string;
+    vehicle_plate: string;
+    destination: string;
+    notes: string;
+  } | null>(null);
   const [notes, setNotes] = useState("");
   const [flatbedLength, setFlatbedLength] = useState<12 | 13.6>(12);
   const [flatbedPayload, setFlatbedPayload] = useState("");
@@ -167,6 +184,7 @@ export function LogisticsModule() {
       khavar_payload_kg: khavarPayload.trim() ? Number(khavarPayload) : null,
       khavar_count: estimate.khavarCount,
       driver_name: driverName.trim(),
+      vehicle_plate: vehiclePlate.trim(),
       destination: destination.trim(),
       notes: notes.trim(),
     });
@@ -180,12 +198,76 @@ export function LogisticsModule() {
     } else {
       setManifestNumber("");
       setDriverName("");
+      setVehiclePlate("");
       setDestination("");
       setNotes("");
       setMessage("حواله و پکینگ‌لیست ثبت شد.");
       await load();
     }
     setBusy(false);
+  }
+
+  async function saveManifestEdit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const draft = editingManifest;
+    if (!draft || !canEdit) return;
+    setBusy(true);
+    setError("");
+    setMessage("");
+    try {
+      const { data: updated, error: updateError } = await supabase
+        .from("shipping_manifests")
+        .update({
+          driver_name: draft.driver_name.trim(),
+          vehicle_plate: draft.vehicle_plate.trim(),
+          destination: draft.destination.trim(),
+          notes: draft.notes.trim(),
+        })
+        .eq("id", draft.id)
+        .select("id")
+        .maybeSingle();
+      if (updateError || !updated) {
+        console.error("Unable to update a shipping manifest.", updateError);
+        setError("ویرایش حواله انجام نشد؛ دسترسی مدیر برای این بخش را بررسی کنید.");
+        return;
+      }
+      setEditingManifest(null);
+      setMessage("اطلاعات حواله ویرایش شد.");
+      await load();
+    } catch (cause) {
+      console.error("Unable to update a shipping manifest.", cause);
+      setError("ویرایش حواله انجام نشد؛ اتصال را بررسی کنید.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function deleteManifest(id: string) {
+    if (!canDelete || !window.confirm("آیا از حذف این حوالهٔ بارگیری مطمئن هستید؟")) return;
+    setBusy(true);
+    setError("");
+    setMessage("");
+    try {
+      const { data: deleted, error: deleteError } = await supabase
+        .from("shipping_manifests")
+        .delete()
+        .eq("id", id)
+        .select("id")
+        .maybeSingle();
+      if (deleteError || !deleted) {
+        console.error("Unable to delete a shipping manifest.", deleteError);
+        setError("حذف حواله انجام نشد؛ دسترسی مدیر برای این بخش را بررسی کنید.");
+        return;
+      }
+      if (editingManifest?.id === id) setEditingManifest(null);
+      setMessage("حوالهٔ بارگیری با موفقیت حذف شد.");
+      await load();
+    } catch (cause) {
+      console.error("Unable to delete a shipping manifest.", cause);
+      setError("حذف حواله انجام نشد؛ اتصال را بررسی کنید.");
+    } finally {
+      setBusy(false);
+    }
   }
 
   function printManifest(manifest: Manifest) {
@@ -209,7 +291,7 @@ export function LogisticsModule() {
       .write(`<!doctype html><html lang="fa" dir="rtl"><meta charset="utf-8"><title>حواله ${escapeHtml(manifest.manifest_number)}</title><style>
       body{font-family:Tahoma,Arial,sans-serif;color:#17221e;margin:32px}h1,h2{text-align:center}.head{display:flex;justify-content:space-between;border-bottom:2px solid #386b54;padding-bottom:16px}.meta{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin:20px 0}table{width:100%;border-collapse:collapse}th,td{border:1px solid #9aa79f;padding:8px;text-align:right}.sign{display:grid;grid-template-columns:1fr 1fr;gap:80px;margin-top:90px;text-align:center}.muted{color:#516158;font-size:13px}@media print{body{margin:12mm}}
       </style><body><header class="head"><div><strong>کیان کشت یاران توس</strong><div class="muted">برگهٔ خروج انبار و پکینگ‌لیست</div></div><div>شماره حواله: ${escapeHtml(manifest.manifest_number)}</div></header>
-      <h1>حوالهٔ بارگیری و تحویل</h1><div class="meta"><div>پروژه: ${escapeHtml(project?.name ?? "—")}</div><div>کارفرما: ${escapeHtml(project?.customer_name ?? "—")}</div><div>مقصد: ${escapeHtml(manifest.destination || "—")}</div><div>راننده: ${escapeHtml(manifest.driver_name || "—")}</div><div>وزن معلوم: ${manifest.known_weight_kg === null ? "نامشخص" : `${fa(manifest.known_weight_kg, 2)} کیلوگرم`}</div><div>ناوگان تخمینی: ${manifest.flatbed_count} کفی ${manifest.flatbed_length_m ?? "—"} متری، ${manifest.khavar_count} خاور</div></div>
+      <h1>حوالهٔ بارگیری و تحویل</h1><div class="meta"><div>پروژه: ${escapeHtml(project?.name ?? "—")}</div><div>کارفرما: ${escapeHtml(project?.customer_name ?? "—")}</div><div>مقصد: ${escapeHtml(manifest.destination || "—")}</div><div>راننده: ${escapeHtml(manifest.driver_name || "—")}</div><div>پلاک خودرو: ${escapeHtml(manifest.vehicle_plate || "—")}</div><div>وزن معلوم: ${manifest.known_weight_kg === null ? "نامشخص" : `${fa(manifest.known_weight_kg, 2)} کیلوگرم`}</div><div>ناوگان تخمینی: ${manifest.flatbed_count} کفی ${manifest.flatbed_length_m ?? "—"} متری، ${manifest.khavar_count} خاور</div></div>
       ${manifest.unknown_weight_items.length ? `<p class="muted">اقلام با وزن نامشخص: ${manifest.unknown_weight_items.map(escapeHtml).join("، ")}</p>` : ""}
       <table><thead><tr><th>شرح کالا</th><th>گروه</th><th>مقدار</th></tr></thead><tbody>${rows}</tbody></table><p>توضیحات: ${escapeHtml(manifest.notes || "—")}</p>
       <div class="sign"><div>امضای انباردار<br><br>نام و امضا</div><div>تحویل‌گیرنده / راننده<br><br>نام و امضا</div><div>تأیید کارفرما<br><br>نام و امضا</div><div>تاریخ و مهر شرکت<br><br></div></div><script>window.print()</script></body></html>`);
@@ -282,6 +364,14 @@ export function LogisticsModule() {
                     <Input
                       value={driverName}
                       onChange={(event) => setDriverName(event.target.value)}
+                    />
+                  </label>
+                  <label className="space-y-1.5 text-sm font-medium">
+                    پلاک خودرو
+                    <Input
+                      value={vehiclePlate}
+                      maxLength={30}
+                      onChange={(event) => setVehiclePlate(event.target.value)}
                     />
                   </label>
                 </div>
@@ -403,7 +493,7 @@ export function LogisticsModule() {
                 key={manifest.id}
                 className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-border bg-card p-4"
               >
-                <div>
+                <div className="min-w-0 flex-1">
                   <h3 className="font-bold">{manifest.manifest_number}</h3>
                   <p className="text-sm text-muted-foreground">
                     {project?.name ?? "پروژه"} ·{" "}
@@ -421,11 +511,101 @@ export function LogisticsModule() {
                       : `${fa(manifest.khavar_count)} خاور`}
                     {manifest.unknown_weight_items.length > 0 ? " · وزن برخی اقلام نامشخص است" : ""}
                   </p>
+                  {editingManifest?.id === manifest.id ? (
+                    <form onSubmit={(event) => void saveManifestEdit(event)} className="mt-3 grid gap-2 sm:grid-cols-2">
+                      <Input
+                        value={editingManifest.driver_name}
+                        maxLength={120}
+                        placeholder="نام راننده"
+                        onChange={(event) =>
+                          setEditingManifest((current) =>
+                            current ? { ...current, driver_name: event.target.value } : current,
+                          )
+                        }
+                      />
+                      <Input
+                        value={editingManifest.vehicle_plate}
+                        maxLength={30}
+                        placeholder="پلاک خودرو"
+                        onChange={(event) =>
+                          setEditingManifest((current) =>
+                            current ? { ...current, vehicle_plate: event.target.value } : current,
+                          )
+                        }
+                      />
+                      <Input
+                        value={editingManifest.destination}
+                        maxLength={200}
+                        placeholder="مقصد"
+                        onChange={(event) =>
+                          setEditingManifest((current) =>
+                            current ? { ...current, destination: event.target.value } : current,
+                          )
+                        }
+                      />
+                      <Input
+                        value={editingManifest.notes}
+                        maxLength={2000}
+                        placeholder="توضیحات"
+                        onChange={(event) =>
+                          setEditingManifest((current) =>
+                            current ? { ...current, notes: event.target.value } : current,
+                          )
+                        }
+                      />
+                      <div className="flex gap-2 sm:col-span-2">
+                        <Button type="submit" size="sm" disabled={busy}>
+                          <Save className="size-4" /> ذخیره
+                        </Button>
+                        <Button type="button" size="sm" variant="outline" disabled={busy} onClick={() => setEditingManifest(null)}>
+                          <X className="size-4" /> انصراف
+                        </Button>
+                      </div>
+                    </form>
+                  ) : (
+                    <p className="mt-1 text-xs text-muted-foreground">
+                      {manifest.driver_name || "راننده ثبت نشده"} · {manifest.vehicle_plate || "پلاک ثبت نشده"} · {manifest.destination || "مقصد ثبت نشده"}
+                    </p>
+                  )}
                 </div>
-                <Button type="button" variant="outline" onClick={() => printManifest(manifest)}>
-                  <Printer />
-                  چاپ پکینگ‌لیست
-                </Button>
+                <div className="flex flex-wrap gap-2">
+                  <Button type="button" variant="outline" onClick={() => printManifest(manifest)}>
+                    <Printer />
+                    چاپ پکینگ‌لیست
+                  </Button>
+                  {canEdit && (
+                    <Button
+                      type="button"
+                      variant="outline"
+                      disabled={busy || (editingManifest !== null && editingManifest.id !== manifest.id)}
+                      onClick={() =>
+                        setEditingManifest((current) =>
+                          current?.id === manifest.id
+                            ? null
+                            : {
+                                id: manifest.id,
+                                driver_name: manifest.driver_name,
+                                vehicle_plate: manifest.vehicle_plate,
+                                destination: manifest.destination,
+                                notes: manifest.notes,
+                              },
+                        )
+                      }
+                    >
+                      <Pencil className="size-4" /> ویرایش
+                    </Button>
+                  )}
+                  {canDelete && (
+                    <Button
+                      type="button"
+                      variant="destructive"
+                      disabled={busy || (editingManifest !== null && editingManifest.id !== manifest.id)}
+                      onClick={() => void deleteManifest(manifest.id)}
+                    >
+                      <Trash2 className="size-4" /> حذف حواله
+                    </Button>
+                  )}
+                </div>
               </article>
             );
           })

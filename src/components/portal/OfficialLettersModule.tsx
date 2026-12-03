@@ -14,6 +14,7 @@ import footer from "@/assets/proforma/footer.png.asset.json";
 import watermark from "@/assets/proforma/watermark.jpg.asset.json";
 import signature from "@/assets/proforma/signature.png.asset.json";
 import type { PortalAuth } from "./auth-context";
+import { canManageRecord } from "@/integrations/supabase/roles";
 
 type Letter = {
   id: string;
@@ -186,7 +187,21 @@ export function OfficialLettersModule({ auth }: { auth: PortalAuth }) {
     [lines, metrics],
   );
 
-  const canEdit = !selected || selected.created_by === auth.userId || auth.role === "admin";
+  const canEditRecord = canManageRecord(
+    auth.role,
+    "workdesk",
+    auth.permissions,
+    auth.recordPermissions,
+    "edit",
+  );
+  const canDeleteRecord = canManageRecord(
+    auth.role,
+    "workdesk",
+    auth.permissions,
+    auth.recordPermissions,
+    "delete",
+  );
+  const canEdit = !selected || canEditRecord;
   const set = (key: keyof Draft, value: string) => setDraft((d) => ({ ...d, [key]: value }));
 
   const open = (letter: Letter) => {
@@ -203,6 +218,7 @@ export function OfficialLettersModule({ auth }: { auth: PortalAuth }) {
   };
 
   const save = async () => {
+    if (selected && !canEditRecord) return;
     if (!draft.subject.trim() || !draft.recipient.trim()) {
       setMessage("گیرنده و موضوع نامه را وارد کنید.");
       return;
@@ -248,7 +264,7 @@ export function OfficialLettersModule({ auth }: { auth: PortalAuth }) {
   };
 
   const remove = async () => {
-    if (!selected || !window.confirm("این نامه حذف شود؟")) return;
+    if (!selected || !canDeleteRecord || !window.confirm("این نامه حذف شود؟")) return;
     const { error } = await supabase.from("official_letters").delete().eq("id", selected.id);
     if (error) return setMessage("حذف نامه ناموفق بود.");
     startNew();
@@ -407,7 +423,7 @@ export function OfficialLettersModule({ auth }: { auth: PortalAuth }) {
             <Button variant="outline" onClick={print}>
               <Printer className="size-4" /> چاپ / ذخیره PDF
             </Button>
-            {selected && canEdit && (
+            {selected && canDeleteRecord && (
               <Button variant="outline" onClick={() => void remove()}>
                 <Trash2 className="size-4" /> حذف
               </Button>

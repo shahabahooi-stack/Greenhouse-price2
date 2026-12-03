@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useState, type FormEvent } from "react";
+import { Pencil, Save, Trash2, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { FaDateInput } from "@/components/ui/fa-date-input";
 import { Input } from "@/components/ui/input";
@@ -7,8 +8,10 @@ import { supabase } from "@/integrations/supabase/client";
 import { uploadViaServer, fileUrlViaServer, fileExt, isAllowedUpload } from "@/lib/storage-proxy";
 import type { Database } from "@/integrations/supabase/types";
 import type { AppRole } from "@/integrations/supabase/roles";
+import { canManageRecord } from "@/integrations/supabase/roles";
 import { formatPersianDate, normalizeDateDigits, todayIsoDate } from "@/lib/erp-operations";
 import { FinancialModules } from "@/components/portal/FinancialModules";
+import { usePortalAuth } from "./auth-context";
 
 type Project = Database["public"]["Tables"]["projects"]["Row"];
 type Tx = Database["public"]["Tables"]["project_transactions"]["Row"];
@@ -29,13 +32,21 @@ export function ledgerSummary(txs: Tx[], contract: number | null) {
 }
 
 export function ProjectLedgerModule({ role }: { role: AppRole }) {
+  const auth = usePortalAuth();
   const isAdmin = role === "admin";
+  const canEdit = Boolean(
+    auth && canManageRecord(role, "ledger", auth.permissions, auth.recordPermissions, "edit"),
+  );
+  const canDelete = Boolean(
+    auth && canManageRecord(role, "ledger", auth.permissions, auth.recordPermissions, "delete"),
+  );
   const seesInformal = isAdmin || role === "accountant";
   const [files, setFiles] = useState<File[]>([]);
   const [busy, setBusy] = useState(false);
   const [projects, setProjects] = useState<Project[]>([]);
   const [projectId, setProjectId] = useState("");
   const [txs, setTxs] = useState<Tx[]>([]);
+  const [editingTx, setEditingTx] = useState<Tx | null>(null);
   const [contract, setContract] = useState<number | null>(null);
   const [filter, setFilter] = useState<"all" | "official" | "informal">("all");
   const [error, setError] = useState("");
@@ -110,6 +121,93 @@ export function ProjectLedgerModule({ role }: { role: AppRole }) {
     if (!reason?.trim()) return;
     const { error: e2 } = await supabase.from("project_transactions").update({ voided_at: new Date().toISOString(), void_reason: reason.trim() }).eq("id", t.id);
     if (e2) setError("ابطال انجام نشد."); else void load();
+  }
+
+  async function updateTx(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!editingTx || !canEdit) return;
+    const amount = Number(normalizeDateDigits(String(editingTx.amount_rial)).replace(/[^\d]/g, ""));
+    if (!editingTx.tx_date || !amount) return setError("تاریخ و مبلغ معتبر وارد کنید.");
+    setBusy(true);
+    setError("");
+    setMsg("");
+    try {
+      const { data: sessionData, error: sessionError } = await supabase.auth.getSession();
+      if (sessionError) throw sessionError;
+      const token = sessionData.session?.access_token;
+      if (!token) throw new Error("نشست ورود منقضی شده است؛ دوباره وارد شوید.");
+      const response = await fetch("/api/admin/transactions", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          token,
+          action: "update",
+          id: editingTx.id,
+          patch: {
+            tx_date: editingTx.tx_date,
+            direction: editingTx.direction,
+            is_official: editingTx.is_official,
+            amount_rial: amount,
+            method: editingTx.method,
+            reference_no: editingTx.reference_no,
+            cheque_due_date: editingTx.cheque_due_date,
+            counterparty: editingTx.counterparty,
+            counterparty_type: editingTx.counterparty_type,
+            category: editingTx.category,
+            description: editingTx.description,
+          },
+        }),
+      });
+      const result = (await response.json().catch(() => null)) as { error?: string } | null;
+      if (!response.ok) {
+        setError(result?.error || "ویرایش سند انجام نشد.");
+        return;
+      }
+      setEditingTx(null);
+      setMsg("سند مالی ویرایش شد.");
+      await load();
+    } catch (cause) {
+      console.error("Unable to update a finance transaction.", cause);
+      setError(cause instanceof Error ? cause.message : "ویرایش سند انجام نشد.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function hardDeleteTx(id: string) {
+    if (!canDelete || !window.confirm("آیا از حذف قطعی و بدون بازگشت این سند مطمئن هستید؟")) return;
+    setBusy(true);
+    setError("");
+    setMsg("");
+    try {
+      const { data: sessionData, error: sessionError } = await supabase.auth.getSession();
+      if (sessionError) throw sessionError;
+      const token = sessionData.session?.access_token;
+      if (!token) throw new Error("نشست ورود منقضی شده است؛ دوباره وارد شوید.");
+      const response = await fetch("/api/admin/transactions", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ token, action: "delete", id }),
+      });
+      const result = (await response.json().catch(() => null)) as
+        | { error?: string; attachmentsRemoved?: boolean }
+        | null;
+      if (!response.ok) {
+        setError(result?.error || "حذف سند انجام نشد.");
+        return;
+      }
+      setMsg(
+        result?.attachmentsRemoved === false
+          ? "سند حذف شد، اما پاک‌کردن بعضی پیوست‌ها انجام نشد."
+          : "سند و پیوست‌های آن حذف شدند.",
+      );
+      await load();
+    } catch (cause) {
+      console.error("Unable to permanently delete a finance transaction.", cause);
+      setError(cause instanceof Error ? cause.message : "خطا در برقراری ارتباط با سرور.");
+    } finally {
+      setBusy(false);
+    }
   }
 
   function exportCsv(rows: Tx[], name: string) {
@@ -211,25 +309,179 @@ export function ProjectLedgerModule({ role }: { role: AppRole }) {
           <thead className="bg-secondary/50 text-xs"><tr>{["تاریخ", "نوع", "ماهیت", "مبلغ (ریال)", "روش", "طرف حساب", "دسته", "توضیح", ""].map((h) => <th key={h} className="p-2 text-right">{h}</th>)}</tr></thead>
           <tbody>
             {shown.length === 0 && <tr><td colSpan={9} className="p-4 text-center text-muted-foreground">سندی ثبت نشده است.</td></tr>}
-            {shown.map((t) => (
-              <tr key={t.id} className={`border-t ${t.voided_at ? "opacity-50 line-through" : ""}`}>
-                <td className="p-2">{formatPersianDate(t.tx_date)}</td>
-                <td className={`p-2 ${t.direction === "in" ? "text-primary" : "text-destructive"}`}>{t.direction === "in" ? "دریافتی" : "پرداختی"}</td>
-                <td className="p-2">{t.is_official ? "رسمی" : "غیررسمی"}</td>
-                <td className="p-2 font-semibold">{fa(Number(t.amount_rial))}</td>
-                <td className="p-2">{methods[t.method as keyof typeof methods]}{t.reference_no && ` · ${t.reference_no}`}{t.cheque_due_date && ` · سررسید ${formatPersianDate(t.cheque_due_date)}`}</td>
-                <td className="p-2">{t.counterparty}</td>
-                <td className="p-2">{categories[t.category as keyof typeof categories]}</td>
-                <td className="p-2">{t.voided_at ? `ابطال: ${t.void_reason}` : t.description}
-                  {t.attachment_paths.map((p, i) => <button key={p} type="button" className="mr-1 text-xs text-primary underline" onClick={() => void openAttachment(p)}>پیوست {fa(i + 1)}</button>)}</td>
-                <td className="p-2">{isAdmin && !t.voided_at && <Button size="sm" variant="ghost" onClick={() => void voidTx(t)}>ابطال</Button>}</td>
-              </tr>))}
+            {shown.map((t) =>
+              editingTx?.id === t.id ? (
+                <tr key={t.id} className="border-t">
+                  <td colSpan={9} className="p-3">
+                    <form onSubmit={(event) => void updateTx(event)} className="grid gap-2 md:grid-cols-4">
+                      <FaDateInput
+                        value={editingTx.tx_date}
+                        onChange={(tx_date) =>
+                          setEditingTx((current) => (current ? { ...current, tx_date } : current))
+                        }
+                        ariaLabel="تاریخ سند"
+                      />
+                      <select
+                        className={sel}
+                        value={editingTx.direction}
+                        onChange={(event) =>
+                          setEditingTx((current) =>
+                            current ? { ...current, direction: event.target.value as Tx["direction"] } : current,
+                          )
+                        }
+                      >
+                        <option value="in">دریافتی</option>
+                        <option value="out">پرداختی</option>
+                      </select>
+                      <select
+                        className={sel}
+                        value={editingTx.is_official ? "1" : "0"}
+                        onChange={(event) =>
+                          setEditingTx((current) =>
+                            current ? { ...current, is_official: event.target.value === "1" } : current,
+                          )
+                        }
+                      >
+                        <option value="1">رسمی</option>
+                        <option value="0">غیررسمی</option>
+                      </select>
+                      <Input
+                        type="number"
+                        min="1"
+                        value={String(editingTx.amount_rial)}
+                        onChange={(event) =>
+                          setEditingTx((current) =>
+                            current
+                              ? { ...current, amount_rial: Number(event.target.value) }
+                              : current,
+                          )
+                        }
+                        placeholder="مبلغ (ریال)"
+                      />
+                      <select
+                        className={sel}
+                        value={editingTx.method}
+                        onChange={(event) =>
+                          setEditingTx((current) =>
+                            current ? { ...current, method: event.target.value as Tx["method"] } : current,
+                          )
+                        }
+                      >
+                        {Object.entries(methods).map(([key, label]) => (
+                          <option key={key} value={key}>{label}</option>
+                        ))}
+                      </select>
+                      <Input
+                        value={editingTx.reference_no}
+                        onChange={(event) =>
+                          setEditingTx((current) =>
+                            current ? { ...current, reference_no: event.target.value } : current,
+                          )
+                        }
+                        placeholder="شماره پیگیری / چک"
+                      />
+                      {editingTx.method === "cheque" && (
+                        <FaDateInput
+                          value={editingTx.cheque_due_date ?? ""}
+                          onChange={(cheque_due_date) =>
+                            setEditingTx((current) =>
+                              current ? { ...current, cheque_due_date: cheque_due_date || null } : current,
+                            )
+                          }
+                          ariaLabel="سررسید چک"
+                        />
+                      )}
+                      <Input
+                        value={editingTx.counterparty}
+                        onChange={(event) =>
+                          setEditingTx((current) =>
+                            current ? { ...current, counterparty: event.target.value } : current,
+                          )
+                        }
+                        placeholder="طرف حساب"
+                      />
+                      <select
+                        className={sel}
+                        value={editingTx.counterparty_type}
+                        onChange={(event) =>
+                          setEditingTx((current) =>
+                            current
+                              ? { ...current, counterparty_type: event.target.value as Tx["counterparty_type"] }
+                              : current,
+                          )
+                        }
+                      >
+                        {Object.entries(parties).map(([key, label]) => (
+                          <option key={key} value={key}>{label}</option>
+                        ))}
+                      </select>
+                      <select
+                        className={sel}
+                        value={editingTx.category}
+                        onChange={(event) =>
+                          setEditingTx((current) =>
+                            current ? { ...current, category: event.target.value as Tx["category"] } : current,
+                          )
+                        }
+                      >
+                        {Object.entries(categories).map(([key, label]) => (
+                          <option key={key} value={key}>{label}</option>
+                        ))}
+                      </select>
+                      <Input
+                        className="md:col-span-2"
+                        value={editingTx.description}
+                        onChange={(event) =>
+                          setEditingTx((current) =>
+                            current ? { ...current, description: event.target.value } : current,
+                          )
+                        }
+                        placeholder="توضیح"
+                      />
+                      <div className="flex gap-2 md:col-span-4">
+                        <Button type="submit" size="sm" disabled={busy}>
+                          <Save className="size-4" /> ذخیره تغییرات
+                        </Button>
+                        <Button type="button" size="sm" variant="outline" disabled={busy} onClick={() => setEditingTx(null)}>
+                          <X className="size-4" /> انصراف
+                        </Button>
+                      </div>
+                    </form>
+                  </td>
+                </tr>
+              ) : (
+                <tr key={t.id} className={`border-t ${t.voided_at ? "opacity-50 line-through" : ""}`}>
+                  <td className="p-2">{formatPersianDate(t.tx_date)}</td>
+                  <td className={`p-2 ${t.direction === "in" ? "text-primary" : "text-destructive"}`}>{t.direction === "in" ? "دریافتی" : "پرداختی"}</td>
+                  <td className="p-2">{t.is_official ? "رسمی" : "غیررسمی"}</td>
+                  <td className="p-2 font-semibold">{fa(Number(t.amount_rial))}</td>
+                  <td className="p-2">{methods[t.method as keyof typeof methods]}{t.reference_no && ` · ${t.reference_no}`}{t.cheque_due_date && ` · سررسید ${formatPersianDate(t.cheque_due_date)}`}</td>
+                  <td className="p-2">{t.counterparty}</td>
+                  <td className="p-2">{categories[t.category as keyof typeof categories]}</td>
+                  <td className="p-2">{t.voided_at ? `ابطال: ${t.void_reason}` : t.description}
+                    {t.attachment_paths.map((p, i) => <button key={p} type="button" className="mr-1 text-xs text-primary underline" onClick={() => void openAttachment(p)}>پیوست {fa(i + 1)}</button>)}</td>
+                  <td className="p-2">
+                    {isAdmin && !t.voided_at && <Button size="sm" variant="ghost" disabled={busy} onClick={() => void voidTx(t)}>ابطال</Button>}
+                    {canEdit && !t.voided_at && (
+                      <Button size="sm" variant="ghost" disabled={busy} onClick={() => setEditingTx(t)}>
+                        <Pencil className="size-4" /> ویرایش
+                      </Button>
+                    )}
+                    {canDelete && (
+                      <Button size="sm" variant="ghost" className="text-destructive hover:bg-destructive/10 hover:text-destructive" disabled={busy} title="حذف کامل از دیتابیس" onClick={() => void hardDeleteTx(t.id)}>
+                        <Trash2 className="size-4" /> حذف قطعی
+                      </Button>
+                    )}
+                  </td>
+                </tr>
+              ),
+            )}
           </tbody>
         </table>
       </div>
         </TabsContent>
         <TabsContent value="contracts">
-          <FinancialModules projectId={projectId} />
+          <FinancialModules projectId={projectId} canEdit={canEdit} canDelete={canDelete} />
         </TabsContent>
       </Tabs>
     </div>
