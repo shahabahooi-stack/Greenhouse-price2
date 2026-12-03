@@ -1,5 +1,16 @@
-import { useMemo, useState } from "react";
-import { CheckCircle2, LayoutList, Plus, Siren } from "lucide-react";
+import { useMemo, useRef, useState, type ChangeEvent } from "react";
+import {
+  CheckCircle2,
+  Download,
+  FileText,
+  Image,
+  LayoutList,
+  Paperclip,
+  Plus,
+  Printer,
+  Siren,
+  Trash2,
+} from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { FaDateInput } from "@/components/ui/fa-date-input";
 import type { PortalAuth } from "@/components/portal/auth-context";
@@ -30,10 +41,12 @@ import {
   toApiError,
   updateTask,
   type ApiError,
+  type TaskAttachment,
 } from "./api";
 import type { WorkdeskBundle } from "./WorkDeskCenter";
 import { Chip, Empty, ErrorNotice, Field, Modal, Panel, PersonSelect, SelectInput, TextArea, TextInput, TODAY } from "./ui";
 import { cn } from "@/lib/utils";
+import { fileUrlViaServer, uploadViaServer } from "@/lib/storage-proxy";
 
 type Props = {
   auth: PortalAuth;
@@ -52,6 +65,92 @@ const resultOptions = [
   { value: "rejected", label: "رد شد" },
   { value: "new_task", label: "منجر به کار جدید" },
 ];
+
+const MAX_TASK_ATTACHMENT_SIZE = 10 * 1024 * 1024;
+const TASK_ATTACHMENT_EXTENSIONS = new Set([
+  "jpg",
+  "jpeg",
+  "png",
+  "webp",
+  "gif",
+  "heic",
+  "heif",
+  "pdf",
+  "doc",
+  "docx",
+  "xls",
+  "xlsx",
+  "ppt",
+  "pptx",
+  "txt",
+  "csv",
+  "odt",
+  "ods",
+  "odp",
+  "rtf",
+]);
+const TASK_ATTACHMENT_ACCEPT =
+  "image/jpeg,image/png,image/webp,image/gif,image/heic,image/heif,application/pdf,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.txt,.csv,.odt,.ods,.odp,.rtf";
+
+function isAllowedTaskFile(file: File) {
+  const extension = file.name.split(".").pop()?.toLowerCase();
+  return (
+    file.size <= MAX_TASK_ATTACHMENT_SIZE &&
+    Boolean(extension && TASK_ATTACHMENT_EXTENSIONS.has(extension))
+  );
+}
+
+function safeTaskFileName(name: string) {
+  return (
+    name
+      .trim()
+      .normalize("NFKD")
+      .replace(/[^A-Za-z0-9_.-]/g, "_")
+      .replace(/\.{2,}/g, ".")
+      .replace(/^\.+/, "")
+      .slice(0, 120) || "attachment"
+  );
+}
+
+function taskFileSize(size: number) {
+  const formatter = new Intl.NumberFormat("fa-IR", { maximumFractionDigits: 1 });
+  if (size < 1024) return `${formatter.format(size)} بایت`;
+  if (size < 1024 * 1024) return `${formatter.format(size / 1024)} کیلوبایت`;
+  return `${formatter.format(size / (1024 * 1024))} مگابایت`;
+}
+
+function isTaskAttachment(value: unknown): value is TaskAttachment {
+  if (!value || typeof value !== "object" || Array.isArray(value)) return false;
+  const attachment = value as Record<string, unknown>;
+  return (
+    typeof attachment["id"] === "string" &&
+    attachment["id"].length > 0 &&
+    typeof attachment["name"] === "string" &&
+    typeof attachment["path"] === "string" &&
+    /^tasks\/[A-Za-z0-9_.-]+$/.test(attachment["path"]) &&
+    !attachment["path"].includes("..") &&
+    typeof attachment["size"] === "number" &&
+    Number.isFinite(attachment["size"]) &&
+    attachment["size"] >= 0 &&
+    typeof attachment["type"] === "string" &&
+    typeof attachment["uploaded_at"] === "string"
+  );
+}
+
+function taskAttachments(task: TaskRow): TaskAttachment[] {
+  if (!task.checklist || typeof task.checklist !== "object" || Array.isArray(task.checklist)) {
+    return [];
+  }
+  const attachments = (task.checklist as { attachments?: unknown }).attachments;
+  return Array.isArray(attachments) ? attachments.filter(isTaskAttachment) : [];
+}
+
+function taskAttachmentIcon(attachment: TaskAttachment) {
+  return attachment.type.startsWith("image/") ||
+    /\.(jpe?g|png|webp|gif|heic|heif)$/i.test(attachment.name)
+    ? Image
+    : FileText;
+}
 
 export function TasksWorkspace({ auth, data, nameOf, refresh, setError }: Props) {
   const [view, setView] = useState<"table" | "board">("table");
@@ -234,16 +333,64 @@ function TaskComposer({
   const [dueDate, setDueDate] = useState("");
   const [projectId, setProjectId] = useState("");
   const [recurrence, setRecurrence] = useState("none");
+  const [files, setFiles] = useState<File[]>([]);
   const [saving, setSaving] = useState(false);
   const [localError, setLocalError] = useState<ApiError>(null);
+  const fileInputRef = useRef<HTMLInputElement>(null);
+
+  const selectFiles = (event: ChangeEvent<HTMLInputElement>) => {
+    const selected = Array.from(event.currentTarget.files ?? []);
+    event.currentTarget.value = "";
+    if (!selected.length) return;
+
+    const valid = selected.filter(isAllowedTaskFile);
+    const rejected = selected.length - valid.length;
+    if (valid.length) setFiles((current) => [...current, ...valid]);
+    setLocalError(
+      rejected
+        ? {
+            message: "فقط عکس، PDF و سندهای رایج با حجم حداکثر ۱۰ مگابایت قابل پیوست هستند.",
+            technical: "",
+          }
+        : null,
+    );
+  };
 
   const submit = async () => {
     if (!title.trim()) {
       setLocalError({ message: "عنوان کار را وارد کنید.", technical: "" });
       return;
     }
+    if (files.some((file) => !isAllowedTaskFile(file))) {
+      setLocalError({
+        message: "فقط عکس، PDF و سندهای رایج با حجم حداکثر ۱۰ مگابایت قابل پیوست هستند.",
+        technical: "",
+      });
+      return;
+    }
     setSaving(true);
     try {
+      const uploadedAttachments: TaskAttachment[] = [];
+      const uploadTimestamp = Date.now();
+      for (const [index, file] of files.entries()) {
+        const path = `tasks/${uploadTimestamp + index}_${safeTaskFileName(file.name)}`;
+        const uploaded = await uploadViaServer("finance-docs", path, file);
+        if (!uploaded) {
+          setLocalError({
+            message: `بارگذاری فایل «${file.name}» انجام نشد؛ اتصال را بررسی و دوباره تلاش کنید.`,
+            technical: "",
+          });
+          return;
+        }
+        uploadedAttachments.push({
+          id: crypto.randomUUID(),
+          name: file.name,
+          path,
+          size: file.size,
+          type: file.type || "application/octet-stream",
+          uploaded_at: new Date().toISOString(),
+        });
+      }
       await createTask({
         title: title.trim(),
         description,
@@ -252,11 +399,13 @@ function TaskComposer({
         due_date: dueDate || null,
         project_id: projectId || null,
         recurrence,
+        attachments: uploadedAttachments,
       });
       setTitle("");
       setDescription("");
       setDueDate("");
       setProjectId("");
+      setFiles([]);
       await refresh();
       onClose();
     } catch (cause) {
@@ -312,6 +461,62 @@ function TaskComposer({
             ]}
           />
         </Field>
+        <div className="space-y-2 sm:col-span-2">
+          <p className="text-xs font-semibold text-muted-foreground">فایل‌ها و پیوست‌ها</p>
+          <input
+            ref={fileInputRef}
+            type="file"
+            multiple
+            accept={TASK_ATTACHMENT_ACCEPT}
+            className="sr-only"
+            aria-label="انتخاب فایل‌های پیوست"
+            onChange={selectFiles}
+          />
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            className="rounded-xl"
+            disabled={saving}
+            onClick={() => fileInputRef.current?.click()}
+          >
+            <Paperclip className="size-4" />
+            انتخاب فایل
+          </Button>
+          <p className="text-[11px] text-muted-foreground">
+            عکس، PDF و سندهای رایج؛ حداکثر ۱۰ مگابایت برای هر فایل.
+          </p>
+          {files.length > 0 && (
+            <ul className="space-y-1.5">
+              {files.map((file, index) => (
+                <li
+                  key={`${file.name}-${file.size}-${file.lastModified}-${index}`}
+                  className="flex min-w-0 items-center gap-2 rounded-lg border border-border/60 bg-secondary/30 px-2 py-1.5"
+                >
+                  <FileText className="size-4 shrink-0 text-muted-foreground" />
+                  <span className="min-w-0 flex-1 truncate" title={file.name}>
+                    {file.name}
+                  </span>
+                  <span className="shrink-0 text-[10px] text-muted-foreground">
+                    {taskFileSize(file.size)}
+                  </span>
+                  <Button
+                    type="button"
+                    size="icon"
+                    variant="ghost"
+                    className="size-7 shrink-0"
+                    disabled={saving}
+                    aria-label={`حذف فایل ${file.name}`}
+                    title="حذف فایل"
+                    onClick={() => setFiles((current) => current.filter((_, fileIndex) => fileIndex !== index))}
+                  >
+                    <Trash2 className="size-4" />
+                  </Button>
+                </li>
+              ))}
+            </ul>
+          )}
+        </div>
         <div className="sm:col-span-2">
           <Field label="پروژه">
             <SelectInput
@@ -344,6 +549,7 @@ function TaskDetail({
   const referrals = data.referrals.filter((referral) => referral.task_id === task.id);
   const results = data.results.filter((result) => result.target_kind === "task" && result.target_id === task.id);
   const comments = data.comments.filter((comment) => comment.entity_kind === "task" && comment.entity_id === task.id);
+  const attachments = taskAttachments(task);
   const [status, setStatus] = useState<TaskStatus>(task.status);
   const [progress, setProgress] = useState(task.progress);
   const [resultKind, setResultKind] = useState<ResultKind>("done");
@@ -353,6 +559,7 @@ function TaskDetail({
   const [instruction, setInstruction] = useState("");
   const [comment, setComment] = useState("");
   const [busy, setBusy] = useState(false);
+  const [fileAction, setFileAction] = useState<string | null>(null);
 
   const run = async (work: () => Promise<void>, fallback: string) => {
     setBusy(true);
@@ -363,6 +570,48 @@ function TaskDetail({
       setError(toApiError(cause, fallback));
     } finally {
       setBusy(false);
+    }
+  };
+
+  const viewAttachment = async (attachment: TaskAttachment) => {
+    const previewWindow = window.open("about:blank", "_blank");
+    if (!previewWindow) {
+      setError({ message: "مرورگر اجازهٔ بازکردن پنجرهٔ فایل را نداد.", technical: "" });
+      return;
+    }
+    previewWindow.opener = null;
+    setFileAction(`${attachment.id}:view`);
+    try {
+      const url = await fileUrlViaServer("finance-docs", attachment.path);
+      if (!url) {
+        previewWindow.close();
+        setError({ message: "بازکردن فایل انجام نشد؛ دسترسی یا اتصال را بررسی کنید.", technical: "" });
+        return;
+      }
+      previewWindow.location.href = url;
+    } finally {
+      setFileAction(null);
+    }
+  };
+
+  const downloadAttachment = async (attachment: TaskAttachment) => {
+    setFileAction(`${attachment.id}:download`);
+    try {
+      const url = await fileUrlViaServer("finance-docs", attachment.path);
+      if (!url) {
+        setError({ message: "دانلود فایل انجام نشد؛ دسترسی یا اتصال را بررسی کنید.", technical: "" });
+        return;
+      }
+      const link = document.createElement("a");
+      link.href = url;
+      link.download = attachment.name;
+      link.rel = "noopener";
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      window.setTimeout(() => URL.revokeObjectURL(url), 30_000);
+    } finally {
+      setFileAction(null);
     }
   };
 
@@ -409,6 +658,55 @@ function TaskDetail({
           </Button>
         </div>
       </div>
+
+      <section className="space-y-2">
+        <h3 className="font-display text-sm font-bold">فایل‌ها و پیوست‌ها</h3>
+        {attachments.length === 0 ? (
+          <p className="text-muted-foreground">فایلی برای این کار ثبت نشده است.</p>
+        ) : (
+          <ul className="space-y-1.5">
+            {attachments.map((attachment) => {
+              const AttachmentIcon = taskAttachmentIcon(attachment);
+              return (
+                <li
+                  key={attachment.id}
+                  className="flex flex-wrap items-center gap-2 rounded-xl border border-border/60 bg-secondary/30 p-2"
+                >
+                  <AttachmentIcon className="size-4 shrink-0 text-muted-foreground" />
+                  <div className="min-w-0 flex-1">
+                    <p className="truncate font-semibold" title={attachment.name}>
+                      {attachment.name}
+                    </p>
+                    <p className="text-[10px] text-muted-foreground">{taskFileSize(attachment.size)}</p>
+                  </div>
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="outline"
+                    className="rounded-lg"
+                    disabled={fileAction !== null}
+                    onClick={() => void viewAttachment(attachment)}
+                  >
+                    <Printer className="size-4" />
+                    مشاهده / پرینت
+                  </Button>
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="outline"
+                    className="rounded-lg"
+                    disabled={fileAction !== null}
+                    onClick={() => void downloadAttachment(attachment)}
+                  >
+                    <Download className="size-4" />
+                    دانلود
+                  </Button>
+                </li>
+              );
+            })}
+          </ul>
+        )}
+      </section>
 
       <section className="space-y-2">
         <h3 className="font-display text-sm font-bold">ارجاع به</h3>
