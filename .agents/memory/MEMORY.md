@@ -1,1 +1,2 @@
 - [Storage proxy authorization](storage-proxy-authorization.md) — verify a visible record or allowed action before using service-role storage access.
+- [Record permissions and RLS](record-permissions-rls.md) — delegated edit/delete grants also need row visibility and clear record identity in the UI.
