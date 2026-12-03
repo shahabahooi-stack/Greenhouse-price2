@@ -1,10 +1,11 @@
 import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { Banknote, Plus } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { FaDateInput } from "@/components/ui/fa-date-input";
 import { Input } from "@/components/ui/input";
 import { supabase } from "@/integrations/supabase/client";
 import type { Database } from "@/integrations/supabase/types";
-import { formatPersianDate, normalizeDateDigits, parsePersianDate } from "@/lib/erp-operations";
+import { formatPersianDate, normalizeDateDigits } from "@/lib/erp-operations";
 
 type Project = Database["public"]["Tables"]["projects"]["Row"];
 type Contract = Database["public"]["Tables"]["project_contracts"]["Row"];
@@ -127,13 +128,9 @@ export function FinancialModules({ projectId }: { projectId: string }) {
       return;
     }
     const parsedParts = parts.map((part, index) => {
-      const dueDate = part.dueDate.trim() ? parsePersianDate(part.dueDate) : null;
+      const dueDate = part.dueDate.trim() || null;
       return { ...part, percentage: percentages[index] ?? 0, dueDate };
     });
-    if (parsedParts.some((part, index) => parts[index]?.dueDate.trim() && !part.dueDate)) {
-      setError("تاریخ شمسی یکی از مراحل معتبر نیست؛ قالب درست مانند ۱۴۰۵/۰۸/۲۰ است.");
-      return;
-    }
     setBusy(true);
     const { data: contract, error: contractError } = await supabase
       .from("project_contracts")
@@ -194,7 +191,7 @@ export function FinancialModules({ projectId }: { projectId: string }) {
     setError("");
     setMessage("");
     const amount = Number(normalizeDateDigits(checkAmount));
-    const dueDate = parsePersianDate(checkDueDate);
+    const dueDate = checkDueDate;
     const sayad = normalizeDateDigits(sayadNumber).replace(/\s/g, "");
     if (!checkContractId || !checkTitle.trim() || !Number.isFinite(amount) || amount <= 0) {
       setError("قرارداد، شرح چک و مبلغ معتبر را وارد کنید.");
@@ -339,14 +336,13 @@ export function FinancialModules({ projectId }: { projectId: string }) {
                   </label>
                   <label className="space-y-1 text-sm font-medium">
                     سررسید شمسی (اختیاری)
-                    <Input
-                      inputMode="numeric"
-                      placeholder="۱۴۰۵/۰۸/۲۰"
+                    <FaDateInput
                       value={part.dueDate}
-                      onChange={(event) =>
+                      ariaLabel={`سررسید مرحله ${part.title}`}
+                      onChange={(value) =>
                         setParts((previous) =>
                           previous.map((item, current) =>
-                            current === index ? { ...item, dueDate: event.target.value } : item,
+                            current === index ? { ...item, dueDate: value } : item,
                           ),
                         )
                       }
@@ -430,12 +426,10 @@ export function FinancialModules({ projectId }: { projectId: string }) {
                 </label>
                 <label className="space-y-1.5 text-sm font-medium">
                   سررسید شمسی
-                  <Input
-                    required
-                    inputMode="numeric"
-                    placeholder="۱۴۰۵/۰۸/۲۰"
+                  <FaDateInput
                     value={checkDueDate}
-                    onChange={(event) => setCheckDueDate(event.target.value)}
+                    onChange={setCheckDueDate}
+                    ariaLabel="سررسید چک"
                   />
                 </label>
               </div>

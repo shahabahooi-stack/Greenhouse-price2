@@ -1,5 +1,6 @@
 import { useMemo } from "react";
 import { Checkbox } from "@/components/ui/checkbox";
+import { formatPersianDate, parsePersianDate } from "@/lib/erp-operations";
 import type { SentProforma, SentProformaUpdate } from "@/lib/sent-proformas";
 
 const fa = (value: number, maximumFractionDigits = 0) =>
@@ -9,6 +10,10 @@ const formatSentAt = (value: string) =>
   new Intl.DateTimeFormat("fa-IR", { dateStyle: "medium", timeStyle: "short" }).format(
     new Date(value),
   );
+const formatDocumentDate = (value: string) => {
+  const iso = /^\d{4}-\d{2}-\d{2}$/.test(value) ? value : parsePersianDate(value);
+  return iso ? formatPersianDate(iso) : value || "—";
+};
 
 export function SentProformas({
   records,
@@ -59,7 +64,9 @@ export function SentProformas({
                     شمارهٔ پیش‌فاکتور: <span dir="ltr">{record.number}</span>
                   </p>
                   <p className="text-xs text-muted-foreground">
-                    ارسال‌شده در {formatSentAt(record.sentAt)} · تاریخ سند {record.date}
+                    ارسال‌شده در {formatSentAt(record.sentAt)}
+                    {" · "}
+                    تاریخ سند {formatDocumentDate(record.date)}
                   </p>
                 </div>
                 <div className="text-sm sm:text-left">

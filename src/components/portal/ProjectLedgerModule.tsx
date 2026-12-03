@@ -1,12 +1,13 @@
 import { useCallback, useEffect, useMemo, useState, type FormEvent } from "react";
 import { Button } from "@/components/ui/button";
+import { FaDateInput } from "@/components/ui/fa-date-input";
 import { Input } from "@/components/ui/input";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { supabase } from "@/integrations/supabase/client";
 import { uploadViaServer, fileUrlViaServer, fileExt, isAllowedUpload } from "@/lib/storage-proxy";
 import type { Database } from "@/integrations/supabase/types";
 import type { AppRole } from "@/integrations/supabase/roles";
-import { formatPersianDate, normalizeDateDigits, parsePersianDate, todayPersianDate } from "@/lib/erp-operations";
+import { formatPersianDate, normalizeDateDigits, todayIsoDate } from "@/lib/erp-operations";
 import { FinancialModules } from "@/components/portal/FinancialModules";
 
 type Project = Database["public"]["Tables"]["projects"]["Row"];
@@ -40,7 +41,7 @@ export function ProjectLedgerModule({ role }: { role: AppRole }) {
   const [error, setError] = useState("");
   const [msg, setMsg] = useState("");
   const [form, setForm] = useState({
-    date: todayPersianDate(), direction: "in" as "in" | "out", official: true, amount: "",
+    date: todayIsoDate(), direction: "in" as "in" | "out", official: true, amount: "",
     method: "transfer" as keyof typeof methods, ref: "", due: "", party: "", partyType: "customer" as keyof typeof parties,
     category: "other" as keyof typeof categories, desc: "",
   });
@@ -76,11 +77,11 @@ export function ProjectLedgerModule({ role }: { role: AppRole }) {
   async function submit(e: FormEvent) {
     e.preventDefault();
     setError(""); setMsg("");
-    const date = parsePersianDate(form.date);
+    const date = form.date;
     const amount = Number(normalizeDateDigits(form.amount).replace(/[^\d]/g, ""));
-    const due = form.method === "cheque" ? parsePersianDate(form.due) : null;
-    if (!projectId || !date || !amount) return setError("پروژه، تاریخ شمسی معتبر و مبلغ را وارد کنید.");
-    if (form.method === "cheque" && !due) return setError("سررسید چک را به تاریخ شمسی وارد کنید.");
+    const due = form.method === "cheque" ? form.due || null : null;
+    if (!projectId || !date || !amount) return setError("پروژه، تاریخ و مبلغ را انتخاب یا وارد کنید.");
+    if (form.method === "cheque" && !due) return setError("سررسید چک را از تقویم انتخاب کنید.");
     const bad = files.find((f) => !isAllowedUpload(f, true));
     if (bad) return setError("پیوست باید عکس یا PDF و حداکثر ۱۰ مگابایت باشد.");
     setBusy(true);
@@ -179,7 +180,7 @@ export function ProjectLedgerModule({ role }: { role: AppRole }) {
       </div>
 
       <form onSubmit={submit} className="grid gap-2 rounded-xl border bg-card p-3 md:grid-cols-4">
-        <Input value={form.date} onChange={(e) => set("date", e.target.value)} placeholder="تاریخ ۱۴۰۵/۰۸/۲۲" />
+        <FaDateInput value={form.date} onChange={(value) => set("date", value)} ariaLabel="تاریخ سند" />
         <select className={sel} value={form.direction} onChange={(e) => set("direction", e.target.value as "in" | "out")}>
           <option value="in">دریافتی</option><option value="out">پرداختی</option></select>
         {seesInformal && <select className={sel} value={form.official ? "1" : "0"} onChange={(e) => set("official", e.target.value === "1")}>
@@ -188,7 +189,7 @@ export function ProjectLedgerModule({ role }: { role: AppRole }) {
         <select className={sel} value={form.method} onChange={(e) => set("method", e.target.value as keyof typeof methods)}>
           {Object.entries(methods).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select>
         <Input value={form.ref} onChange={(e) => set("ref", e.target.value)} placeholder="شماره پیگیری / چک" />
-        {form.method === "cheque" && <Input value={form.due} onChange={(e) => set("due", e.target.value)} placeholder="سررسید چک ۱۴۰۵/۰۹/۰۱" />}
+        {form.method === "cheque" && <FaDateInput value={form.due} onChange={(value) => set("due", value)} ariaLabel="سررسید چک" />}
         <Input value={form.party} onChange={(e) => set("party", e.target.value)} placeholder="طرف حساب" />
         <select className={sel} value={form.partyType} onChange={(e) => set("partyType", e.target.value as keyof typeof parties)}>
           {Object.entries(parties).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select>

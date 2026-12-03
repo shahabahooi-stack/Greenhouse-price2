@@ -3,6 +3,7 @@ import { flushSync } from "react-dom";
 import { Download, Printer, LoaderCircle, Share2, CircleCheck } from "lucide-react";
 import { QRCodeSVG } from "qrcode.react";
 import { Button } from "@/components/ui/button";
+import { FaDateInput } from "@/components/ui/fa-date-input";
 import type { Inputs } from "@/lib/metrage";
 import {
   hasCorridor,
@@ -16,6 +17,7 @@ import { companyConditions } from "@/lib/proforma-content";
 import { sentProformaDraft, type SentProformaDraft } from "@/lib/sent-proformas";
 import { formatProjectArea, type ProjectLocation } from "@/lib/site-location";
 import { createModelShareUrl } from "@/lib/model-share";
+import { formatPersianDate, todayIsoDate } from "@/lib/erp-operations";
 import letterhead from "@/assets/proforma/letterhead.png.asset.json";
 import footer from "@/assets/proforma/footer.png.asset.json";
 import signature from "@/assets/proforma/signature.png.asset.json";
@@ -111,7 +113,7 @@ export function Proforma({
 }) {
   const [customer, setCustomer] = useState("");
   const [number, setNumber] = useState("");
-  const [date, setDate] = useState("");
+  const [date, setDate] = useState(todayIsoDate);
   const [payment, setPayment] = useState("نقد");
   const [descriptions, setDescriptions] = useState<
     Record<string, { source: string; value: string }>
@@ -123,9 +125,6 @@ export function Proforma({
   const [shareStatus, setShareStatus] = useState("");
   const [sentFeedback, setSentFeedback] = useState("");
   const pages = useRef<HTMLDivElement>(null);
-  useEffect(() => {
-    setDate(new Intl.DateTimeFormat("fa-IR").format(new Date()));
-  }, []);
   useEffect(() => {
     try {
       setModelUrl(createModelShareUrl(window.location.origin, p, gutterSlope));
@@ -321,13 +320,17 @@ export function Proforma({
           ].map((field) => (
             <label key={field.label} className="space-y-1 text-sm">
               <span>{field.label}</span>
-              <input
-                className="w-full rounded-md border border-input bg-background px-3 py-2"
-                value={field.value}
-                dir={field.label.startsWith("شماره") ? "ltr" : undefined}
-                placeholder={field.label.startsWith("شماره") ? "KKYT-1405-0001" : undefined}
-                onChange={(e) => field.update(e.target.value)}
-              />
+              {field.label === "تاریخ" ? (
+                <FaDateInput value={date} onChange={setDate} ariaLabel="تاریخ پیش‌فاکتور" />
+              ) : (
+                <input
+                  className="w-full rounded-md border border-input bg-background px-3 py-2"
+                  value={field.value}
+                  dir={field.label.startsWith("شماره") ? "ltr" : undefined}
+                  placeholder={field.label.startsWith("شماره") ? "KKYT-1405-0001" : undefined}
+                  onChange={(e) => field.update(e.target.value)}
+                />
+              )}
             </label>
           ))}
         </div>
@@ -480,7 +483,7 @@ export function Proforma({
                     <div>
                       شماره: {number || "—"}
                       <br />
-                      تاریخ: {date || "—"}
+                      تاریخ: {date ? formatPersianDate(date) : "—"}
                       <br />
                       پیوست: {modelUrl ? "QR نمای سه‌بعدی" : "ندارد"}
                     </div>

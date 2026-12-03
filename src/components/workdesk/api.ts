@@ -161,6 +161,15 @@ export async function updateReferral(id: string, patch: Record<string, unknown>)
   if (error) throw error;
 }
 
+export type TaskAttachment = {
+  id: string;
+  name: string;
+  path: string;
+  size: number;
+  type: string;
+  uploaded_at: string;
+};
+
 export type TaskDraft = {
   title: string;
   description: string;
@@ -174,6 +183,7 @@ export type TaskDraft = {
   source_kind?: string;
   source_id?: string | null;
   parent_task_id?: string | null;
+  attachments?: TaskAttachment[];
 };
 
 export async function createTask(draft: TaskDraft) {
@@ -192,6 +202,7 @@ export async function createTask(draft: TaskDraft) {
       source_kind: draft.source_kind ?? "manual",
       source_id: draft.source_id ?? null,
       parent_task_id: draft.parent_task_id ?? null,
+      checklist: { attachments: draft.attachments ?? [] },
     })
     .select("id")
     .single();

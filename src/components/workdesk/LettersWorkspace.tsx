@@ -60,6 +60,7 @@ import {
   TextInput,
   TODAY,
 } from "./ui";
+import { todayIsoDate } from "@/lib/erp-operations";
 
 type Props = {
   auth: PortalAuth;
@@ -68,11 +69,6 @@ type Props = {
   refresh: () => Promise<void>;
   setError: (error: ApiError) => void;
 };
-
-const jalaliToday = () =>
-  new Intl.DateTimeFormat("fa-IR-u-ca-persian", { year: "numeric", month: "2-digit", day: "2-digit" }).format(
-    new Date(),
-  );
 
 const kindOptions = Object.entries(letterKindLabels).map(([value, label]) => ({ value, label }));
 const statusOptions = Object.entries(letterStatusLabels).map(([value, label]) => ({ value, label }));
@@ -316,7 +312,7 @@ function LetterComposer({
   const [kind, setKind] = useState<"incoming" | "outgoing" | "internal">("incoming");
   const [subject, setSubject] = useState("");
   const [body, setBody] = useState("");
-  const [letterDate, setLetterDate] = useState(jalaliToday());
+  const [letterDate, setLetterDate] = useState(todayIsoDate);
   const [recipientName, setRecipientName] = useState("");
   const [recipientId, setRecipientId] = useState("");
   const [senderName, setSenderName] = useState("");
@@ -335,7 +331,7 @@ function LetterComposer({
     setKind("incoming");
     setSubject("");
     setBody("");
-    setLetterDate(jalaliToday());
+    setLetterDate(todayIsoDate());
     setRecipientName("");
     setRecipientId("");
     setSenderName("");
@@ -414,7 +410,7 @@ function LetterComposer({
           <SelectInput value={kind} onChange={(value) => setKind(value as typeof kind)} options={kindOptions} />
         </Field>
         <Field label="تاریخ نامه (شمسی)">
-          <TextInput value={letterDate} onChange={(event) => setLetterDate(event.target.value)} placeholder="۱۴۰۵/۰۳/۰۴" />
+          <FaDateInput value={letterDate} onChange={setLetterDate} ariaLabel="تاریخ نامه" />
         </Field>
         <div className="sm:col-span-2">
           <Field label="موضوع">
@@ -441,7 +437,7 @@ function LetterComposer({
           <TextInput value={externalNumber} onChange={(event) => setExternalNumber(event.target.value)} dir="auto" />
         </Field>
         <Field label="تاریخ نامهٔ فرستنده">
-          <TextInput value={externalDate} onChange={(event) => setExternalDate(event.target.value)} placeholder="۱۴۰۵/۰۳/۰۱" />
+          <FaDateInput value={externalDate} onChange={setExternalDate} ariaLabel="تاریخ نامه فرستنده" />
         </Field>
         <Field label="سطح محرمانگی">
           <SelectInput
