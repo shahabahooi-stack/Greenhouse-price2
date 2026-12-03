@@ -138,7 +138,7 @@ export function ProjectLedgerModule({ role }: { role: AppRole }) {
       if (!token) throw new Error("نشست ورود منقضی شده است؛ دوباره وارد شوید.");
       const response = await fetch("/api/admin/transactions", {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
         body: JSON.stringify({
           token,
           action: "update",
@@ -186,7 +186,7 @@ export function ProjectLedgerModule({ role }: { role: AppRole }) {
       if (!token) throw new Error("نشست ورود منقضی شده است؛ دوباره وارد شوید.");
       const response = await fetch("/api/admin/transactions", {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
         body: JSON.stringify({ token, action: "delete", id }),
       });
       const result = (await response.json().catch(() => null)) as

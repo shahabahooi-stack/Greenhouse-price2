@@ -2,13 +2,7 @@ import { createFileRoute } from "@tanstack/react-router";
 import { createClient } from "@supabase/supabase-js";
 import { z } from "zod";
 import type { Database } from "@/integrations/supabase/types";
-
-const requestSchema = z.object({
-  token: z.string().min(1).max(10_000),
-  action: z.enum(["delete", "update"]),
-  id: z.string().uuid(),
-  patch: z.record(z.string(), z.unknown()).optional(),
-});
+import { parseTransactionRequest } from "@/integrations/supabase/transaction-request";
 
 const transactionPatchSchema = z
   .object({
@@ -42,8 +36,8 @@ export const Route = createFileRoute("/api/admin/transactions")({
           return json({ error: "درخواست معتبر نیست." }, 400);
         }
 
-        const parsed = requestSchema.safeParse(payload);
-        if (!parsed.success) return json({ error: "اطلاعات عملیات معتبر نیست." }, 400);
+        const parsed = parseTransactionRequest(payload, request.headers.get("authorization"));
+        if (!parsed.ok) return json({ error: parsed.error }, parsed.status);
         const { token, action, id, patch } = parsed.data;
 
         const url = process.env["SUPABASE_URL"];
