@@ -69,6 +69,8 @@ Apply `supabase/migrations/20261111230000_erp_operations.sql` after the portal m
 
 Apply `supabase/migrations/20261203100000_per_user_record_edit_delete.sql` after the portal, operations, and workdesk tables are present. It adds per-user edit/delete grants, the vehicle plate field for shipping manifests, and matching database policies. Administrators assign these grants per section in Users & Personnel.
 
+Apply `drizzle/migrations/0016_attendance_and_leaves.sql` after the portal and per-user permission tables are present. It creates the attendance, shift-setting, and leave-request tables, secure clock-in/clock-out functions, row-level policies, and adds attendance to the per-person module permission matrix.
+
 Logistics reads the latest BOM snapshot saved in the current browser by the calculator. Known BOM kilogram quantities and configured kg-per-unit values are totalled; material weights not present in the BOM must be entered before a complete freight estimate is possible. Flatbed/khavar payload capacities are required inputs, not assumed company standards. The truck-count estimate is weight-based and does not replace a dispatcher’s load, axle, tie-down, or road-length approval. The packing list preserves its BOM snapshot for printing.
 
 Daily site reports and photos are available to assigned internal roles under RLS. The current role model has no customer accounts, so a customer-facing timeline requires a separate authenticated customer-access design before it can be exposed externally.

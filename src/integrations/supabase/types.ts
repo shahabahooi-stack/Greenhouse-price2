@@ -47,6 +47,93 @@ export type Database = {
         }
         Relationships: []
       }
+      attendance_logs: {
+        Row: {
+          clock_in: string | null
+          clock_out: string | null
+          created_at: string
+          delay_minutes: number
+          duration_minutes: number
+          early_leave_minutes: number
+          id: string
+          note: string | null
+          overtime_minutes: number
+          status: string
+          updated_at: string
+          user_id: string
+          work_date: string
+        }
+        Insert: {
+          clock_in?: string | null
+          clock_out?: string | null
+          created_at?: string
+          delay_minutes?: number
+          duration_minutes?: number
+          early_leave_minutes?: number
+          id?: string
+          note?: string | null
+          overtime_minutes?: number
+          status?: string
+          updated_at?: string
+          user_id: string
+          work_date?: string
+        }
+        Update: {
+          clock_in?: string | null
+          clock_out?: string | null
+          created_at?: string
+          delay_minutes?: number
+          duration_minutes?: number
+          early_leave_minutes?: number
+          id?: string
+          note?: string | null
+          overtime_minutes?: number
+          status?: string
+          updated_at?: string
+          user_id?: string
+          work_date?: string
+        }
+        Relationships: []
+      }
+      employee_attendance_settings: {
+        Row: {
+          flexible_grace_minutes: number
+          id: string
+          is_active: boolean
+          monthly_leave_quota_days: number
+          notes: string | null
+          thursday_end_time: string | null
+          updated_at: string
+          user_id: string
+          work_end_time: string
+          work_start_time: string
+        }
+        Insert: {
+          flexible_grace_minutes?: number
+          id?: string
+          is_active?: boolean
+          monthly_leave_quota_days?: number
+          notes?: string | null
+          thursday_end_time?: string | null
+          updated_at?: string
+          user_id: string
+          work_end_time?: string
+          work_start_time?: string
+        }
+        Update: {
+          flexible_grace_minutes?: number
+          id?: string
+          is_active?: boolean
+          monthly_leave_quota_days?: number
+          notes?: string | null
+          thursday_end_time?: string | null
+          updated_at?: string
+          user_id?: string
+          work_end_time?: string
+          work_start_time?: string
+        }
+        Relationships: []
+      }
       ai_review_gateway_state: {
         Row: {
           blocked: boolean
@@ -819,6 +906,60 @@ export type Database = {
             referencedColumns: ["user_id"]
           },
         ]
+      }
+      leave_requests: {
+        Row: {
+          created_at: string
+          end_date: string
+          end_time: string | null
+          id: string
+          leave_type: string
+          manager_note: string | null
+          reason: string
+          reviewed_at: string | null
+          reviewed_by: string | null
+          start_date: string
+          start_time: string | null
+          status: string
+          substitute_user_id: string | null
+          total_hours: number | null
+          user_id: string
+        }
+        Insert: {
+          created_at?: string
+          end_date: string
+          end_time?: string | null
+          id?: string
+          leave_type: string
+          manager_note?: string | null
+          reason: string
+          reviewed_at?: string | null
+          reviewed_by?: string | null
+          start_date: string
+          start_time?: string | null
+          status?: string
+          substitute_user_id?: string | null
+          total_hours?: number | null
+          user_id: string
+        }
+        Update: {
+          created_at?: string
+          end_date?: string
+          end_time?: string | null
+          id?: string
+          leave_type?: string
+          manager_note?: string | null
+          reason?: string
+          reviewed_at?: string | null
+          reviewed_by?: string | null
+          start_date?: string
+          start_time?: string | null
+          status?: string
+          substitute_user_id?: string | null
+          total_hours?: number | null
+          user_id?: string
+        }
+        Relationships: []
       }
       org_units: {
         Row: {
@@ -1842,6 +1983,14 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
+      attendance_clock_in: {
+        Args: { p_note?: string | null }
+        Returns: Database["public"]["Tables"]["attendance_logs"]["Row"]
+      }
+      attendance_clock_out: {
+        Args: never
+        Returns: Database["public"]["Tables"]["attendance_logs"]["Row"]
+      }
       allocate_invoice_number: { Args: { p_year: number }; Returns: number }
       allocate_letter_number: {
         Args: { p_kind?: string; p_year: number }
@@ -1860,6 +2009,7 @@ export type Database = {
       }
       is_active_portal_staff: { Args: never; Returns: boolean }
       is_app_admin: { Args: never; Returns: boolean }
+      user_can_access_attendance: { Args: never; Returns: boolean }
       is_staff_chat_admin: { Args: never; Returns: boolean }
       peek_invoice_number: { Args: { p_year: number }; Returns: number }
       peek_letter_number: {

@@ -98,6 +98,7 @@ import { ProjectLedgerModule } from "@/components/portal/ProjectLedgerModule";
 import { WorkDeskCenter } from "@/components/workdesk/WorkDeskCenter";
 import { OfficialLettersModule } from "@/components/portal/OfficialLettersModule";
 import { SuppliersModule } from "@/components/suppliers/SuppliersModule";
+import { AttendanceModule } from "@/components/portal/AttendanceModule";
 import { LOGISTICS_BOM_STORAGE_KEY, normalizeDateDigits } from "@/lib/erp-operations";
 
 export const Route = createFileRoute("/")({
@@ -119,6 +120,7 @@ export const Route = createFileRoute("/")({
           "ledger",
           "suppliers",
           "letters",
+          "attendance",
         ] as const
       ).find((value) => value === search["module"]) ?? "workdesk",
   }),
@@ -186,6 +188,8 @@ function Index() {
         <SuppliersModule role={auth.role} />
       ) : module === "ledger" || module === "finance" ? (
         <ProjectLedgerModule role={auth.role} />
+      ) : module === "attendance" ? (
+        <AttendanceModule auth={auth} />
       ) : (
         <UsersModule auth={auth} />
       )}

@@ -14,7 +14,8 @@ export type PortalModule =
   | "site-logs"
   | "ledger"
   | "suppliers"
-  | "letters";
+  | "letters"
+  | "attendance";
 
 export const portalModules = [
   "workdesk",
@@ -28,6 +29,7 @@ export const portalModules = [
   "site-logs",
   "ledger",
   "suppliers",
+  "attendance",
 ] as const;
 
 export type AccessModule = (typeof portalModules)[number];
@@ -51,6 +53,7 @@ export const moduleLabels: Record<AccessModule, string> = {
   "site-logs": "گزارش روزانهٔ کارگاه",
   ledger: "مالی و حسابداری شرکت",
   suppliers: "تأمین‌کنندگان و استعلام",
+  attendance: "حضور، غیاب و مرخصی",
 };
 
 export const roleLabels: Record<AppRole, string> = {
@@ -78,6 +81,7 @@ const moduleAccess: Record<PortalModule, readonly AppRole[]> = {
   ledger: ["admin", "accountant", "sales", "procurement"],
   suppliers: ["admin", "procurement", "engineering", "sales"],
   letters: appRoles,
+  attendance: appRoles,
 };
 
 export function canAccessModule(role: AppRole | null, module: PortalModule): boolean {

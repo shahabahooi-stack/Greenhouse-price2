@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState, type ChangeEvent, type ReactNode } from "
 import { Link } from "@tanstack/react-router";
 import {
   Calculator,
+  CalendarClock,
   CalendarDays,
   ChartNoAxesCombined,
   ClipboardList,
@@ -40,11 +41,12 @@ const navigation: { id: PortalModule; label: string; icon: typeof Calculator }[]
   { id: "ledger", label: "مالی و حسابداری شرکت", icon: WalletCards },
   { id: "suppliers", label: "تأمین‌کنندگان و استعلام", icon: Store },
   { id: "letters", label: "نامه‌های اداری", icon: Mail },
+  { id: "attendance", label: "حضور، غیاب و مرخصی", icon: CalendarClock },
   { id: "activity", label: "ممیزی و رصد فعالیت‌ها", icon: FileSearch },
 ];
 
 const navGroups: { label: string; items: PortalModule[] }[] = [
-  { label: "فضای کار", items: ["workdesk", "dashboard"] },
+  { label: "فضای کار", items: ["workdesk", "dashboard", "attendance"] },
   { label: "فنی و اجرا", items: ["calculator", "projects", "site-logs", "logistics"] },
   { label: "بازرگانی و اداری", items: ["suppliers", "pricing", "letters"] },
   { label: "مالی و سازمان", items: ["ledger", "users", "activity"] },
