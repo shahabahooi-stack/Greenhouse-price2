@@ -108,7 +108,27 @@ export async function handlePortalLogin(request: Request) {
     });
     if (createError || !created.user) {
       console.error("Unable to create a pending portal registration.", createError);
-      return json({ error: "ثبت‌نام انجام نشد؛ اطلاعات ایمیل را بررسی کنید." }, 502);
+      if (createError) {
+        const errorText = [createError.name, createError.message, createError.code]
+          .filter(Boolean)
+          .join(" ")
+          .toLowerCase();
+        if (["weak", "easy to guess", "pwned"].some((phrase) => errorText.includes(phrase))) {
+          return json({
+            error: "رمز عبور انتخابی ضعیف یا قابل حدس است. لطفاً رمزی قوی‌تر (حداقل ۸ کاراکتر شامل حروف بزرگ و کوچک انگلیسی و اعداد) انتخاب کنید.",
+          }, 400);
+        }
+        if (
+          errorText.includes("already registered") ||
+          errorText.includes("already exists") ||
+          errorText.includes("email_exists") ||
+          errorText.includes("duplicate email")
+        ) {
+          return json({ error: "این ایمیل قبلاً در سامانه ثبت شده است." }, 409);
+        }
+        return json({ error: createError.message }, createError.status || 502);
+      }
+      return json({ error: "ثبت درخواست عضویت کامل نشد." }, 502);
     }
 
     const { error: profileError } = await supabaseAdmin.from("profiles").insert({
@@ -128,6 +148,53 @@ export async function handlePortalLogin(request: Request) {
       success: true,
       message: "درخواست عضویت شما با موفقیت ثبت شد. دسترسی شما پس از تأیید مدیر سامانه فعال خواهد شد.",
     }, 201);
+  }
+
+  if (
+    typeof payload === "object" &&
+    payload !== null &&
+    "action" in payload &&
+    payload.action === "forgot_password"
+  ) {
+    const identifier =
+      "identifier" in payload && typeof payload.identifier === "string"
+        ? payload.identifier.trim()
+        : "";
+    if (!identifier) {
+      return json({ error: "نام کاربری یا ایمیل کاری خود را وارد کنید." }, 400);
+    }
+
+    let targetEmail = identifier.toLowerCase();
+    if (!targetEmail.includes("@")) {
+      const { data: profile, error: profileError } = await supabaseAdmin
+        .from("profiles")
+        .select("email")
+        .eq("username", targetEmail)
+        .maybeSingle();
+      if (profileError) {
+        console.error("Unable to resolve the username for password recovery.", profileError);
+        return json({ error: "بررسی مشخصات کاربر موقتاً ممکن نیست." }, 503);
+      }
+      if (!profile) {
+        return json({ error: "کاربری با این مشخصات یافت نشد." }, 404);
+      }
+      targetEmail = profile.email;
+    }
+
+    const origin = request.headers.get("origin") || "https://sazman.kiankesht.com";
+    const { error: resetError } = await supabaseAdmin.auth.resetPasswordForEmail(targetEmail, {
+      redirectTo: `${origin}/login`,
+    });
+    if (resetError) {
+      console.error("Unable to send a portal password recovery email.", resetError);
+      return json({
+        error: "ارسال ایمیل بازیابی با خطا مواجه شد؛ لطفاً با مدیر سامانه تماس بگیرید.",
+      }, 502);
+    }
+    return json({
+      success: true,
+      message: "پیوند بازیابی رمز عبور ارسال شد. لطفاً ایمیل خود (و پوشه Spam) را بررسی کنید.",
+    });
   }
 
   const parsed = credentialsSchema.safeParse(payload);
