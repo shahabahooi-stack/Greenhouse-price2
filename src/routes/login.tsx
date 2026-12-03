@@ -40,9 +40,12 @@ function Login() {
   const [rememberIdentifier, setRememberIdentifier] = useState(false);
   const [password, setPassword] = useState("");
   const [passwordPreview, setPasswordPreview] = useState(false);
-  const [mode, setMode] = useState<"login" | "register">("login");
+  const [mode, setMode] = useState<"login" | "register" | "forgot" | "reset">("login");
   const [pendingApproval, setPendingApproval] = useState(false);
   const [success, setSuccess] = useState("");
+  const [forgotIdentifier, setForgotIdentifier] = useState("");
+  const [newPassword, setNewPassword] = useState("");
+  const [confirmPassword, setConfirmPassword] = useState("");
   const [displayName, setDisplayName] = useState("");
   const [username, setUsername] = useState("");
   const [email, setEmail] = useState("");
@@ -59,6 +62,20 @@ function Login() {
     } catch (cause) {
       console.error("Unable to load the remembered portal username.", cause);
     }
+  }, []);
+
+  useEffect(() => {
+    const { data: authListener } = supabase.auth.onAuthStateChange((event) => {
+      if (event === "PASSWORD_RECOVERY") {
+        setMode("reset");
+        setError("");
+        setSuccess("");
+      }
+    });
+    if (typeof window !== "undefined" && window.location.hash.includes("type=recovery")) {
+      setMode("reset");
+    }
+    return () => authListener.subscription.unsubscribe();
   }, []);
 
   async function submit(event: FormEvent<HTMLFormElement>) {
@@ -167,6 +184,78 @@ function Login() {
     }
   }
 
+  async function requestPasswordReset(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    setBusy(true);
+    setError("");
+    setSuccess("");
+    try {
+      const response = await fetch("/api/login", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          action: "forgot_password",
+          identifier: forgotIdentifier,
+        }),
+      });
+      const payload: unknown = await response.json();
+      if (!response.ok) {
+        const message =
+          typeof payload === "object" &&
+          payload !== null &&
+          "error" in payload &&
+          typeof payload.error === "string"
+            ? payload.error
+            : "ارسال لینک بازیابی انجام نشد؛ دوباره تلاش کنید.";
+        throw new Error(message);
+      }
+      const message =
+        typeof payload === "object" &&
+        payload !== null &&
+        "message" in payload &&
+        typeof payload.message === "string"
+          ? payload.message
+          : "پیوند بازیابی رمز عبور ارسال شد. لطفاً ایمیل خود را بررسی کنید.";
+      setSuccess(message);
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : "ارسال لینک بازیابی انجام نشد؛ دوباره تلاش کنید.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function updatePassword(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    setError("");
+    setSuccess("");
+    if (newPassword.length < 8) {
+      setError("رمز عبور جدید باید حداقل ۸ کاراکتر باشد.");
+      return;
+    }
+    if (newPassword !== confirmPassword) {
+      setError("رمز عبور جدید و تکرار آن یکسان نیستند.");
+      return;
+    }
+
+    setBusy(true);
+    try {
+      const { error: updateError } = await supabase.auth.updateUser({ password: newPassword });
+      if (updateError) throw updateError;
+      setSuccess("رمز عبور جدید با موفقیت ذخیره شد. اکنون وارد شوید.");
+      setMode("login");
+      setNewPassword("");
+      setConfirmPassword("");
+    } catch (cause) {
+      setError(
+        cause instanceof Error
+          ? cause.message
+          : "ذخیره رمز عبور جدید انجام نشد؛ دوباره تلاش کنید.",
+      );
+    } finally {
+      setBusy(false);
+    }
+  }
+
   async function login(provider: "google" | "lovable") {
     setBusy(true);
     setError("");
@@ -220,34 +309,36 @@ function Login() {
             دسترسی این حساب توسط مدیر سامانه تعلیق شده است.
           </p>
         )}
-        <div className="grid grid-cols-2 rounded-xl bg-secondary/70 p-1">
-          <button
-            type="button"
-            className={`rounded-lg px-3 py-2.5 text-sm font-semibold transition ${
-              mode === "login" ? "bg-card text-foreground shadow-sm" : "text-muted-foreground"
-            }`}
-            onClick={() => {
-              setMode("login");
-              setError("");
-              setSuccess("");
-            }}
-          >
-            ورود پرسنل
-          </button>
-          <button
-            type="button"
-            className={`rounded-lg px-3 py-2.5 text-sm font-semibold transition ${
-              mode === "register" ? "bg-card text-foreground shadow-sm" : "text-muted-foreground"
-            }`}
-            onClick={() => {
-              setMode("register");
-              setError("");
-              setSuccess("");
-            }}
-          >
-            ثبت‌نام پرسنل جدید
-          </button>
-        </div>
+        {(mode === "login" || mode === "register") && (
+          <div className="grid grid-cols-2 rounded-xl bg-secondary/70 p-1">
+            <button
+              type="button"
+              className={`rounded-lg px-3 py-2.5 text-sm font-semibold transition ${
+                mode === "login" ? "bg-card text-foreground shadow-sm" : "text-muted-foreground"
+              }`}
+              onClick={() => {
+                setMode("login");
+                setError("");
+                setSuccess("");
+              }}
+            >
+              ورود پرسنل
+            </button>
+            <button
+              type="button"
+              className={`rounded-lg px-3 py-2.5 text-sm font-semibold transition ${
+                mode === "register" ? "bg-card text-foreground shadow-sm" : "text-muted-foreground"
+              }`}
+              onClick={() => {
+                setMode("register");
+                setError("");
+                setSuccess("");
+              }}
+            >
+              ثبت‌نام پرسنل جدید
+            </button>
+          </div>
+        )}
         {pendingApproval && mode === "login" && (
           <p
             className="rounded-lg border border-amber-500/30 bg-amber-500/10 p-3 text-sm leading-6 text-amber-900"
@@ -264,7 +355,7 @@ function Login() {
             {success}
           </p>
         )}
-        {mode === "login" ? (
+        {mode === "login" && (
           <form className="space-y-4" autoComplete="on" onSubmit={submit}>
             <label className="block space-y-2 text-sm font-medium">
               نام کاربری یا ایمیل
@@ -318,15 +409,28 @@ function Login() {
                 </button>
               </span>
             </label>
-            <label className="flex items-center gap-2 text-sm text-muted-foreground">
-              <input
-                type="checkbox"
-                checked={rememberIdentifier}
-                onChange={(event) => setRememberIdentifier(event.target.checked)}
-                className="size-4 accent-primary"
-              />
-              مرا به خاطر بسپار
-            </label>
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <label className="flex items-center gap-2 text-sm text-muted-foreground">
+                <input
+                  type="checkbox"
+                  checked={rememberIdentifier}
+                  onChange={(event) => setRememberIdentifier(event.target.checked)}
+                  className="size-4 accent-primary"
+                />
+                مرا به خاطر بسپار
+              </label>
+              <button
+                type="button"
+                className="text-xs font-semibold text-primary hover:underline"
+                onClick={() => {
+                  setMode("forgot");
+                  setError("");
+                  setSuccess("");
+                }}
+              >
+                فراموشی رمز عبور؟
+              </button>
+            </div>
             {error && (
               <p role="alert" className="text-sm text-destructive">
                 {error}
@@ -336,7 +440,8 @@ function Login() {
               {busy ? "در حال ورود…" : "ورود امن"}
             </Button>
           </form>
-        ) : (
+        )}
+        {mode === "register" && (
           <form className="space-y-4" autoComplete="on" onSubmit={register}>
             <label className="block space-y-2 text-sm font-medium">
               نام و نام خانوادگی
@@ -396,6 +501,9 @@ function Login() {
                 value={registrationPassword}
                 onChange={(event) => setRegistrationPassword(event.target.value)}
               />
+              <span className="text-xs text-muted-foreground">
+                رمز عبور باید حداقل ۸ کاراکتر و ترکیبی از حروف انگلیسی بزرگ، کوچک و اعداد باشد.
+              </span>
             </label>
             {error && (
               <p role="alert" className="text-sm text-destructive">
@@ -408,6 +516,86 @@ function Login() {
             <p className="text-center text-xs leading-5 text-muted-foreground">
               دسترسی سامانه پس از بررسی و تأیید مدیر ارشد فعال می‌شود.
             </p>
+          </form>
+        )}
+        {mode === "forgot" && (
+          <form className="space-y-4" autoComplete="on" onSubmit={requestPasswordReset}>
+            <div className="space-y-2 text-center">
+              <h2 className="text-lg font-bold">بازیابی رمز عبور</h2>
+              <p className="text-sm leading-6 text-muted-foreground">
+                نام کاربری یا ایمیل کاری خود را وارد کنید تا لینک بازیابی ارسال شود.
+              </p>
+            </div>
+            <label className="block space-y-2 text-sm font-medium">
+              نام کاربری یا ایمیل کاری
+              <Input
+                name="identifier"
+                autoComplete="username"
+                required
+                maxLength={254}
+                value={forgotIdentifier}
+                onChange={(event) => setForgotIdentifier(event.target.value)}
+              />
+            </label>
+            {error && (
+              <p role="alert" className="text-sm text-destructive">
+                {error}
+              </p>
+            )}
+            <Button className="w-full" disabled={busy} type="submit">
+              {busy ? "در حال ارسال…" : "ارسال لینک بازیابی"}
+            </Button>
+            <button
+              type="button"
+              className="w-full text-center text-sm font-semibold text-primary hover:underline"
+              disabled={busy}
+              onClick={() => {
+                setMode("login");
+                setError("");
+                setSuccess("");
+              }}
+            >
+              بازگشت به صفحه ورود
+            </button>
+          </form>
+        )}
+        {mode === "reset" && (
+          <form className="space-y-4" autoComplete="on" noValidate onSubmit={updatePassword}>
+            <div className="space-y-2 text-center">
+              <h2 className="text-lg font-bold">تعیین رمز عبور جدید</h2>
+            </div>
+            <label className="block space-y-2 text-sm font-medium">
+              رمز عبور جدید
+              <Input
+                type="password"
+                autoComplete="new-password"
+                required
+                minLength={8}
+                maxLength={256}
+                value={newPassword}
+                onChange={(event) => setNewPassword(event.target.value)}
+              />
+            </label>
+            <label className="block space-y-2 text-sm font-medium">
+              تکرار رمز عبور جدید
+              <Input
+                type="password"
+                autoComplete="new-password"
+                required
+                minLength={8}
+                maxLength={256}
+                value={confirmPassword}
+                onChange={(event) => setConfirmPassword(event.target.value)}
+              />
+            </label>
+            {error && (
+              <p role="alert" className="text-sm text-destructive">
+                {error}
+              </p>
+            )}
+            <Button className="w-full" disabled={busy} type="submit">
+              {busy ? "در حال ذخیره…" : "ذخیره رمز جدید"}
+            </Button>
           </form>
         )}
         {mode === "login" && (
