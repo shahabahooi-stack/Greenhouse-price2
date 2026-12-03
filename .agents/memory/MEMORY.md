@@ -1,0 +1,1 @@
+- [Storage proxy authorization](storage-proxy-authorization.md) — verify a visible record or allowed action before using service-role storage access.
