@@ -73,6 +73,55 @@ export type Database = {
         }
         Relationships: []
       }
+      attendance_logs: {
+        Row: {
+          clock_in: string | null
+          clock_out: string | null
+          created_at: string
+          delay_minutes: number
+          duration_minutes: number
+          early_leave_minutes: number
+          id: string
+          note: string | null
+          overtime_minutes: number
+          status: string
+          updated_at: string
+          user_id: string
+          work_date: string
+        }
+        ComputedFields: never
+        Insert: {
+          clock_in?: string | null
+          clock_out?: string | null
+          created_at?: string
+          delay_minutes?: number
+          duration_minutes?: number
+          early_leave_minutes?: number
+          id?: string
+          note?: string | null
+          overtime_minutes?: number
+          status?: string
+          updated_at?: string
+          user_id: string
+          work_date?: string
+        }
+        Update: {
+          clock_in?: string | null
+          clock_out?: string | null
+          created_at?: string
+          delay_minutes?: number
+          duration_minutes?: number
+          early_leave_minutes?: number
+          id?: string
+          note?: string | null
+          overtime_minutes?: number
+          status?: string
+          updated_at?: string
+          user_id?: string
+          work_date?: string
+        }
+        Relationships: []
+      }
       chain_summaries: {
         Row: {
           auto_generated: boolean
@@ -240,6 +289,46 @@ export type Database = {
             referencedColumns: ["id"]
           },
         ]
+      }
+      employee_attendance_settings: {
+        Row: {
+          flexible_grace_minutes: number
+          id: string
+          is_active: boolean
+          monthly_leave_quota_days: number
+          notes: string | null
+          thursday_end_time: string | null
+          updated_at: string
+          user_id: string
+          work_end_time: string
+          work_start_time: string
+        }
+        ComputedFields: never
+        Insert: {
+          flexible_grace_minutes?: number
+          id?: string
+          is_active?: boolean
+          monthly_leave_quota_days?: number
+          notes?: string | null
+          thursday_end_time?: string | null
+          updated_at?: string
+          user_id: string
+          work_end_time?: string
+          work_start_time?: string
+        }
+        Update: {
+          flexible_grace_minutes?: number
+          id?: string
+          is_active?: boolean
+          monthly_leave_quota_days?: number
+          notes?: string | null
+          thursday_end_time?: string | null
+          updated_at?: string
+          user_id?: string
+          work_end_time?: string
+          work_start_time?: string
+        }
+        Relationships: []
       }
       external_parties: {
         Row: {
@@ -416,6 +505,61 @@ export type Database = {
         Update: {
           invoice_year?: number
           last_number?: number
+        }
+        Relationships: []
+      }
+      leave_requests: {
+        Row: {
+          created_at: string
+          end_date: string
+          end_time: string | null
+          id: string
+          leave_type: string
+          manager_note: string | null
+          reason: string
+          reviewed_at: string | null
+          reviewed_by: string | null
+          start_date: string
+          start_time: string | null
+          status: string
+          substitute_user_id: string | null
+          total_hours: number | null
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          end_date: string
+          end_time?: string | null
+          id?: string
+          leave_type: string
+          manager_note?: string | null
+          reason: string
+          reviewed_at?: string | null
+          reviewed_by?: string | null
+          start_date: string
+          start_time?: string | null
+          status?: string
+          substitute_user_id?: string | null
+          total_hours?: number | null
+          user_id: string
+        }
+        Update: {
+          created_at?: string
+          end_date?: string
+          end_time?: string | null
+          id?: string
+          leave_type?: string
+          manager_note?: string | null
+          reason?: string
+          reviewed_at?: string | null
+          reviewed_by?: string | null
+          start_date?: string
+          start_time?: string | null
+          status?: string
+          substitute_user_id?: string | null
+          total_hours?: number | null
+          user_id?: string
         }
         Relationships: []
       }
@@ -1391,6 +1535,7 @@ export type Database = {
           notes: string
           project_id: string
           unknown_weight_items: string[]
+          vehicle_plate: string
         }
         ComputedFields: never
         Insert: {
@@ -1410,6 +1555,7 @@ export type Database = {
           notes?: string
           project_id: string
           unknown_weight_items?: string[]
+          vehicle_plate?: string
         }
         Update: {
           bom_snapshot?: NonNullable<Json>
@@ -1428,6 +1574,7 @@ export type Database = {
           notes?: string
           project_id?: string
           unknown_weight_items?: string[]
+          vehicle_plate?: string
         }
         Relationships: [
           {
@@ -1734,6 +1881,8 @@ export type Database = {
       user_module_permissions: {
         Row: {
           allowed: boolean
+          can_delete: boolean
+          can_edit: boolean
           module: string
           updated_at: string
           user_id: string
@@ -1741,12 +1890,16 @@ export type Database = {
         ComputedFields: never
         Insert: {
           allowed: boolean
+          can_delete?: boolean
+          can_edit?: boolean
           module: string
           updated_at?: string
           user_id: string
         }
         Update: {
           allowed?: boolean
+          can_delete?: boolean
+          can_edit?: boolean
           module?: string
           updated_at?: string
           user_id?: string
@@ -1875,6 +2028,54 @@ export type Database = {
         Args: { p_kind?: string; p_year: number }
         Returns: string
       }
+      attendance_clock_in: {
+        Args: { p_note?: string }
+        Returns: {
+          clock_in: string | null
+          clock_out: string | null
+          created_at: string
+          delay_minutes: number
+          duration_minutes: number
+          early_leave_minutes: number
+          id: string
+          note: string | null
+          overtime_minutes: number
+          status: string
+          updated_at: string
+          user_id: string
+          work_date: string
+        }
+        SetofOptions: {
+          from: "*"
+          to: "attendance_logs"
+          isOneToOne: true
+          isSetofReturn: false
+        }
+      }
+      attendance_clock_out: {
+        Args: Record<PropertyKey, never>
+        Returns: {
+          clock_in: string | null
+          clock_out: string | null
+          created_at: string
+          delay_minutes: number
+          duration_minutes: number
+          early_leave_minutes: number
+          id: string
+          note: string | null
+          overtime_minutes: number
+          status: string
+          updated_at: string
+          user_id: string
+          work_date: string
+        }
+        SetofOptions: {
+          from: "*"
+          to: "attendance_logs"
+          isOneToOne: true
+          isSetofReturn: false
+        }
+      }
       can_access_staff_chat_conversation: {
         Args: { p_conversation_key: string }
         Returns: boolean
@@ -1899,6 +2100,14 @@ export type Database = {
       peek_letter_number: {
         Args: { p_kind?: string; p_year: number }
         Returns: string
+      }
+      user_can_access_attendance: {
+        Args: Record<PropertyKey, never>
+        Returns: boolean
+      }
+      user_can_manage_records: {
+        Args: { p_action: string; p_module: string }
+        Returns: boolean
       }
       workdesk_can: { Args: { p_action: string }; Returns: boolean }
       workdesk_can_view_letter: { Args: { p_letter: string }; Returns: boolean }
