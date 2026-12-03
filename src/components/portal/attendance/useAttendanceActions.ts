@@ -52,7 +52,10 @@ export function useAttendanceActions({
     setMessage("");
     const result =
       action === "in"
-        ? await supabase.rpc("attendance_clock_in", { p_note: clockNote.trim() || null })
+        ? await supabase.rpc(
+            "attendance_clock_in",
+            clockNote.trim() ? { p_note: clockNote.trim() } : {},
+          )
         : await supabase.rpc("attendance_clock_out");
     if (result.error) {
       console.error("Attendance clock action failed.", result.error);
