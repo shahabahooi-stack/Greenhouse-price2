@@ -1,8 +1,7 @@
 import { useCallback, useEffect, useState, type FormEvent } from "react";
-import { Camera, ImagePlus } from "lucide-react";
+import { Camera, ImagePlus, Pencil, Save, Trash2, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { FaDateInput } from "@/components/ui/fa-date-input";
-import { Input } from "@/components/ui/input";
 import { supabase } from "@/integrations/supabase/client";
 import { uploadViaServer, fileUrlViaServer, fileExt, isAllowedUpload } from "@/lib/storage-proxy";
 import type { Database } from "@/integrations/supabase/types";
@@ -51,10 +50,22 @@ export function SiteDailyLogsModule({ role }: { role: AppRole }) {
   const [stage, setStage] = useState<Stage>("foundation");
   const [description, setDescription] = useState("");
   const [files, setFiles] = useState<File[]>([]);
+  const [userId, setUserId] = useState<string | null>(null);
+  const [editingLog, setEditingLog] = useState<SiteLog | null>(null);
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [message, setMessage] = useState("");
+
+  useEffect(() => {
+    let active = true;
+    void supabase.auth.getUser().then(({ data, error: authError }) => {
+      if (active && !authError) setUserId(data.user?.id ?? null);
+    });
+    return () => {
+      active = false;
+    };
+  }, []);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -169,6 +180,92 @@ export function SiteDailyLogsModule({ role }: { role: AppRole }) {
     setMessage("گزارش روزانه و تصاویر پروژه ثبت شدند.");
     await load();
     setBusy(false);
+  }
+
+  function canEditLog(log: SiteLog) {
+    return role === "admin" || Boolean(userId && log.author_id === userId);
+  }
+
+  async function saveLogEdit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const draft = editingLog;
+    if (!draft || !canEditLog(draft)) return;
+    if (!draft.project_id || !draft.work_date || !draft.description.trim()) {
+      setError("پروژه، تاریخ و شرح گزارش را کامل کنید.");
+      return;
+    }
+
+    setBusy(true);
+    setError("");
+    setMessage("");
+    try {
+      const { data: updated, error: updateError } = await supabase
+        .from("site_daily_logs")
+        .update({
+          project_id: draft.project_id,
+          work_date: draft.work_date,
+          stage: draft.stage,
+          description: draft.description.trim(),
+        })
+        .eq("id", draft.id)
+        .select("id")
+        .maybeSingle();
+
+      if (updateError || !updated) {
+        console.error("Unable to update a site daily log.", updateError);
+        setError("ویرایش گزارش انجام نشد؛ فقط نویسندهٔ گزارش یا مدیر می‌تواند آن را ویرایش کند.");
+        return;
+      }
+
+      setEditingLog(null);
+      setMessage("گزارش روزانه ویرایش شد.");
+      await load();
+    } catch (cause) {
+      console.error("Unable to update a site daily log.", cause);
+      setError("ویرایش گزارش روزانه انجام نشد؛ اتصال را بررسی کنید.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function deleteLog(log: SiteLog) {
+    if (role !== "admin") return;
+    if (!window.confirm("آیا از حذف این گزارش روزانه و تصاویر آن مطمئن هستید؟")) return;
+
+    setBusy(true);
+    setError("");
+    setMessage("");
+    try {
+      if (log.photo_paths.length > 0) {
+        const { error: photoDeleteError } = await supabase.storage
+          .from("site-log-photos")
+          .remove(log.photo_paths);
+        if (photoDeleteError) {
+          console.error("Unable to delete site daily log photos.", photoDeleteError);
+          setError("حذف تصاویر گزارش انجام نشد؛ خود گزارش حذف نشد.");
+          return;
+        }
+      }
+
+      const { error: deleteError } = await supabase
+        .from("site_daily_logs")
+        .delete()
+        .eq("id", log.id);
+      if (deleteError) {
+        console.error("Unable to delete a site daily log.", deleteError);
+        setError("حذف گزارش انجام نشد؛ ممکن است تصاویر حذف شده باشند.");
+        return;
+      }
+
+      if (editingLog?.id === log.id) setEditingLog(null);
+      setMessage("گزارش روزانه حذف شد.");
+      await load();
+    } catch (cause) {
+      console.error("Unable to delete a site daily log.", cause);
+      setError("حذف گزارش روزانه انجام نشد؛ اتصال را بررسی کنید.");
+    } finally {
+      setBusy(false);
+    }
   }
 
   return (
@@ -294,11 +391,126 @@ export function SiteDailyLogsModule({ role }: { role: AppRole }) {
                       {stages.find((item) => item.id === log.stage)?.label ?? log.stage}
                     </p>
                   </div>
-                  <time className="text-sm text-muted-foreground" dateTime={log.work_date}>
-                    {formatPersianDate(log.work_date)}
-                  </time>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <time className="text-sm text-muted-foreground" dateTime={log.work_date}>
+                      {formatPersianDate(log.work_date)}
+                    </time>
+                    {canEditLog(log) && (
+                      <Button
+                        type="button"
+                        size="sm"
+                        variant="outline"
+                        disabled={busy || (editingLog !== null && editingLog.id !== log.id)}
+                        onClick={() =>
+                          setEditingLog((current) => (current?.id === log.id ? null : log))
+                        }
+                      >
+                        <Pencil className="size-4" />
+                        {editingLog?.id === log.id ? "بستن ویرایش" : "ویرایش"}
+                      </Button>
+                    )}
+                    {role === "admin" && (
+                      <Button
+                        type="button"
+                        size="sm"
+                        variant="destructive"
+                        disabled={busy || (editingLog !== null && editingLog.id !== log.id)}
+                        onClick={() => void deleteLog(log)}
+                      >
+                        <Trash2 className="size-4" />
+                        حذف
+                      </Button>
+                    )}
+                  </div>
                 </header>
-                <p className="whitespace-pre-wrap py-4 text-sm leading-7">{log.description}</p>
+                {editingLog?.id === log.id ? (
+                  <form onSubmit={(event) => void saveLogEdit(event)} className="space-y-3 py-4">
+                    <div className="grid gap-3 sm:grid-cols-3">
+                      <label className="space-y-1.5 text-sm font-medium">
+                        پروژه
+                        <select
+                          value={editingLog.project_id}
+                          onChange={(event) =>
+                            setEditingLog((current) =>
+                              current ? { ...current, project_id: event.target.value } : current,
+                            )
+                          }
+                          className="h-10 w-full rounded-md border border-input bg-background px-3"
+                        >
+                          {projects.map((project) => (
+                            <option key={project.id} value={project.id}>
+                              {project.name} · {project.customer_name}
+                            </option>
+                          ))}
+                        </select>
+                      </label>
+                      <label className="space-y-1.5 text-sm font-medium">
+                        مرحلهٔ اجرا
+                        <select
+                          value={editingLog.stage}
+                          onChange={(event) =>
+                            setEditingLog((current) =>
+                              current
+                                ? { ...current, stage: event.target.value as Stage }
+                                : current,
+                            )
+                          }
+                          className="h-10 w-full rounded-md border border-input bg-background px-3"
+                        >
+                          {stages.map((item) => (
+                            <option key={item.id} value={item.id}>
+                              {item.label}
+                            </option>
+                          ))}
+                        </select>
+                      </label>
+                      <label className="space-y-1.5 text-sm font-medium">
+                        تاریخ شمسی
+                        <FaDateInput
+                          value={editingLog.work_date}
+                          onChange={(work_date) =>
+                            setEditingLog((current) =>
+                              current ? { ...current, work_date } : current,
+                            )
+                          }
+                          ariaLabel="تاریخ گزارش روزانه"
+                        />
+                      </label>
+                    </div>
+                    <label className="block space-y-1.5 text-sm font-medium">
+                      شرح کار روزانه
+                      <textarea
+                        required
+                        maxLength={5000}
+                        rows={4}
+                        value={editingLog.description}
+                        onChange={(event) =>
+                          setEditingLog((current) =>
+                            current ? { ...current, description: event.target.value } : current,
+                          )
+                        }
+                        className="w-full rounded-md border border-input bg-background p-3"
+                      />
+                    </label>
+                    <div className="flex flex-wrap gap-2">
+                      <Button type="submit" disabled={busy}>
+                        <Save className="size-4" />
+                        {busy ? "در حال ذخیره…" : "ذخیرهٔ تغییرات"}
+                      </Button>
+                      <Button
+                        type="button"
+                        variant="outline"
+                        disabled={busy}
+                        onClick={() => setEditingLog(null)}
+                      >
+                        <X className="size-4" />
+                        انصراف
+                      </Button>
+                    </div>
+                  </form>
+                ) : (
+                  <p className="whitespace-pre-wrap py-4 text-sm leading-7">{log.description}</p>
+                )}
                 {log.photo_paths.length > 0 && (
                   <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-4">
                     {log.photo_paths.map((path) =>
