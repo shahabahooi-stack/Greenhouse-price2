@@ -28,12 +28,14 @@ import type { Database } from "@/integrations/store/compat";
 import type { AppRole } from "@/integrations/supabase/roles";
 import {
   formatPersianDate,
-  normalizeDateDigits,
+  formatThousandsInput,
+  parseAmountInput,
   parsePersianDate,
   todayPersianDate,
 } from "@/lib/erp-operations";
 import { Chip, Empty, Panel, SelectInput, Stat } from "@/components/workdesk/ui";
 import { FinancialModules } from "@/components/portal/FinancialModules";
+import { MoneyInput } from "@/components/portal/MoneyInput";
 import { InvoiceModule } from "@/components/portal/InvoiceModule";
 import { CompanyExpensesModule } from "@/components/portal/CompanyExpensesModule";
 import { FinancialReportsModule } from "@/components/portal/FinancialReportsModule";
@@ -280,7 +282,7 @@ export function ProjectLedgerModule({ role }: { role: AppRole }) {
     setError("");
     setMsg("");
     const date = parsePersianDate(form.date);
-    const amount = Number(normalizeDateDigits(form.amount).replace(/[^\d]/g, ""));
+    const amount = parseAmountInput(form.amount);
     const due = form.method === "cheque" ? parsePersianDate(form.due) : null;
     if (!form.projectId) return setError("برای ثبت سند، پروژهٔ آن را انتخاب کنید.");
     if (!date || !amount) return setError("تاریخ شمسی معتبر و مبلغ را وارد کنید.");
@@ -343,7 +345,7 @@ export function ProjectLedgerModule({ role }: { role: AppRole }) {
       date: formatPersianDate(t.tx_date),
       direction: t.direction === "out" ? "out" : "in",
       official: t.is_official,
-      amount: String(Number(t.amount_rial)),
+      amount: formatThousandsInput(String(Number(t.amount_rial))),
       method: (t.method in methods ? t.method : "transfer") as keyof typeof methods,
       ref: t.reference_no ?? "",
       due: t.cheque_due_date ? formatPersianDate(t.cheque_due_date) : "",
@@ -1020,10 +1022,9 @@ export function ProjectLedgerModule({ role }: { role: AppRole }) {
                   <option value="0">غیررسمی</option>
                 </select>
               )}
-              <Input
-                inputMode="numeric"
+              <MoneyInput
                 value={form.amount}
-                onChange={(e) => set("amount", e.target.value)}
+                onChange={(value) => set("amount", value)}
                 placeholder="مبلغ (ریال)"
               />
               <select

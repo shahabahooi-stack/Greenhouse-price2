@@ -13,10 +13,12 @@ import {
 import type { AppRole } from "@/integrations/supabase/roles";
 import {
   formatPersianDate,
-  normalizeDateDigits,
+  formatThousandsInput,
+  parseAmountInput,
   parsePersianDate,
   todayPersianDate,
 } from "@/lib/erp-operations";
+import { MoneyInput } from "@/components/portal/MoneyInput";
 
 export type CompanyExpense = {
   id: string;
@@ -159,7 +161,7 @@ export function CompanyExpensesModule({ role }: { role: AppRole }) {
     setError("");
     setMsg("");
     const date = parsePersianDate(form.date);
-    const amount = Number(normalizeDateDigits(form.amount).replace(/[^\d]/g, ""));
+    const amount = parseAmountInput(form.amount);
     const due = form.due.trim() ? parsePersianDate(form.due) : null;
     if (!form.title.trim() || !form.payee.trim()) {
       setError("شرح هزینه و طرف حساب (ارگان، شخص یا شرکت) را وارد کنید.");
@@ -251,7 +253,7 @@ export function CompanyExpensesModule({ role }: { role: AppRole }) {
       category: (expense.category as CategoryKey) ?? "other",
       title: expense.title,
       payee: expense.payee,
-      amount: String(Number(expense.amount_rial)),
+      amount: formatThousandsInput(String(Number(expense.amount_rial))),
       method: (expense.method in expenseMethods
         ? expense.method
         : "transfer") as keyof typeof expenseMethods,
@@ -476,11 +478,10 @@ export function CompanyExpensesModule({ role }: { role: AppRole }) {
           onChange={(event) => set("payee", event.target.value)}
           placeholder="طرف حساب: ارگان، شخص یا شرکت"
         />
-        <Input
+        <MoneyInput
           aria-label="مبلغ به ریال"
-          inputMode="numeric"
           value={form.amount}
-          onChange={(event) => set("amount", event.target.value)}
+          onChange={(value) => set("amount", value)}
           placeholder="مبلغ (ریال)"
         />
         <select

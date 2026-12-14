@@ -4,7 +4,14 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { supabase, selectBatch } from "@/integrations/store/client";
 import type { Database } from "@/integrations/store/compat";
-import { formatPersianDate, normalizeDateDigits, parsePersianDate } from "@/lib/erp-operations";
+import {
+  formatPersianDate,
+  formatThousandsInput,
+  normalizeDateDigits,
+  parseAmountInput,
+  parsePersianDate,
+} from "@/lib/erp-operations";
+import { MoneyInput } from "@/components/portal/MoneyInput";
 
 type Project = Database["public"]["Tables"]["projects"]["Row"];
 type Contract = Database["public"]["Tables"]["project_contracts"]["Row"];
@@ -119,7 +126,7 @@ export function FinancialModules({ projectId }: { projectId: string }) {
     event.preventDefault();
     setError("");
     setMessage("");
-    const total = Number(normalizeDateDigits(contractTotal));
+    const total = parseAmountInput(contractTotal);
     const percentages = parts.map((part) => Number(normalizeDateDigits(part.percentage)));
     if (!projectId || !Number.isFinite(total) || total <= 0) {
       setError("پروژه و مبلغ معتبر قرارداد را انتخاب کنید.");
@@ -199,7 +206,7 @@ export function FinancialModules({ projectId }: { projectId: string }) {
     event.preventDefault();
     setError("");
     setMessage("");
-    const amount = Number(normalizeDateDigits(checkAmount));
+    const amount = parseAmountInput(checkAmount);
     const dueDate = parsePersianDate(checkDueDate);
     const sayad = normalizeDateDigits(sayadNumber).replace(/\s/g, "");
     if (!checkContractId || !checkTitle.trim() || !Number.isFinite(amount) || amount <= 0) {
@@ -260,7 +267,7 @@ export function FinancialModules({ projectId }: { projectId: string }) {
 
   async function saveContractEdit() {
     if (!contractEdit) return;
-    const total = Number(normalizeDateDigits(contractEdit.total));
+    const total = parseAmountInput(contractEdit.total);
     if (!Number.isFinite(total) || total <= 0) {
       setError("مبلغ قرارداد معتبر نیست.");
       return;
@@ -314,7 +321,7 @@ export function FinancialModules({ projectId }: { projectId: string }) {
 
   async function saveMilestoneEdit(milestone: Milestone) {
     if (!msEdit) return;
-    const amount = Number(normalizeDateDigits(msEdit.amount));
+    const amount = parseAmountInput(msEdit.amount);
     const due = msEdit.due.trim() ? parsePersianDate(msEdit.due) : null;
     const sayad = normalizeDateDigits(msEdit.sayad).replace(/\s/g, "");
     if (!msEdit.title.trim() || !Number.isFinite(amount) || amount <= 0) {
@@ -409,14 +416,12 @@ export function FinancialModules({ projectId }: { projectId: string }) {
               </label>
               <label className="space-y-1.5 text-sm font-medium">
                 مبلغ قرارداد (ریال)
-                <Input
-                  required
-                  type="number"
-                  min="1"
-                  step="1"
-                  value={contractTotal}
-                  onChange={(event) => setContractTotal(event.target.value)}
-                />
+                                  <MoneyInput
+                    required
+                    value={contractTotal}
+                    onChange={(value) => setContractTotal(value)}
+                    placeholder="مبلغ قرارداد (ریال)"
+                  />
               </label>
             </div>
             <div className="grid gap-3 sm:grid-cols-2">
@@ -520,13 +525,11 @@ export function FinancialModules({ projectId }: { projectId: string }) {
                 </label>
                 <label className="space-y-1.5 text-sm font-medium">
                   مبلغ (ریال)
-                  <Input
+                  <MoneyInput
                     required
-                    type="number"
-                    min="1"
-                    step="1"
                     value={checkAmount}
-                    onChange={(event) => setCheckAmount(event.target.value)}
+                    onChange={(value) => setCheckAmount(value)}
+                    placeholder="مبلغ (ریال)"
                   />
                 </label>
                 <label className="space-y-1.5 text-sm font-medium">
@@ -603,7 +606,7 @@ export function FinancialModules({ projectId }: { projectId: string }) {
                       onClick={() =>
                         setContractEdit({
                           id: contract.id,
-                          total: String(contract.total_amount),
+                          total: formatThousandsInput(String(contract.total_amount)),
                           proforma: contract.proforma_number ?? "",
                           notes: contract.notes ?? "",
                         })
@@ -624,13 +627,10 @@ export function FinancialModules({ projectId }: { projectId: string }) {
               </header>
               {contractEdit?.id === contract.id && (
                 <div className="grid gap-2 rounded-lg border border-primary/30 bg-primary/5 p-3 sm:grid-cols-3">
-                  <Input
+                  <MoneyInput
                     aria-label="مبلغ قرارداد"
-                    inputMode="numeric"
                     value={contractEdit.total}
-                    onChange={(event) =>
-                      setContractEdit({ ...contractEdit, total: event.target.value })
-                    }
+                    onChange={(value) => setContractEdit({ ...contractEdit, total: value })}
                     placeholder="مبلغ قرارداد (ریال)"
                   />
                   <Input
@@ -672,11 +672,10 @@ export function FinancialModules({ projectId }: { projectId: string }) {
                             onChange={(event) => setMsEdit({ ...msEdit, title: event.target.value })}
                             placeholder="شرح / شمارهٔ چک"
                           />
-                          <Input
+                          <MoneyInput
                             aria-label="مبلغ"
-                            inputMode="numeric"
                             value={msEdit.amount}
-                            onChange={(event) => setMsEdit({ ...msEdit, amount: event.target.value })}
+                            onChange={(value) => setMsEdit({ ...msEdit, amount: value })}
                             placeholder="مبلغ (ریال)"
                           />
                           <Input
@@ -748,7 +747,7 @@ export function FinancialModules({ projectId }: { projectId: string }) {
                             setMsEdit({
                               id: milestone.id,
                               title: milestone.title,
-                              amount: String(milestone.amount),
+                              amount: formatThousandsInput(String(milestone.amount)),
                               due: milestone.due_date ? formatPersianDate(milestone.due_date) : "",
                               sayad: milestone.sayad_number ?? "",
                               check: milestone.check_number ?? "",

@@ -9,10 +9,12 @@ import { amountInPersianWords } from "@/lib/invoice-words";
 import { currentPersianYear, formatInvoiceNumber } from "@/lib/invoice-number";
 import {
   formatPersianDate,
-  normalizeDateDigits,
+  formatThousandsInput,
+  parseAmountInput,
   parsePersianDate,
   todayPersianDate,
 } from "@/lib/erp-operations";
+import { MoneyInput } from "@/components/portal/MoneyInput";
 import { usePortalAuth } from "./auth-context";
 
 const LOGO_URL = "/proforma/kian-kesht-logo.png";
@@ -24,10 +26,7 @@ const payments = ["نقدی", "کارت به کارت", "حواله بانکی",
 const fa = (value: number, digits = 0) =>
   new Intl.NumberFormat("fa-IR", { maximumFractionDigits: digits }).format(value);
 
-const amountOf = (value: string) => {
-  const digits = normalizeDateDigits(value).replace(/[^\d]/g, "");
-  return digits ? Number(digits) : 0;
-};
+const amountOf = (value: string) => parseAmountInput(value);
 
 type InvoiceKind = "official" | "informal";
 
@@ -448,12 +447,12 @@ export function InvoiceModule({
             title: item.title,
             quantity: String(item.quantity),
             unit: item.unit,
-            unitPrice: String(item.unit_price),
-            discount: item.discount ? String(item.discount) : "",
+            unitPrice: formatThousandsInput(String(item.unit_price)),
+            discount: item.discount ? formatThousandsInput(String(item.discount)) : "",
           }))
         : [newLine()],
     );
-    setDiscount(record.discount ? String(record.discount) : "");
+    setDiscount(record.discount ? formatThousandsInput(String(record.discount)) : "");
     setVatRate(String(record.vat_rate ?? 10));
     setPayment(record.payment || payments[0]);
     setDescription(record.description ?? "");
@@ -1084,18 +1083,16 @@ export function InvoiceModule({
                     </select>
                   </Field>
                   <Field label="مبلغ واحد (ریال)" className="lg:col-span-2">
-                    <Input
-                      inputMode="numeric"
+                    <MoneyInput
                       value={item.unitPrice}
-                      onChange={(event) => changeItem(item.id, "unitPrice", event.target.value)}
+                      onChange={(value) => changeItem(item.id, "unitPrice", value)}
                     />
                   </Field>
                   {kind === "official" && (
                     <Field label="تخفیف ردیف (ریال)" className="lg:col-span-2">
-                      <Input
-                        inputMode="numeric"
+                      <MoneyInput
                         value={item.discount}
-                        onChange={(event) => changeItem(item.id, "discount", event.target.value)}
+                        onChange={(value) => changeItem(item.id, "discount", value)}
                       />
                     </Field>
                   )}
@@ -1140,11 +1137,7 @@ export function InvoiceModule({
             </div>
           ) : (
             <Field label="تخفیف (ریال)">
-              <Input
-                inputMode="numeric"
-                value={discount}
-                onChange={(event) => setDiscount(event.target.value)}
-              />
+              <MoneyInput value={discount} onChange={(value) => setDiscount(value)} />
             </Field>
           )}
           <Field label="نرخ مالیات بر ارزش افزوده (٪)">

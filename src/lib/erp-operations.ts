@@ -34,6 +34,20 @@ export function normalizeDateDigits(value: string) {
   return value.replace(/[۰-۹٠-٩]/g, (digit) => digitMap[digit] ?? digit).trim();
 }
 
+/** مقدار پولیِ ذخیره‌شده در حالت ورودی را با ویرگولِ سه‌رقمی نمایش می‌دهد. */
+export function formatThousandsInput(value: string) {
+  const digits = normalizeDateDigits(String(value)).replace(/[^\d]/g, "");
+  if (!digits) return "";
+  const withoutLeadingZeros = digits.replace(/^0+(?=\d)/, "");
+  return new Intl.NumberFormat("en-US").format(Number(withoutLeadingZeros));
+}
+
+/** مقدارِ نمایش‌داده‌شده در ورودی پولی را به رقم خام برمی‌گرداند. */
+export function parseAmountInput(value: string) {
+  const digits = normalizeDateDigits(String(value)).replace(/[^\d]/g, "");
+  return digits ? Number(digits) : 0;
+}
+
 function persianParts(date: Date) {
   const parts = persianDateFormat.formatToParts(date);
   const value = (type: Intl.DateTimeFormatPartTypes) =>
