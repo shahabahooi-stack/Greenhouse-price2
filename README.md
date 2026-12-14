@@ -61,11 +61,15 @@ on conflict (user_id) do update
 set role = excluded.role, updated_at = now();
 ```
 
-The portal roles are `admin`, `sales`, `engineering`, `factory`, and `procurement`. Only administrators can manage base prices, invite staff, or view the audit trail; projects are readable to assigned portal roles and editable by administrators and sales.
+The portal roles include `admin`, `sales`, `engineering`, `factory`, and `procurement`. Only administrators can manage base prices, invite staff, or view the audit trail. Administrators also grant per-person edit and delete access for each applicable section in Users & Personnel.
 
 ### Operations modules
 
 Apply `supabase/migrations/20261111230000_erp_operations.sql` after the portal migrations. It creates contract/payment, site-log, and shipping-manifest tables, role-scoped row-level security, and a private `site-log-photos` bucket. Contract and check amounts are stored in rial. Enter due/work dates as Jalali `YYYY/MM/DD`; the application converts them to Gregorian `date` values in Postgres and formats them back to Jalali.
+
+Apply `supabase/migrations/20261203100000_per_user_record_edit_delete.sql` after the portal, operations, and workdesk tables are present. It adds per-user edit/delete grants, the vehicle plate field for shipping manifests, and matching database policies. Administrators assign these grants per section in Users & Personnel.
+
+Apply `drizzle/migrations/0016_attendance_and_leaves.sql` after the portal and per-user permission tables are present. It creates the attendance, shift-setting, and leave-request tables, secure clock-in/clock-out functions, row-level policies, and adds attendance to the per-person module permission matrix.
 
 Logistics reads the latest BOM snapshot saved in the current browser by the calculator. Known BOM kilogram quantities and configured kg-per-unit values are totalled; material weights not present in the BOM must be entered before a complete freight estimate is possible. Flatbed/khavar payload capacities are required inputs, not assumed company standards. The truck-count estimate is weight-based and does not replace a dispatcher’s load, axle, tie-down, or road-length approval. The packing list preserves its BOM snapshot for printing.
 

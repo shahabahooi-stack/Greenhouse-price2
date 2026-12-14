@@ -4,6 +4,7 @@ import {
   formatPersianDate,
   normalizeDateDigits,
   parsePersianDate,
+  todayIsoDate,
 } from "./erp-operations";
 
 describe("ERP Jalali date fields", () => {
@@ -16,6 +17,10 @@ describe("ERP Jalali date fields", () => {
     expect(normalizeDateDigits("۱۴۰۵/٠٨/۲۰")).toBe("1405/08/20");
     expect(parsePersianDate("۱۴۰۵/۱۳/۰۱")).toBeNull();
     expect(parsePersianDate("not-a-date")).toBeNull();
+  });
+
+  it("uses Tehran's Gregorian date for a date picker default", () => {
+    expect(todayIsoDate(new Date("2026-03-20T22:00:00.000Z"))).toBe("2026-03-21");
   });
 });
 

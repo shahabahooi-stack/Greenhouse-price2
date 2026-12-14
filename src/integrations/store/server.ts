@@ -424,7 +424,9 @@ const TABLES = new Set([
   "org_units",
   "staff_chat_messages",
   "activity_logs",
-  "attendance_records",
+    "attendance_records",
+  "attendance_logs",
+  "employee_attendance_settings",
   "leave_requests",
   "leave_policies",
   "invoice_number_counters",
@@ -475,6 +477,8 @@ const POLICIES: Record<string, Policy> = {
   org_units: { read: ALL_STAFF, write: ["admin"] },
   ai_review_gateway_state: { read: [], write: [] },
   attendance_records: { read: ALL_STAFF, write: ALL_STAFF },
+  attendance_logs: { read: ALL_STAFF, write: ALL_STAFF },
+  employee_attendance_settings: { read: ALL_STAFF, write: ["admin", "accountant"] },
   leave_requests: { read: ALL_STAFF, write: ALL_STAFF },
   leave_policies: { read: ALL_STAFF, write: ["admin"] },
 };
@@ -501,6 +505,8 @@ const TABLE_MODULES: Record<string, string> = {
   user_substitutes: "users",
   workdesk_permissions: "users",
   attendance_records: "attendance",
+  attendance_logs: "attendance",
+  employee_attendance_settings: "attendance",
   leave_requests: "attendance",
   leave_policies: "attendance",
 };
@@ -571,7 +577,7 @@ function buildWhere(table: string, filters: Filter[], userId: string, role: stri
     clauses.push(`${jsonColumn("user_id")} = ?`);
     params.push(userId);
   }
-  if (table === "attendance_records" || table === "leave_requests" || table === "leave_policies") {
+  if (table === "attendance_records" || table === "attendance_logs" || table === "leave_requests" || table === "leave_policies") {
     if (role !== "admin" && role !== "accountant") {
       clauses.push(`${jsonColumn("user_id")} = ?`);
       params.push(userId);

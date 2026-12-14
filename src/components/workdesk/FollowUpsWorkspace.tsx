@@ -3,6 +3,7 @@ import { CalendarClock, Pencil, Plus, Save } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { FaDateInput } from "@/components/ui/fa-date-input";
 import type { PortalAuth } from "@/components/portal/auth-context";
+import { canManageRecord } from "@/integrations/supabase/roles";
 import {
   faDate,
   faDateTime,
@@ -48,6 +49,20 @@ const targetOptions = followTargets.map((target) => ({ value: target, label: fol
 const methodOptions = followMethods.map((method) => ({ value: method, label: followMethodLabels[method] }));
 
 export function FollowUpsWorkspace({ auth, data, nameOf, refresh, setError }: Props) {
+  const canEditRecords = canManageRecord(
+    auth.role,
+    "workdesk",
+    auth.permissions,
+    auth.recordPermissions,
+    "edit",
+  );
+  const canDeleteRecords = canManageRecord(
+    auth.role,
+    "workdesk",
+    auth.permissions,
+    auth.recordPermissions,
+    "delete",
+  );
   const [bucket, setBucket] = useState<Bucket>("today");
   const [composerOpen, setComposerOpen] = useState(false);
   const [logTarget, setLogTarget] = useState<FollowUpRow | null>(null);
@@ -143,7 +158,7 @@ export function FollowUpsWorkspace({ auth, data, nameOf, refresh, setError }: Pr
                             <span className="min-w-0">
                               {faDate(log.happened_at)} — {log.contact} — {log.outcome || log.summary}
                             </span>
-                            {(auth.role === "admin" || log.created_by === auth.userId) && (
+                            {canDeleteRecords && (
                               <DeleteButton
                                 label="حذف تماس"
                                 onConfirm={async () => {
@@ -169,15 +184,15 @@ export function FollowUpsWorkspace({ auth, data, nameOf, refresh, setError }: Pr
                         ثبت تماس بعدی
                       </Button>
                     )}
-                    <Button
+                    {canEditRecords && <Button
                       size="sm"
                       variant="outline"
                       className="h-7 gap-1 rounded-lg text-[11px]"
                       onClick={() => setEditTarget(item)}
                     >
                       <Pencil className="size-3.5" /> ویرایش
-                    </Button>
-                    {(auth.role === "admin" || item.owner_id === auth.userId || item.created_by === auth.userId) && (
+                    </Button>}
+                    {canDeleteRecords && (
                       <DeleteButton
                         label="حذف پیگیری"
                         onConfirm={async () => {
@@ -215,6 +230,7 @@ export function FollowUpsWorkspace({ auth, data, nameOf, refresh, setError }: Pr
           data={data}
           onClose={() => setEditTarget(null)}
           onSubmit={async (patch) => {
+            if (!canEditRecords) return;
             try {
               await updateFollowUp(editTarget.id, patch);
               await refresh();

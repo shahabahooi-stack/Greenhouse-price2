@@ -2,6 +2,7 @@ import { useMemo } from "react";
 import { Download } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import type { PortalAuth } from "@/components/portal/auth-context";
+import { canManageRecord } from "@/integrations/supabase/roles";
 import {
   canDo,
   chainStats,
@@ -35,10 +36,17 @@ export function ReportsWorkspace({
   setError: (error: ApiError) => void;
 }) {
   const canSeeAll = canDo(data.permissions, auth.role, "reports.view_all");
-  const canDelete = (owner: string | null | undefined) => auth.role === "admin" || owner === auth.userId;
+  const canDelete = canManageRecord(
+    auth.role,
+    "workdesk",
+    auth.permissions,
+    auth.recordPermissions,
+    "delete",
+  );
 
   /* حذف مستقیم از گزارش، تا برای پاک‌کردن یک ردیف اشتباه لازم نباشد تب عوض شود */
   const remove = async (table: "official_letters" | "desk_tasks", id: string) => {
+    if (!canDelete) return;
     try {
       await deleteRecord(table, id);
       await refresh();
@@ -201,7 +209,7 @@ export function ReportsWorkspace({
                   </span>
                   <span className="min-w-0 flex-1 truncate">{letter.subject}</span>
                   <span className="shrink-0 text-destructive">{faDate(letter.due_date)}</span>
-                  {canDelete(letter.created_by) && (
+                  {canDelete && (
                     <DeleteButton label="حذف نامه" onConfirm={() => remove("official_letters", letter.id)} />
                   )}
                 </li>
@@ -221,7 +229,7 @@ export function ReportsWorkspace({
                 <span className="min-w-0 flex-1 truncate">{task.title}</span>
                 <span className="shrink-0 text-muted-foreground">{nameOf(task.assignee_id)}</span>
                 <span className="shrink-0 text-destructive">{faDate(task.due_date)}</span>
-                {canDelete(task.created_by) && (
+                {canDelete && (
                   <DeleteButton label="حذف کار" onConfirm={() => remove("desk_tasks", task.id)} />
                 )}
               </li>

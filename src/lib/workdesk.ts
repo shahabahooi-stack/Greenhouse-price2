@@ -1,4 +1,5 @@
 import type { AppRole } from "@/integrations/supabase/roles";
+import { parsePersianDate } from "@/lib/erp-operations";
 
 /** مجموعهٔ ثابت‌ها و منطق خالص میز کار: برچسب‌ها، تاریخ شمسی، زنجیرهٔ ارجاع و خلاصه. */
 
@@ -214,7 +215,16 @@ export const faNumber = (value: number | null | undefined, decimals = 0) =>
 
 const toDate = (value: string | Date | null | undefined): Date | null => {
   if (!value) return null;
-  const date = value instanceof Date ? value : new Date(/^\d{4}-\d{2}-\d{2}$/.test(value) ? `${value}T00:00:00` : value);
+  const isoValue =
+    value instanceof Date || /^\d{4}-\d{2}-\d{2}/.test(value)
+      ? value
+      : (parsePersianDate(value) ?? value);
+  const date =
+    isoValue instanceof Date
+      ? isoValue
+      : new Date(
+          /^\d{4}-\d{2}-\d{2}$/.test(isoValue) ? `${isoValue}T00:00:00` : isoValue,
+        );
   return Number.isNaN(date.getTime()) ? null : date;
 };
 
@@ -326,6 +336,10 @@ export type ReferralRow = {
 
 /** پیوست کار: مسیر در R2، نام اصلی، حجم و نوع فایل */
 export type TaskAttachment = {
+  /** شناسه ثبت (اختیاری؛ برای ردیف‌های تازه ساخته می‌شود) */
+  id?: string;
+  /** زمان ثبت (اختیاری) */
+  uploaded_at?: string;
   path: string;
   name: string;
   size: number;

@@ -1,6 +1,6 @@
 import type { SupabaseClient } from "@/integrations/store/compat";
 import { supabase } from "@/integrations/store/client";
-import { persianYear, type TaskAttachment } from "@/lib/workdesk";
+import { persianYear } from "@/lib/workdesk";
 
 /**
  * لایهٔ دادهٔ میز کار. کلاینت تایپ‌شدهٔ پروژه فقط جدول‌های قدیمی را می‌شناسد،
@@ -161,6 +161,9 @@ export async function updateReferral(id: string, patch: Record<string, unknown>)
   if (error) throw error;
 }
 
+export type { TaskAttachment } from "@/lib/workdesk";
+import type { TaskAttachment } from "@/lib/workdesk";
+
 export type TaskDraft = {
   id?: string;
   title: string;
@@ -196,6 +199,7 @@ export async function createTask(draft: TaskDraft) {
       source_kind: draft.source_kind ?? "manual",
       source_id: draft.source_id ?? null,
       parent_task_id: draft.parent_task_id ?? null,
+      checklist: { attachments: draft.attachments ?? [] },
     })
     .select("id")
     .single();

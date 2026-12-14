@@ -1,8 +1,9 @@
-import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { flushSync } from "react-dom";
 import { Download, Printer, LoaderCircle, Share2, CircleCheck } from "lucide-react";
 import { QRCodeSVG } from "qrcode.react";
 import { Button } from "@/components/ui/button";
+import { FaDateInput } from "@/components/ui/fa-date-input";
 import type { Inputs } from "@/lib/metrage";
 import {
   hasCorridor,
@@ -16,8 +17,9 @@ import { companyConditions } from "@/lib/proforma-content";
 import { sentProformaDraft, type SentProformaDraft } from "@/lib/sent-proformas";
 import { formatProjectArea, type ProjectLocation } from "@/lib/site-location";
 import { createModelShareUrl } from "@/lib/model-share";
-import footer from "@/assets/proforma/footer.png.asset.json";
+import { formatPersianDate, todayIsoDate } from "@/lib/erp-operations";
 import letterhead from "@/assets/proforma/letterhead.png.asset.json";
+import footer from "@/assets/proforma/footer.png.asset.json";
 import signature from "@/assets/proforma/signature.png.asset.json";
 import watermark from "@/assets/proforma/watermark.jpg.asset.json";
 import { Plan, Front } from "./GreenhouseDrawings";
@@ -26,19 +28,6 @@ import { SitePlan } from "./SitePlan";
 
 const fa = (n: number, digits = 0) =>
   new Intl.NumberFormat("fa-IR", { maximumFractionDigits: digits }).format(n);
-
-/** اندازهٔ صفحهٔ رسمی A4 در پیکسل، مطابق styles.css (`.invoice-page`). */
-const INVOICE_PAGE_WIDTH = 794;
-const INVOICE_PAGE_HEIGHT = 1123;
-
-type ProformaTablePage = {
-  /** بازهٔ ردیف‌های جدول در این صفحه */
-  start: number;
-  end: number;
-  showTotal: boolean;
-  showConditions: boolean;
-  showHeader: boolean;
-};
 
 const svgPaintProperties = [
   "alignment-baseline",
@@ -107,9 +96,6 @@ function inlineDrawingSvgStyles(source: SVGSVGElement, target: SVGSVGElement) {
   });
 }
 
-/** اندازه‌گیری صفحه‌بندی باید پیش از رنگ‌آمیزی انجام شود تا صفحهٔ اضافه پرش نکند. */
-const useIsomorphicLayoutEffect = typeof window === "undefined" ? useEffect : useLayoutEffect;
-
 export function Proforma({
   p,
   quote,
@@ -127,7 +113,7 @@ export function Proforma({
 }) {
   const [customer, setCustomer] = useState("");
   const [number, setNumber] = useState("");
-  const [date, setDate] = useState("");
+  const [date, setDate] = useState(todayIsoDate);
   const [payment, setPayment] = useState("نقد");
   const [descriptions, setDescriptions] = useState<
     Record<string, { source: string; value: string }>
@@ -139,9 +125,6 @@ export function Proforma({
   const [shareStatus, setShareStatus] = useState("");
   const [sentFeedback, setSentFeedback] = useState("");
   const pages = useRef<HTMLDivElement>(null);
-  useEffect(() => {
-    setDate(new Intl.DateTimeFormat("fa-IR-u-ca-persian").format(new Date()));
-  }, []);
   useEffect(() => {
     try {
       setModelUrl(createModelShareUrl(window.location.origin, p, gutterSlope));
@@ -167,146 +150,6 @@ export function Proforma({
     quote.groups.length > 0 &&
     customer.trim().length > 0 &&
     number.trim().length > 0;
-
-  /*
-   * صفحه‌بندی پیش‌فاکتور بر اساس ارتفاع واقعی محتوا:
-   * صفحهٔ اول با جدول پر می‌شود و «شرایط و امضا» با فاصلهٔ یک خط از آخرین ردیف جدول
-   * روی همان صفحه می‌آید؛ فقط اگر فضای کافی نباشد به صفحهٔ بعد می‌رود.
-   */
-  const [tablePages, setTablePages] = useState<ProformaTablePage[] | null>(null);
-  const layoutProbe = useRef<HTMLDivElement>(null);
-  const [fontsReady, setFontsReady] = useState(0);
-  useEffect(() => {
-    let active = true;
-    document.fonts?.ready.then(() => {
-      if (active) setFontsReady((count) => count + 1);
-    });
-    return () => {
-      active = false;
-    };
-  }, []);
-  const layoutSignature = useMemo(
-    () =>
-      JSON.stringify({
-        fontsReady,
-        rows: amounts.rows.map((row) => [row.id, row.title, descriptionFor(row), row.rate, row.amount]),
-        total: amounts.total,
-        unitTotal: amounts.unitTotal,
-        squareMetres: amounts.squareMetres,
-        conditions,
-        modelUrl,
-        customer,
-        number,
-        date,
-        payment,
-        draft,
-        intendedCrop,
-        site: formatProjectArea(projectLocation),
-        p,
-        gutterSlope,
-      }),
-    [
-      amounts,
-      conditions,
-      modelUrl,
-      customer,
-      number,
-      date,
-      payment,
-      draft,
-      intendedCrop,
-      projectLocation,
-      p,
-      gutterSlope,
-      descriptions,
-      fontsReady,
-    ],
-  );
-  useIsomorphicLayoutEffect(() => {
-    const container = layoutProbe.current;
-    if (!container) return;
-    const page = container.querySelector<HTMLElement>(".invoice-page");
-    const body = page?.querySelector<HTMLElement>(".invoice-body");
-    const table = body?.querySelector<HTMLTableElement>("table.invoice-table");
-    const letterheadImage = page?.querySelector<HTMLElement>(".invoice-letterhead");
-    const footerImage = page?.querySelector<HTMLElement>(".invoice-footer");
-    const conditionsList = body?.querySelector<HTMLElement>(".invoice-conditions");
-    const finalRow = body?.querySelector<HTMLElement>(".invoice-final-row");
-    if (!page || !body || !table || !letterheadImage || !footerImage || !conditionsList || !finalRow) {
-      return;
-    }
-    const measure = (element: Element) => element.getBoundingClientRect();
-    const scale = measure(page).width / INVOICE_PAGE_WIDTH || 1;
-    const styles = getComputedStyle(body);
-    const paddingTop = parseFloat(styles.paddingTop) || 0;
-    const paddingBottom = parseFloat(styles.paddingBottom) || 0;
-    const contentHeight =
-      INVOICE_PAGE_HEIGHT * scale -
-      measure(footerImage).height -
-      measure(letterheadImage).height -
-      paddingTop -
-      paddingBottom;
-    const tableRect = measure(table);
-    const fixedHeight = tableRect.top - (measure(body).top + paddingTop);
-    const headerRow = table.tHead?.rows[0];
-    const headerHeight = headerRow ? measure(headerRow).height : 0;
-    const tableBody = table.tBodies[0];
-    const tableRows = tableBody ? Array.from(tableBody.rows) : [];
-    const totalRow = tableRows.find((row) => row.classList.contains("invoice-sum"));
-    const totalHeight = totalRow ? measure(totalRow).height : 0;
-    const rowHeights = tableRows
-      .filter((row) => !row.classList.contains("invoice-sum"))
-      .map((row) => measure(row).height);
-    const gapBeforeConditions = measure(conditionsList).top - tableRect.bottom;
-    const conditionsHeight = measure(finalRow).bottom - measure(conditionsList).top;
-    const safety = 4;
-    const plan: ProformaTablePage[] = [];
-    if (rowHeights.length === 0) {
-      plan.push({ start: 0, end: 0, showTotal: true, showConditions: false, showHeader: true });
-    } else {
-      let index = 0;
-      let onFirstPage = true;
-      while (index < rowHeights.length) {
-        const budget =
-          (onFirstPage ? contentHeight - fixedHeight : contentHeight) - headerHeight - safety;
-        let used = 0;
-        let end = index;
-        while (end < rowHeights.length) {
-          const lastRow = end === rowHeights.length - 1;
-          const rowHeight = rowHeights[end] ?? 0;
-          const needed = rowHeight + (lastRow ? totalHeight : 0);
-          if (used + needed > budget) break;
-          used += rowHeight;
-          end += 1;
-        }
-        if (end === index) end = index + 1;
-        plan.push({
-          start: index,
-          end,
-          showTotal: end >= rowHeights.length,
-          showConditions: false,
-          showHeader: true,
-        });
-        index = end;
-        onFirstPage = false;
-      }
-    }
-    const lastPage = plan[plan.length - 1];
-    if (!lastPage) return;
-    const lastBudget =
-      (plan.length === 1 ? contentHeight - fixedHeight : contentHeight) - headerHeight - safety;
-    const rowsOnLastPage = rowHeights.slice(lastPage.start, lastPage.end);
-    const usedOnLastPage =
-      rowsOnLastPage.reduce((sum, height) => sum + height, 0) + totalHeight;
-    if (usedOnLastPage + gapBeforeConditions + conditionsHeight <= lastBudget) {
-      lastPage.showConditions = true;
-    } else {
-      plan.push({ start: 0, end: 0, showTotal: false, showConditions: true, showHeader: false });
-    }
-    setTablePages((previous) =>
-      previous && JSON.stringify(previous) === JSON.stringify(plan) ? previous : plan,
-    );
-  }, [layoutSignature]);
   const shareModel = async () => {
     if (!modelUrl) return;
     setShareStatus("");
@@ -443,106 +286,6 @@ export function Proforma({
     </table>
   );
 
-  const fixedSummary = (
-    <>
-      <div className="invoice-meta">
-        <div>
-          شماره: {number || "—"}
-          <br />
-          تاریخ: {date || "—"}
-          <br />
-          پیوست: {modelUrl ? "QR نمای سه‌بعدی" : "ندارد"}
-        </div>
-        <p>بسمه تعالی</p>
-      </div>
-      <h3 className="invoice-title">
-        پیشنهاد قیمت سازه {p.structure === "spanish" ? "گاتیک اسپانیا" : "ایرانی"}
-      </h3>
-      <div className="invoice-customer">نام کارفرما: {customer || "—"}</div>
-      <table className="invoice-specs">
-        <thead>
-          <tr>
-            <th>متراژ (متر مربع)</th>
-            <th>تا ناودان (متر)</th>
-            <th>عرض دهانه (متر)</th>
-            <th>تعداد دهانه</th>
-            <th>طول کل (متر)</th>
-            <th>عرض کل (متر)</th>
-          </tr>
-        </thead>
-        <tbody>
-          <tr>
-            {[
-              amounts.squareMetres,
-              p.columnHeight,
-              p.width,
-              p.spans,
-              totalLength(p),
-              p.spans * p.width,
-            ].map((value, index) => (
-              <td key={index}>{fa(value, 1)}</td>
-            ))}
-          </tr>
-        </tbody>
-      </table>
-      {hasCorridor(p) && (
-        <p className="invoice-payment">
-          کوریدور تک‌دهانه: {fa(p.spans * p.width, 2)} × {fa(corridorWidth(p), 2)} متر · پنجره سقفی{" "}
-          {corridorDoubleWindow(p.length) ? "دوطرفه" : "یک‌طرفه"} · دو سازهٔ {fa(p.length / 2, 2)}{" "}
-          متری، هرکدام {fa(p.spans)} دهانه
-        </p>
-      )}
-      <p className="invoice-payment">
-        سازه و متعلقات اعلام نیاز شده · پرداخت: {payment} · واحد پول: ریال
-      </p>
-      <p className="invoice-payment">محصول مورد کشت: {intendedCrop || "—"}</p>
-      <p className="invoice-payment">محدوده پروژه: {formatProjectArea(projectLocation)}</p>
-      {draft && (
-        <p className="text-center font-bold">
-          پیش‌نویس — نیازمند تکمیل قیمت‌ها یا بررسی متره؛ فاقد تأیید نهایی
-        </p>
-      )}
-    </>
-  );
-
-  const conditionsSummary = (
-    <>
-      <ul className="invoice-conditions">
-        {conditions.map((text, index) => (
-          <li key={index} className="whitespace-pre-wrap">
-            {text}
-          </li>
-        ))}
-      </ul>
-      <div className="invoice-final-row">
-        {modelUrl && (
-          <div className="invoice-model-qr">
-            <QRCodeSVG value={modelUrl} size={140} level="M" marginSize={2} />
-            <p>مشاهدهٔ مدل سه‌بعدی گلخانه با دوربین موبایل</p>
-          </div>
-        )}
-        <div className="invoice-signature">
-          <p>با تشکر: شهاب الدین آهوئی</p>
-          <img src={signature.url} alt="امضای شهاب الدین آهوئی" />
-        </div>
-      </div>
-    </>
-  );
-
-  // تا پیش از اندازه‌گیری، همان چیدمان سه‌صفحه‌ای قبلی نمایش داده می‌شود.
-  const fallbackPages: ProformaTablePage[] = [
-    { start: 0, end: 1, showTotal: amounts.rows.length <= 1, showConditions: false, showHeader: true },
-    {
-      start: 1,
-      end: Math.max(1, amounts.rows.length),
-      showTotal: true,
-      showConditions: false,
-      showHeader: true,
-    },
-    { start: 0, end: 0, showTotal: false, showConditions: true, showHeader: false },
-  ];
-  const renderedPages = tablePages ?? fallbackPages;
-
   return (
     <section className="min-w-0 space-y-5">
       <div className="invoice-controls space-y-4 print:hidden">
@@ -577,13 +320,17 @@ export function Proforma({
           ].map((field) => (
             <label key={field.label} className="space-y-1 text-sm">
               <span>{field.label}</span>
-              <input
-                className="w-full rounded-md border border-input bg-background px-3 py-2"
-                value={field.value}
-                dir={field.label.startsWith("شماره") ? "ltr" : undefined}
-                placeholder={field.label.startsWith("شماره") ? "KKYT-1405-0001" : undefined}
-                onChange={(e) => field.update(e.target.value)}
-              />
+              {field.label === "تاریخ" ? (
+                <FaDateInput value={date} onChange={setDate} ariaLabel="تاریخ پیش‌فاکتور" />
+              ) : (
+                <input
+                  className="w-full rounded-md border border-input bg-background px-3 py-2"
+                  value={field.value}
+                  dir={field.label.startsWith("شماره") ? "ltr" : undefined}
+                  placeholder={field.label.startsWith("شماره") ? "KKYT-1405-0001" : undefined}
+                  onChange={(e) => field.update(e.target.value)}
+                />
+              )}
             </label>
           ))}
         </div>
@@ -716,39 +463,12 @@ export function Proforma({
           </div>
         </details>
       </div>
-      <div
-        ref={layoutProbe}
-        aria-hidden="true"
-        className="invoice-preview print:hidden"
-        style={{
-          position: "absolute",
-          insetInlineStart: "-20000px",
-          top: 0,
-          width: INVOICE_PAGE_WIDTH,
-          visibility: "hidden",
-          pointerEvents: "none",
-          zIndex: -1,
-        }}
-      >
-        <article
-          className="invoice-page"
-          style={{ height: "auto", overflow: "visible", boxShadow: "none", zoom: 1 }}
-        >
-          <img className="invoice-letterhead" src={letterhead.url} alt="" />
-          <div className="invoice-body">
-            {fixedSummary}
-            {renderTable(0, amounts.rows.length, true)}
-            {conditionsSummary}
-          </div>
-          <img className="invoice-footer" src={footer.url} alt="" />
-        </article>
-      </div>
       <div className="invoice-preview" ref={pages}>
-        {renderedPages.map((pagePlan, index) => (
+        {[0, 1, 2].map((page) => (
           <article
             className="invoice-page"
-            key={index}
-            aria-label={`صفحه ${fa(index + 1)} پیش‌فاکتور`}
+            key={page}
+            aria-label={`صفحه ${fa(page + 1)} پیش‌فاکتور`}
           >
             <img
               className="invoice-letterhead"
@@ -757,9 +477,94 @@ export function Proforma({
             />
             <img className="invoice-watermark" src={watermark.url} alt="" />
             <div className="invoice-body">
-              {index === 0 && fixedSummary}
-              {pagePlan.showHeader && renderTable(pagePlan.start, pagePlan.end, pagePlan.showTotal)}
-              {pagePlan.showConditions && conditionsSummary}
+              {page === 0 ? (
+                <>
+                  <div className="invoice-meta">
+                    <div>
+                      شماره: {number || "—"}
+                      <br />
+                      تاریخ: {date ? formatPersianDate(date) : "—"}
+                      <br />
+                      پیوست: {modelUrl ? "QR نمای سه‌بعدی" : "ندارد"}
+                    </div>
+                    <p>بسمه تعالی</p>
+                  </div>
+                  <h3 className="invoice-title">
+                    پیشنهاد قیمت سازه {p.structure === "spanish" ? "گاتیک اسپانیا" : "ایرانی"}
+                  </h3>
+                  <div className="invoice-customer">نام کارفرما: {customer || "—"}</div>
+                  <table className="invoice-specs">
+                    <thead>
+                      <tr>
+                        <th>متراژ (متر مربع)</th>
+                        <th>تا ناودان (متر)</th>
+                        <th>عرض دهانه (متر)</th>
+                        <th>تعداد دهانه</th>
+                        <th>طول کل (متر)</th>
+                        <th>عرض کل (متر)</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      <tr>
+                        {[
+                          amounts.squareMetres,
+                          p.columnHeight,
+                          p.width,
+                          p.spans,
+                          totalLength(p),
+                          p.spans * p.width,
+                        ].map((v, i) => (
+                          <td key={i}>{fa(v, 1)}</td>
+                        ))}
+                      </tr>
+                    </tbody>
+                  </table>
+                  {hasCorridor(p) && (
+                    <p className="invoice-payment">
+                      کوریدور تک‌دهانه: {fa(p.spans * p.width, 2)} × {fa(corridorWidth(p), 2)} متر ·
+                      پنجره سقفی {corridorDoubleWindow(p.length) ? "دوطرفه" : "یک‌طرفه"} · دو سازهٔ{" "}
+                      {fa(p.length / 2, 2)} متری، هرکدام {fa(p.spans)} دهانه
+                    </p>
+                  )}
+                  <p className="invoice-payment">
+                    سازه و متعلقات اعلام نیاز شده · پرداخت: {payment} · واحد پول: ریال
+                  </p>
+                  <p className="invoice-payment">محصول مورد کشت: {intendedCrop || "—"}</p>
+                  <p className="invoice-payment">
+                    محدوده پروژه: {formatProjectArea(projectLocation)}
+                  </p>
+                  {draft && (
+                    <p className="text-center font-bold">
+                      پیش‌نویس — نیازمند تکمیل قیمت‌ها یا بررسی متره؛ فاقد تأیید نهایی
+                    </p>
+                  )}
+                  {renderTable(0, 1, amounts.rows.length <= 1)}
+                </>
+              ) : page === 1 ? (
+                renderTable(1, amounts.rows.length, true)
+              ) : (
+                <>
+                  <ul className="invoice-conditions">
+                    {conditions.map((text, index) => (
+                      <li key={index} className="whitespace-pre-wrap">
+                        {text}
+                      </li>
+                    ))}
+                  </ul>
+                  <div className="invoice-final-row">
+                    {modelUrl && (
+                      <div className="invoice-model-qr">
+                        <QRCodeSVG value={modelUrl} size={140} level="M" marginSize={2} />
+                        <p>مشاهدهٔ مدل سه‌بعدی گلخانه با دوربین موبایل</p>
+                      </div>
+                    )}
+                    <div className="invoice-signature">
+                      <p>با تشکر: شهاب الدین آهوئی</p>
+                      <img src={signature.url} alt="امضای شهاب الدین آهوئی" />
+                    </div>
+                  </div>
+                </>
+              )}
             </div>
             <img
               className="invoice-footer"
@@ -780,11 +585,7 @@ export function Proforma({
           ] as const
         ).map(([title, drawing]) => (
           <article className="invoice-page" key={title} aria-label={title}>
-            <img
-              className="invoice-letterhead"
-              src={letterhead.url}
-              alt="کیان کشت یاران توس — شرکت طراحی، ساخت و نصب سازه‌های گلخانه‌ای و شیدهاوس"
-            />
+            <img className="invoice-letterhead" src={letterhead.url} alt="کیان کشت یاران توس" />
             <div className="invoice-body">
               <h3 className="invoice-title">{title}</h3>
               <div className="invoice-customer">

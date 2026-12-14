@@ -15,7 +15,7 @@ import appCss from "../styles.css?url";
 import { supabase, selectBatch } from "@/integrations/store/client";
 import { PortalAuthProvider, type PortalAuth } from "@/components/portal/auth-context";
 import { CustomCursor } from "@/components/CustomCursor";
-import { defaultModulePermissions, isAccessModule, type AppRole } from "@/integrations/supabase/roles";
+import { defaultModulePermissions, defaultRecordPermissions, isAccessModule, type AppRole } from "@/integrations/supabase/roles";
 
 // Cache the portal auth derived from a session so navigating between modules/search params
 // does not re-run the (slow) beforeLoad database queries on every click.
@@ -179,6 +179,7 @@ export const Route = createRootRouteWithContext<{
       displayName: profile?.display_name || sessionData.session.user.email || "",
       role: assignment.role,
       permissions,
+      recordPermissions: defaultRecordPermissions(),
       profilePhoto,
     };
     cachedPortalAuth = { token: sessionData.session.access_token, portalAuth };

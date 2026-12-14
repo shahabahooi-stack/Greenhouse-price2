@@ -161,16 +161,19 @@ export function SelectInput({
   options,
   className,
   ariaLabel,
+  disabled = false,
 }: {
   value: string;
   onChange: (value: string) => void;
   options: readonly { value: string; label: string }[];
   className?: string;
   ariaLabel?: string;
+  disabled?: boolean;
 }) {
   return (
     <select
       aria-label={ariaLabel}
+      disabled={disabled}
       value={value}
       onChange={(event) => onChange(event.target.value)}
       className={cn(

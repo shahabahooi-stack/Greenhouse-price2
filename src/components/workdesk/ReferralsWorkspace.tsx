@@ -1,6 +1,7 @@
 import { useMemo, useState } from "react";
 import { Button } from "@/components/ui/button";
 import type { PortalAuth } from "@/components/portal/auth-context";
+import { canManageRecord } from "@/integrations/supabase/roles";
 import {
   canDo,
   chainStats,
@@ -34,6 +35,20 @@ type Props = {
 type Box = "inbox" | "sent" | "all";
 
 export function ReferralsWorkspace({ auth, data, nameOf, refresh, setError }: Props) {
+  const canEditRecords = canManageRecord(
+    auth.role,
+    "workdesk",
+    auth.permissions,
+    auth.recordPermissions,
+    "edit",
+  );
+  const canDeleteRecords = canManageRecord(
+    auth.role,
+    "workdesk",
+    auth.permissions,
+    auth.recordPermissions,
+    "delete",
+  );
   const [box, setBox] = useState<Box>("inbox");
   const [statusFilter, setStatusFilter] = useState("");
   const [actionRef, setActionRef] = useState<ReferralRow | null>(null);
@@ -73,10 +88,13 @@ export function ReferralsWorkspace({ auth, data, nameOf, refresh, setError }: Pr
     }
   };
 
-  const act = (referral: ReferralRow, status: ReferralStatus, extra: Record<string, unknown> = {}) =>
-    run(() => updateReferral(referral.id, { status, ...extra }), "تغییر وضعیت ارجاع انجام نشد.");
+  const act = (referral: ReferralRow, status: ReferralStatus, extra: Record<string, unknown> = {}) => {
+    if (!canEditRecords) return;
+    return run(() => updateReferral(referral.id, { status, ...extra }), "تغییر وضعیت ارجاع انجام نشد.");
+  };
 
   const returnReferral = (referral: ReferralRow) => {
+    if (!canEditRecords) return;
     const reason = window.prompt("دلیل برگشت را بنویسید:");
     if (reason === null) return;
     void run(async () => {
@@ -170,41 +188,41 @@ export function ReferralsWorkspace({ auth, data, nameOf, refresh, setError }: Pr
                   {referral.return_reason && <p className="mt-1 text-orange-700 dark:text-orange-300">علت برگشت: {referral.return_reason}</p>}
                   <div className="mt-2 flex flex-wrap gap-1.5">
                     {isMine && referral.status === "sent" && (
-                      <Button size="sm" variant="outline" className="h-7 rounded-lg text-[11px]" disabled={busy}
+                      <Button size="sm" variant="outline" className="h-7 rounded-lg text-[11px]" disabled={busy || !canEditRecords}
                         onClick={() => void act(referral, "read", { read_at: new Date().toISOString() })}>
                         خواندم
                       </Button>
                     )}
                     {isMine && ["sent", "read"].includes(referral.status) && (
-                      <Button size="sm" variant="outline" className="h-7 rounded-lg text-[11px]" disabled={busy}
+                      <Button size="sm" variant="outline" className="h-7 rounded-lg text-[11px]" disabled={busy || !canEditRecords}
                         onClick={() => void act(referral, "in_progress", { started_at: new Date().toISOString() })}>
                         شروع اقدام
                       </Button>
                     )}
                     {isMine && ["read", "in_progress"].includes(referral.status) && (
                       <>
-                        <Button size="sm" className="h-7 rounded-lg text-[11px]" disabled={busy} onClick={() => setActionRef(referral)}>
+                        <Button size="sm" className="h-7 rounded-lg text-[11px]" disabled={busy || !canEditRecords} onClick={() => setActionRef(referral)}>
                           انجام شد + نتیجه
                         </Button>
-                        <Button size="sm" variant="outline" className="h-7 rounded-lg text-[11px]" disabled={busy}
+                        <Button size="sm" variant="outline" className="h-7 rounded-lg text-[11px]" disabled={busy || !canEditRecords}
                           onClick={() => returnReferral(referral)}>
                           برگشت با دلیل
                         </Button>
                       </>
                     )}
                     {isSender && referral.status === "sent" && (
-                      <Button size="sm" variant="ghost" className="h-7 rounded-lg text-[11px]" disabled={busy}
+                      <Button size="sm" variant="ghost" className="h-7 rounded-lg text-[11px]" disabled={busy || !canEditRecords}
                         onClick={() => void act(referral, "reclaimed")}>
                         استرداد
                       </Button>
                     )}
                     {isSender && openReferralStatuses.includes(referral.status) && (
-                      <Button size="sm" variant="ghost" className="h-7 rounded-lg text-[11px] text-destructive" disabled={busy}
+                      <Button size="sm" variant="ghost" className="h-7 rounded-lg text-[11px] text-destructive" disabled={busy || !canEditRecords}
                         onClick={() => void act(referral, "cancelled")}>
                         لغو
                       </Button>
                     )}
-                    {(isSender || auth.role === "admin") && (
+                    {canDeleteRecords && (
                       <DeleteButton
                         label="حذف ارجاع"
                         busy={busy}
