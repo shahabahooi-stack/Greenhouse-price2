@@ -36,6 +36,7 @@ import {
   type WorkdeskPermissions,
 } from "@/lib/workdesk";
 import { cn } from "@/lib/utils";
+import { selectBatch } from "@/integrations/store/client";
 import {
   markNotificationsRead,
   toApiError,
@@ -79,6 +80,10 @@ export type WorkdeskBundle = {
   substitutes: SubstituteRow[];
 };
 
+// Module-level cache so returning to the workdesk does not re-fetch all 14 tables.
+let workdeskCache: { key: string; data: WorkdeskBundle; time: number } | null = null;
+const WORKDESK_CACHE_TTL = 60_000;
+
 const emptyBundle: WorkdeskBundle = {
   letters: [],
   referrals: [],
@@ -99,10 +104,10 @@ const emptyBundle: WorkdeskBundle = {
 
 type LoadResult = { data: unknown[] | null; error: unknown };
 
-const readRows = async (query: PromiseLike<{ data: unknown; error: unknown }>): Promise<LoadResult> => {
-  const { data, error } = await query;
-  return { data: Array.isArray(data) ? data : [], error: error ?? null };
-};
+const toLoadResult = (result: { data?: unknown; error?: unknown } | undefined): LoadResult => ({
+  data: Array.isArray(result?.data) ? result.data : [],
+  error: result?.error ?? null,
+});
 
 /** اگر ماتریس دسترسی برای این نقش ردیفی نداشت، پیش‌فرض کارکنان فعال */
 const defaultPermissions: WorkdeskPermissions = {
@@ -118,7 +123,7 @@ const defaultPermissions: WorkdeskPermissions = {
 
 /** رنگ اختصاصی هر پوزیشن کاری؛ همان پالت میز کار قدیم، بدون رنگ مشترک */
 const roleSkins: Record<AppRole, { solid: string; soft: string; text: string; border: string }> = {
-  admin: { solid: "bg-desk-olive", soft: "bg-desk-olive/12", text: "text-desk-olive", border: "border-desk-olive/35" },
+  admin: { solid: "bg-desk-indigo", soft: "bg-desk-indigo/12", text: "text-desk-indigo", border: "border-desk-indigo/35" },
   engineering: { solid: "bg-desk-ocean", soft: "bg-desk-ocean/12", text: "text-desk-ocean", border: "border-desk-ocean/35" },
   accountant: { solid: "bg-desk-emerald", soft: "bg-desk-emerald/12", text: "text-desk-emerald", border: "border-desk-emerald/35" },
   procurement: { solid: "bg-desk-amber", soft: "bg-desk-amber/15", text: "text-desk-amber", border: "border-desk-amber/40" },
@@ -147,52 +152,59 @@ export function WorkDeskCenter({
   auth: PortalAuth;
   onNavigate: (module: PortalModule) => void;
 }) {
+  const cacheKey = `${auth.userId}:${auth.role}`;
+  const initialCached =
+    workdeskCache && workdeskCache.key === cacheKey && Date.now() - workdeskCache.time < WORKDESK_CACHE_TTL
+      ? workdeskCache.data
+      : null;
+
   const [tab, setTab] = useState<TabId>("overview");
-  const [data, setData] = useState<WorkdeskBundle>(emptyBundle);
-  const [loading, setLoading] = useState(true);
+  const [data, setData] = useState<WorkdeskBundle>(initialCached ?? emptyBundle);
+  const [loading, setLoading] = useState(!initialCached);
   const [error, setError] = useState<ApiError>(null);
   const [showNotifications, setShowNotifications] = useState(false);
 
-  const load = useCallback(async () => {
-    setLoading(true);
-    const queries = await Promise.all([
-      readRows(wd.from("official_letters").select("*").order("created_at", { ascending: false }).limit(300)),
-      readRows(wd.from("referrals").select("*").order("created_at", { ascending: false }).limit(600)),
-      readRows(wd.from("desk_tasks").select("*").order("created_at", { ascending: false }).limit(300)),
-      readRows(wd.from("follow_ups").select("*").order("next_date", { ascending: true }).limit(300)),
-      readRows(wd.from("follow_up_logs").select("*").order("happened_at", { ascending: false }).limit(300)),
-      readRows(wd.from("results").select("*").order("created_at", { ascending: false }).limit(300)),
-      readRows(wd.from("comments").select("*").order("created_at", { ascending: false }).limit(500)),
-      readRows(wd.from("notifications").select("*").order("created_at", { ascending: false }).limit(100)),
-      readRows(wd.from("chain_summaries").select("*").order("created_at", { ascending: false }).limit(200)),
-      readRows(
-        wd
-          .from("profiles")
-          .select("user_id, display_name, email, position, org_unit_id, manager_id, status, avatar_path")
-          .order("display_name"),
-      ),
-      readRows(wd.from("org_units").select("id, name, parent_id, code").order("name")),
-      readRows(wd.from("projects").select("id, name").order("updated_at", { ascending: false }).limit(300)),
-      readRows(wd.from("workdesk_permissions").select("role, action, allowed")),
-      readRows(wd.from("user_substitutes").select("*").order("start_date", { ascending: false }).limit(100)),
+  const load = useCallback(async (silent = false) => {
+    if (!silent) setLoading(true);
+    // هر ۱۴ جدول در یک درخواست واحد خوانده می‌شوند؛ سیاست دسترسی هر جدول همچنان
+    // سمت سرور جداگانه اعمال می‌شود.
+    const q = await selectBatch([
+      wd.from("official_letters").select("*").order("created_at", { ascending: false }).limit(300),
+      wd.from("referrals").select("*").order("created_at", { ascending: false }).limit(600),
+      wd.from("desk_tasks").select("*").order("created_at", { ascending: false }).limit(300),
+      wd.from("follow_ups").select("*").order("next_date", { ascending: true }).limit(300),
+      wd.from("follow_up_logs").select("*").order("happened_at", { ascending: false }).limit(300),
+      wd.from("results").select("*").order("created_at", { ascending: false }).limit(300),
+      wd.from("comments").select("*").order("created_at", { ascending: false }).limit(500),
+      wd.from("notifications").select("*").order("created_at", { ascending: false }).limit(100),
+      wd.from("chain_summaries").select("*").order("created_at", { ascending: false }).limit(200),
+      wd
+        .from("profiles")
+        .select("user_id, display_name, email, position, org_unit_id, manager_id, status, avatar_path")
+        .order("display_name"),
+      wd.from("org_units").select("id, name, parent_id, code").order("name"),
+      wd.from("projects").select("id, name").order("updated_at", { ascending: false }).limit(300),
+      wd.from("workdesk_permissions").select("role, action, allowed"),
+      wd.from("user_substitutes").select("*").order("start_date", { ascending: false }).limit(100),
     ]);
-    const firstError = queries.map((result) => result.error).find(Boolean) ?? null;
-    const [
-      letters,
-      referrals,
-      tasks,
-      followUps,
-      followUpLogs,
-      results,
-      comments,
-      notifications,
-      summaries,
-      people,
-      orgUnits,
-      projects,
-      matrix,
-      substitutes,
-    ] = queries;
+    const letters = toLoadResult(q[0]);
+    const referrals = toLoadResult(q[1]);
+    const tasks = toLoadResult(q[2]);
+    const followUps = toLoadResult(q[3]);
+    const followUpLogs = toLoadResult(q[4]);
+    const results = toLoadResult(q[5]);
+    const comments = toLoadResult(q[6]);
+    const notifications = toLoadResult(q[7]);
+    const summaries = toLoadResult(q[8]);
+    const people = toLoadResult(q[9]);
+    const orgUnits = toLoadResult(q[10]);
+    const projects = toLoadResult(q[11]);
+    const matrix = toLoadResult(q[12]);
+    const substitutes = toLoadResult(q[13]);
+    const firstError =
+      [letters, referrals, tasks, followUps, followUpLogs, results, comments, notifications, summaries, people, orgUnits, projects, matrix, substitutes]
+        .map((result) => result.error)
+        .find(Boolean) ?? null;
     const matrixRows = (matrix.data ?? []) as MatrixRow[];
     const rolePermissions = Object.fromEntries(
       matrixRows.filter((row) => row.role === auth.role).map((row) => [row.action, row.allowed]),
@@ -215,12 +227,39 @@ export function WorkDeskCenter({
       permissions: Object.keys(rolePermissions).length > 0 ? rolePermissions : defaultPermissions,
     });
     setError(firstError ? toApiError(firstError, "بارگذاری اطلاعات میز کار انجام نشد.") : null);
-    setLoading(false);
-  }, [auth.role]);
+    if (!silent) setLoading(false);
+    // Update cache for instant re-entry.
+    workdeskCache = { key: cacheKey, data: {
+      letters: (letters.data ?? []) as LetterRow[],
+      referrals: (referrals.data ?? []) as ReferralRow[],
+      tasks: (tasks.data ?? []) as TaskRow[],
+      followUps: (followUps.data ?? []) as FollowUpRow[],
+      followUpLogs: (followUpLogs.data ?? []) as FollowUpLogRow[],
+      results: (results.data ?? []) as ResultRow[],
+      comments: (comments.data ?? []) as CommentRow[],
+      notifications: (notifications.data ?? []) as NotificationRow[],
+      summaries: (summaries.data ?? []) as ChainSummaryRow[],
+      people: (people.data ?? []) as ProfileRow[],
+      orgUnits: (orgUnits.data ?? []) as OrgUnitRow[],
+      projects: (projects.data ?? []) as ProjectRef[],
+      matrix: matrixRows,
+      substitutes: (substitutes.data ?? []) as SubstituteRow[],
+      permissions: Object.keys(rolePermissions).length > 0 ? rolePermissions : defaultPermissions,
+    }, time: Date.now() };
+    setData(workdeskCache.data);
+  }, [auth.role, auth.userId]);
 
+  // فقط یک‌بار به‌ازای هر کاربر/نقش (یا بعد از دکمهٔ بازخوانی) بارگیری می‌شود.
+  // اگر داده‌ی کش تازه باشد، هیچ درخواستی نمی‌رود؛ و شیء کش هرگز داخل آرایهٔ
+  // وابستگی‌ها نمی‌آید تا هر رندر یک بار دیگر load را اجرا نکند.
   useEffect(() => {
-    void load();
-  }, [load]);
+    const cached =
+      workdeskCache !== null &&
+      workdeskCache.key === cacheKey &&
+      Date.now() - workdeskCache.time < WORKDESK_CACHE_TTL;
+    if (cached) return;
+    void load(false);
+  }, [load, cacheKey]);
 
   const nameOf = useMemo(
     () => (userId: string | null | undefined) => {
@@ -247,7 +286,7 @@ export function WorkDeskCenter({
   const markAllRead = async () => {
     try {
       await markNotificationsRead(unread.map((item) => item.id));
-      await load();
+      await load(true);
     } catch (cause) {
       setError(toApiError(cause, "خوانده‌شدن اعلان‌ها ثبت نشد."));
     }
@@ -305,7 +344,7 @@ export function WorkDeskCenter({
       {/* نوار تب‌ها همیشه در دید می‌ماند تا از هر بخش بدون اسکرول به بالا برگشت داشت */}
       <nav
         aria-label="بخش‌های میز کار"
-        className="sticky top-[108px] z-30 -mx-1 overflow-x-auto rounded-2xl border border-border/70 bg-card/95 px-1.5 py-1.5 shadow-soft backdrop-blur lg:top-[68px] [scrollbar-width:none]"
+        className="z-30 -mx-1 overflow-x-auto rounded-2xl border border-border/70 bg-card px-1.5 py-1.5 shadow-soft [scrollbar-width:none] lg:sticky lg:top-[68px]"
       >
         <div className="flex min-w-max items-center gap-1">
           {visibleTabs.map((item) => {
@@ -423,17 +462,17 @@ export function WorkDeskCenter({
           <WorkDesk auth={auth} onNavigate={onNavigate} />
         </div>
       ) : tab === "letters" ? (
-        <LettersWorkspace auth={auth} data={data} nameOf={nameOf} refresh={load} setError={setError} />
+        <LettersWorkspace auth={auth} data={data} nameOf={nameOf} refresh={() => load(true)} setError={setError} />
       ) : tab === "tasks" ? (
-        <TasksWorkspace auth={auth} data={data} nameOf={nameOf} refresh={load} setError={setError} />
+        <TasksWorkspace auth={auth} data={data} nameOf={nameOf} refresh={() => load(true)} setError={setError} />
       ) : tab === "referrals" ? (
-        <ReferralsWorkspace auth={auth} data={data} nameOf={nameOf} refresh={load} setError={setError} />
+        <ReferralsWorkspace auth={auth} data={data} nameOf={nameOf} refresh={() => load(true)} setError={setError} />
       ) : tab === "followups" ? (
-        <FollowUpsWorkspace auth={auth} data={data} nameOf={nameOf} refresh={load} setError={setError} />
+        <FollowUpsWorkspace auth={auth} data={data} nameOf={nameOf} refresh={() => load(true)} setError={setError} />
       ) : tab === "reports" ? (
-        <ReportsWorkspace auth={auth} data={data} nameOf={nameOf} refresh={load} setError={setError} />
+        <ReportsWorkspace auth={auth} data={data} nameOf={nameOf} refresh={() => load(true)} setError={setError} />
       ) : (
-        <AdminWorkspace auth={auth} data={data} nameOf={nameOf} refresh={load} setError={setError} />
+        <AdminWorkspace auth={auth} data={data} nameOf={nameOf} refresh={() => load(true)} setError={setError} />
       )}
 
       {loading && data.letters.length === 0 && (

@@ -14,4 +14,4 @@ export function recordPriceUpdate(updates: PriceTimestamps, key: string, value: 
   else next[key] = now;
   return next;
 }
-export const formatPriceTime = (timestamp: number) => new Intl.DateTimeFormat('fa-IR', { timeZone: 'Asia/Tehran', dateStyle: 'medium', timeStyle: 'short' }).format(timestamp);
+export const formatPriceTime = (timestamp: number) => new Intl.DateTimeFormat('fa-IR-u-ca-persian', { timeZone: 'Asia/Tehran', dateStyle: 'medium', timeStyle: 'short' }).format(timestamp);

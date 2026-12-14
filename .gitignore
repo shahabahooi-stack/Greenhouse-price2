@@ -34,3 +34,7 @@ sites-build
 *.njsproj
 *.sln
 *.sw?
+
+# Local Workers runtime check
+wrangler.local.jsonc
+.wrangler/local-d1

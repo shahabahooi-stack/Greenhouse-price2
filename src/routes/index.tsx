@@ -1,6 +1,6 @@
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { supabase } from "@/integrations/supabase/client";
+import { supabase } from "@/integrations/store/client";
 import { GreenhouseDrawings } from "@/components/GreenhouseDrawings";
 import { SitePlan } from "@/components/SitePlan";
 import { Proforma } from "@/components/Proforma";
@@ -42,7 +42,6 @@ import { toThousandToman } from "@/lib/price-presentation";
 import { quoteProformaAmounts } from "@/lib/proforma";
 import { MaterialPrices } from "@/components/MaterialPrices";
 import { sheetDensityKey, defaultSheetDensity, sheetRateKey } from "@/lib/sheet-connectors";
-import companyLogo from "@/assets/kiankesht-emblem.png.asset.json";
 import {
   Calculator,
   Ruler,
@@ -91,37 +90,44 @@ import {
   ProjectsModule,
   UsersModule,
 } from "@/components/portal/PortalModules";
-import { canAccessModuleForUser } from "@/integrations/supabase/roles";
+import { AccountModule } from "@/components/portal/AccountModule";
+import { canAccessModuleForUser, type PortalModule } from "@/integrations/supabase/roles";
 import { LogisticsModule } from "@/components/portal/LogisticsModule";
 import { SiteDailyLogsModule } from "@/components/portal/SiteDailyLogsModule";
 import { ProjectLedgerModule } from "@/components/portal/ProjectLedgerModule";
 import { WorkDeskCenter } from "@/components/workdesk/WorkDeskCenter";
 import { OfficialLettersModule } from "@/components/portal/OfficialLettersModule";
 import { SuppliersModule } from "@/components/suppliers/SuppliersModule";
+import { AttendanceModule } from "@/components/portal/AttendanceModule";
 import { LOGISTICS_BOM_STORAGE_KEY, normalizeDateDigits } from "@/lib/erp-operations";
 
 export const Route = createFileRoute("/")({
   ssr: false,
-  validateSearch: (search: Record<string, unknown>) => ({
-    module: search["module"] === "finance" ? "ledger" :
-      (
-        [
-          "workdesk",
-          "dashboard",
-          "calculator",
-          "projects",
-          "activity",
-          "pricing",
-          "users",
-          "logistics",
-          "finance",
-          "site-logs",
-          "ledger",
-          "suppliers",
-          "letters",
-        ] as const
-      ).find((value) => value === search["module"]) ?? "workdesk",
-  }),
+  validateSearch: (search: Record<string, unknown>) => {
+    // نبودِ پارامتر module معنی دارد: یعنی کاربر آدرس پورتال را بدون بخش دلخواه باز کرده
+    // و باید به صفحهٔ آغازین شخصی خودش برود.
+    const requested = search["module"] === "finance" ? "ledger" : search["module"];
+    const known = (
+      [
+        "account",
+        "workdesk",
+        "dashboard",
+        "calculator",
+        "projects",
+        "activity",
+        "pricing",
+        "users",
+        "logistics",
+        "finance",
+        "site-logs",
+        "ledger",
+        "suppliers",
+        "letters",
+        "attendance",
+      ] as const
+    ).find((value) => value === requested);
+    return known ? { module: known } : {};
+  },
   head: () => ({
     meta: [
       { title: "کیان کشت یاران توس | دستیار گلخانه" },
@@ -147,9 +153,52 @@ type Prices = Record<string, number> & { __profit: number; __labor: number };
 const KEY = "metrage-prices-v1";
 
 function Index() {
-  const { module } = Route.useSearch();
+  const { module: requestedModule } = Route.useSearch();
+  const module = (requestedModule ?? "workdesk") as PortalModule;
   const auth = usePortalAuth();
   const navigate = useNavigate();
+  const landingApplied = useRef(false);
+
+  // هر کاربر پس از ورود به صفحهٔ آغازین دلخواه خودش می‌رود (شخصی‌سازی حساب).
+  useEffect(() => {
+    if (!auth || landingApplied.current) return;
+    landingApplied.current = true;
+    if (requestedModule) return;
+    let active = true;
+    const cacheKey = `portal-start:${auth.userId}`;
+    const cached = localStorage.getItem(cacheKey);
+    const go = (target: string | null | undefined) => {
+      if (!active || !target || target === module) return;
+      if (!canAccessModuleForUser(auth.role, target as PortalModule, auth.permissions)) return;
+      void navigate({ to: "/", search: { module: target as PortalModule }, replace: true });
+    };
+    if (cached) {
+      go(cached);
+      return () => {
+        active = false;
+      };
+    }
+    void (async () => {
+      try {
+        const { data } = await supabase
+          .from("user_preferences")
+          .select("default_module")
+          .eq("user_id", auth.userId)
+          .limit(1);
+        const saved = Array.isArray(data)
+          ? (data[0] as { default_module?: string } | undefined)
+          : undefined;
+        const target = saved?.default_module ?? null;
+        if (target) localStorage.setItem(cacheKey, target);
+        go(target);
+      } catch (cause) {
+        console.error("Unable to apply the personal start page.", cause);
+      }
+    })();
+    return () => {
+      active = false;
+    };
+  }, [auth, module, navigate, requestedModule]);
 
   if (!auth)
     return <p className="p-8 text-center text-sm text-muted-foreground">در حال بررسی دسترسی…</p>;
@@ -158,6 +207,11 @@ function Index() {
     <PortalShell module={module} auth={auth}>
       {!canAccessModuleForUser(auth.role, module, auth.permissions) ? (
         <AccessDenied role={auth.role} />
+      ) : module === "account" ? (
+        <AccountModule
+          auth={auth}
+          onNavigate={(target) => void navigate({ to: "/", search: { module: target } })}
+        />
       ) : module === "workdesk" ? (
         <WorkDeskCenter
           auth={auth}
@@ -186,6 +240,8 @@ function Index() {
         <SuppliersModule role={auth.role} />
       ) : module === "ledger" || module === "finance" ? (
         <ProjectLedgerModule role={auth.role} />
+      ) : module === "attendance" ? (
+        <AttendanceModule role={auth.role} />
       ) : (
         <UsersModule auth={auth} />
       )}
@@ -195,7 +251,9 @@ function Index() {
 
 function CalculatorWorkspace({ initialTab = "calc" }: { initialTab?: "calc" | "prices" }) {
   const portalAuth = usePortalAuth();
-  const canEditPricing = portalAuth?.role === "admin";
+  const canEditPricing = portalAuth
+    ? canAccessModuleForUser(portalAuth.role, "pricing", portalAuth.permissions)
+    : false;
   const [p, setP] = useState<Inputs>({
     spans: 3,
     width: 9,
@@ -641,7 +699,7 @@ function CalculatorWorkspace({ initialTab = "calc" }: { initialTab?: "calc" | "p
         <div className="mx-auto max-w-6xl px-4">
           <div className="flex min-w-0 items-center gap-5 py-4 sm:gap-7">
             <img
-              src={companyLogo.url}
+              src="/icons/kk-emblem-192.png"
               alt="لوگوی کیان کشت یاران توس"
               width={226}
               height={122}

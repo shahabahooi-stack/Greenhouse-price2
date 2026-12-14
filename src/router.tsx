@@ -3,7 +3,18 @@ import { createRouter } from "@tanstack/react-router";
 import { routeTree } from "./routeTree.gen";
 
 export const getRouter = () => {
-  const queryClient = new QueryClient();
+  const queryClient = new QueryClient({
+    defaultOptions: {
+      queries: {
+        // Avoid bursts of background refetches (window focus/reconnect) that can
+        // exhaust the site's daily request allowance on unattended tabs.
+        refetchOnWindowFocus: false,
+        refetchOnReconnect: false,
+        refetchOnMount: true,
+        staleTime: 30_000,
+      },
+    },
+  });
 
   const router = createRouter({
     routeTree,

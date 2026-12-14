@@ -1,6 +1,6 @@
-import type { SupabaseClient } from "@supabase/supabase-js";
-import { supabase } from "@/integrations/supabase/client";
-import { persianYear } from "@/lib/workdesk";
+import type { SupabaseClient } from "@/integrations/store/compat";
+import { supabase } from "@/integrations/store/client";
+import { persianYear, type TaskAttachment } from "@/lib/workdesk";
 
 /**
  * لایهٔ دادهٔ میز کار. کلاینت تایپ‌شدهٔ پروژه فقط جدول‌های قدیمی را می‌شناسد،
@@ -162,8 +162,10 @@ export async function updateReferral(id: string, patch: Record<string, unknown>)
 }
 
 export type TaskDraft = {
+  id?: string;
   title: string;
   description: string;
+  attachments?: TaskAttachment[];
   assignee_id: string;
   priority: string;
   due_date: string | null;
@@ -180,8 +182,10 @@ export async function createTask(draft: TaskDraft) {
   const { data, error } = await wd
     .from("desk_tasks")
     .insert({
+      ...(draft.id ? { id: draft.id } : {}),
       title: draft.title,
       description: draft.description,
+      attachments: draft.attachments ?? [],
       assignee_id: draft.assignee_id,
       priority: draft.priority,
       due_date: draft.due_date,

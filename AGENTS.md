@@ -1,14 +1,10 @@
-<!-- LOVABLE:BEGIN -->
 > [!IMPORTANT]
-> This project is connected to [Lovable](https://lovable.dev). Avoid rewriting
-> published git history — force pushing, or rebasing/amending/squashing commits
-> that are already pushed — as it rewrites history on Lovable's side and the
-> user will likely lose their project history.
->
-> Commits you push to the connected branch sync back to Lovable and show up in
-> the editor, so keep the branch in a working state.
-<!-- LOVABLE:END -->
+> Avoid rewriting published git history — force pushing, or rebasing/amending/squashing
+> commits that are already pushed — so the project history stays intact. Keep the
+> branch in a working state.
 
+- The portal stores everything in the site's own Freebuff storage: records live in the D1 binding `DB` (JSON documents in `records`) and uploaded files live in the R2 binding `FILES`. Browser code calls `/api/db`, `/api/files`, `/api/session`, `/api/rpc` and `/api/chat/presence`; no external backend or third-party storage host is involved.
+- Never trust client-supplied identities: the storage API derives the user from the `kk_session` cookie, enforces table policies server-side, and keeps password hashes and sessions in D1.
 - Normalize partial personnel permission updates to explicit booleans within role limits before persistence; omitted sections must not produce invalid database writes.
 - Apply personnel schema changes to the hosted database and provision private avatar buckets through Storage tools; synced source files alone do not create the schema required by sign-in.
 

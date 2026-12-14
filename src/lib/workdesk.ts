@@ -324,11 +324,20 @@ export type ReferralRow = {
   created_at: string;
 };
 
+/** پیوست کار: مسیر در R2، نام اصلی، حجم و نوع فایل */
+export type TaskAttachment = {
+  path: string;
+  name: string;
+  size: number;
+  type: string;
+};
+
 export type TaskRow = {
   id: string;
   title: string;
   description: string;
   priority: string;
+  attachments?: TaskAttachment[] | null;
   due_date: string | null;
   done: boolean;
   status: TaskStatus;

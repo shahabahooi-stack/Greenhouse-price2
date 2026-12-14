@@ -1,5 +1,5 @@
 import { useMemo, useState } from "react";
-import { CheckCircle2, LayoutList, Pencil, Plus, Save, Siren } from "lucide-react";
+import { CheckCircle2, LayoutList, Paperclip, Pencil, Plus, Save, Siren } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { FaDateInput } from "@/components/ui/fa-date-input";
 import type { PortalAuth } from "@/components/portal/auth-context";
@@ -17,6 +17,7 @@ import {
   taskStatuses,
   type ReferralAction,
   type ResultKind,
+  type TaskAttachment,
   type TaskRow,
   type TaskStatus,
 } from "@/lib/workdesk";
@@ -33,6 +34,16 @@ import {
   type ApiError,
 } from "./api";
 import type { WorkdeskBundle } from "./WorkDeskCenter";
+import {
+  MAX_TASK_FILES,
+  PendingFileList,
+  TaskAttachmentsSection,
+  TaskFilePicker,
+  isAllowedTaskFile,
+  removeTaskFiles,
+  taskFileLimitLabel,
+  uploadTaskFile,
+} from "./TaskAttachments";
 import {
   Chip,
   DeleteButton,
@@ -142,7 +153,7 @@ export function TasksWorkspace({ auth, data, nameOf, refresh, setError }: Props)
         ) : view === "table" ? (
           <div className="max-h-[62vh] overflow-auto rounded-xl border border-border/60">
             <table className="w-full min-w-full text-right text-xs md:min-w-[680px]">
-              <thead className="sticky top-0 bg-secondary/80 backdrop-blur">
+              <thead className="sticky top-0 bg-secondary">
                 <tr className="text-muted-foreground">
                   <th className="px-3 py-2 font-semibold">عنوان</th>
                   <th className="hidden px-3 py-2 font-semibold md:table-cell">مسئول</th>
@@ -162,7 +173,15 @@ export function TasksWorkspace({ auth, data, nameOf, refresh, setError }: Props)
                     <tr key={task.id} className="cursor-pointer hover:bg-secondary/40" onClick={() => setOpenId(task.id)}>
                       <td className="px-3 py-2">
                         <p className="line-clamp-1 font-semibold">{task.title}</p>
-                        {task.source_kind !== "manual" && <p className="text-[10px] text-muted-foreground">منبع: {task.source_kind}</p>}
+                        <div className="flex flex-wrap items-center gap-2 text-[10px] text-muted-foreground">
+                          {task.source_kind !== "manual" && <span>منبع: {task.source_kind}</span>}
+                          {(task.attachments?.length ?? 0) > 0 && (
+                            <span className="inline-flex items-center gap-0.5">
+                              <Paperclip className="size-3" />
+                              {faNumber(task.attachments?.length ?? 0)} پیوست
+                            </span>
+                          )}
+                        </div>
                       </td>
                       <td className="hidden whitespace-nowrap px-3 py-2 md:table-cell">{nameOf(task.assignee_id)}</td>
                       <td className="whitespace-nowrap px-3 py-2">{taskPriorityLabels[task.priority] ?? task.priority}</td>
@@ -214,9 +233,17 @@ export function TasksWorkspace({ auth, data, nameOf, refresh, setError }: Props)
                           className="w-full rounded-lg border border-border/60 bg-card/80 px-2 py-1.5 text-right text-[11px] hover:border-primary/40"
                         >
                           <p className="line-clamp-2 font-semibold">{task.title}</p>
-                          <p className="mt-1 flex items-center justify-between text-[10px] text-muted-foreground">
-                            <span>{nameOf(task.assignee_id)}</span>
-                            <span className={isPast(task.due_date) && status !== "done" ? "text-destructive" : ""}>{faDate(task.due_date)}</span>
+                          <p className="mt-1 flex items-center justify-between gap-1 text-[10px] text-muted-foreground">
+                            <span className="truncate">{nameOf(task.assignee_id)}</span>
+                            <span className="flex shrink-0 items-center gap-1">
+                              {(task.attachments?.length ?? 0) > 0 && (
+                                <span className="inline-flex items-center gap-0.5" title={`${faNumber(task.attachments?.length ?? 0)} پیوست`}>
+                                  <Paperclip className="size-2.5" />
+                                  {faNumber(task.attachments?.length ?? 0)}
+                                </span>
+                              )}
+                              <span className={isPast(task.due_date) && status !== "done" ? "text-destructive" : ""}>{faDate(task.due_date)}</span>
+                            </span>
                           </p>
                         </button>
                       </li>
@@ -275,6 +302,7 @@ function TaskComposer({
   const [dueDate, setDueDate] = useState("");
   const [projectId, setProjectId] = useState("");
   const [recurrence, setRecurrence] = useState("none");
+  const [files, setFiles] = useState<File[]>([]);
   const [saving, setSaving] = useState(false);
   const [localError, setLocalError] = useState<ApiError>(null);
 
@@ -283,11 +311,42 @@ function TaskComposer({
       setLocalError({ message: "عنوان کار را وارد کنید.", technical: "" });
       return;
     }
+    const rejected = files.find((file) => !isAllowedTaskFile(file));
+    if (rejected) {
+      setLocalError({
+        message: `فایل «${rejected.name}» مجاز نیست؛ ${taskFileLimitLabel}.`,
+        technical: "",
+      });
+      return;
+    }
+
     setSaving(true);
+    /* شناسهٔ کار پیش از بارگذاری ساخته می‌شود تا فایل‌ها از همان ابتدا
+       زیر پوشهٔ همین کار در R2 بنشینند و حذف/پیگیری‌شان ساده باشد. */
+    const taskId = crypto.randomUUID();
+    const attachments: TaskAttachment[] = [];
+    for (const file of files) {
+      const { attachment, error } = await uploadTaskFile(taskId, file);
+      if (error || !attachment) {
+        await removeTaskFiles(attachments.map((item) => item.path));
+        const failure = {
+          message: "بارگذاری پیوست انجام نشد؛ اتصال اینترنت را بررسی و دوباره تلاش کنید.",
+          technical: error ?? "",
+        };
+        setLocalError(failure);
+        setError(failure);
+        setSaving(false);
+        return;
+      }
+      attachments.push(attachment);
+    }
+
     try {
       await createTask({
+        id: taskId,
         title: title.trim(),
         description,
+        attachments,
         assignee_id: assignee,
         priority,
         due_date: dueDate || null,
@@ -298,9 +357,11 @@ function TaskComposer({
       setDescription("");
       setDueDate("");
       setProjectId("");
+      setFiles([]);
       await refresh();
       onClose();
     } catch (cause) {
+      await removeTaskFiles(attachments.map((item) => item.path));
       const error = toApiError(cause, "ثبت کار انجام نشد.");
       setLocalError(error);
       setError(error);
@@ -331,6 +392,34 @@ function TaskComposer({
           <Field label="شرح">
             <TextArea rows={3} value={description} onChange={(event) => setDescription(event.target.value)} />
           </Field>
+        </div>
+        <div className="space-y-1.5 sm:col-span-2">
+          <span className="text-xs font-semibold text-muted-foreground">پیوست (عکس و فایل)</span>
+          <TaskFilePicker
+            disabled={saving}
+            label="افزودن عکس یا فایل به این کار"
+            hint={`${taskFileLimitLabel} · حداکثر ${faNumber(MAX_TASK_FILES)} فایل`}
+            onPick={(picked) => {
+              const rejected = picked.find((file) => !isAllowedTaskFile(file));
+              if (rejected) {
+                setLocalError({
+                  message: `فایل «${rejected.name}» مجاز نیست؛ ${taskFileLimitLabel}.`,
+                  technical: "",
+                });
+                return;
+              }
+              if (files.length + picked.length > MAX_TASK_FILES) {
+                setLocalError({
+                  message: `حداکثر ${faNumber(MAX_TASK_FILES)} فایل برای هر کار مجاز است.`,
+                  technical: "",
+                });
+                return;
+              }
+              setLocalError(null);
+              setFiles((current) => [...current, ...picked]);
+            }}
+          />
+          <PendingFileList files={files} onRemove={(index) => setFiles((current) => current.filter((_, i) => i !== index))} />
         </div>
         <Field label="مسئول">
           <PersonSelect value={assignee} onChange={setAssignee} people={data.people} />
@@ -533,6 +622,18 @@ function TaskDetail({
       )}
 
       {task.description && <p className="rounded-xl bg-secondary/40 p-3 leading-6 whitespace-pre-wrap">{task.description}</p>}
+
+      <TaskAttachmentsSection
+        taskId={task.id}
+        attachments={task.attachments ?? []}
+        canEdit={auth.role === "admin" || task.assignee_id === auth.userId || task.created_by === auth.userId}
+        busy={busy}
+        onSave={async (next) => {
+          await updateTask(task.id, { attachments: next });
+          await refresh();
+        }}
+      />
+
       <div className="grid gap-2 rounded-xl border border-border/60 p-3 sm:grid-cols-3">
         <div>
           <p className="text-[10px] text-muted-foreground">وضعیت</p>

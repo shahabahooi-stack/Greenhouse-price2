@@ -3,14 +3,16 @@ import { Award, CalendarClock, CheckCircle2, Phone, Trash2, Truck } from 'lucide
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
-import { supabase } from '@/integrations/supabase/client';
-import type { Database } from '@/integrations/supabase/types';
+import { supabase, selectBatch } from '@/integrations/store/client';
+import type { Database } from '@/integrations/store/compat';
 import type { AppRole } from '@/integrations/supabase/roles';
 import { formatPersianDate } from '@/lib/erp-operations';
 import { addDaysIso, daysLeft, landedUnitCost, onlyDigits, paymentTerms, rankQuotes, supplierCategories, todayIso } from '@/lib/supplier-quotes';
 
 type Supplier = Database['public']['Tables']['suppliers']['Row'];
-export type Quote = Database['public']['Tables']['supplier_quotes']['Row'] & { suppliers?: Pick<Supplier, 'name' | 'mobile' | 'city'> | null };
+export type Quote = Database['public']['Tables']['supplier_quotes']['Row'] & {
+  suppliers?: Pick<Supplier, 'name' | 'mobile' | 'city'> | null;
+};
 export interface QuoteItem { key: string; title: string; unit: string; section: string; qty?: number }
 
 const fa = (n: number) => new Intl.NumberFormat('fa-IR', { maximumFractionDigits: 2 }).format(n);
@@ -35,10 +37,10 @@ export function QuotePanel({ item, role, open, onOpenChange, onChanged }: {
 
   const load = useCallback(async () => {
     if (!item) return;
-    const [s, q] = await Promise.all([
-      supabase.from('suppliers').select('*').eq('is_active', true).order('name'),
-      supabase.from('supplier_quotes').select('*, suppliers(name, mobile, city)').eq('item_key', item.key).order('created_at', { ascending: false }),
-    ]);
+          const [s, q] = await selectBatch([
+        supabase.from('suppliers').select('*').eq('is_active', true).order('name'),
+        supabase.from('supplier_quotes').select('*, suppliers(name, mobile, city)').eq('item_key', item.key).order('created_at', { ascending: false }),
+      ]);
     if (s.error || q.error) setError('دریافت اطلاعات ممکن نشد؛ اتصال را بررسی کنید.');
     setSuppliers(s.data ?? []); setQuotes((q.data as Quote[]) ?? []);
   }, [item]);

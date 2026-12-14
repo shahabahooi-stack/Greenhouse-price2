@@ -5,8 +5,8 @@ import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
-import { supabase } from '@/integrations/supabase/client';
-import type { Database } from '@/integrations/supabase/types';
+import { supabase, selectBatch } from '@/integrations/store/client';
+import type { Database } from '@/integrations/store/compat';
 import type { AppRole } from '@/integrations/supabase/roles';
 import { formatCard, landedUnitCost, onlyDigits, paymentTerms, rankQuotes, supplierCategories, todayIso, validateSupplier } from '@/lib/supplier-quotes';
 import { QuotePanel, type Quote, type QuoteItem } from './QuotePanel';
@@ -36,7 +36,7 @@ export function SuppliersModule({ role }: { role: AppRole }) {
   const today = todayIso();
 
   const load = useCallback(async () => {
-    const [s, qt] = await Promise.all([
+    const [s, qt] = await selectBatch([
       supabase.from('suppliers').select('*').order('name'),
       supabase.from('supplier_quotes').select('*, suppliers(name, mobile, city)').order('created_at', { ascending: false }).limit(1000),
     ]);
@@ -60,7 +60,7 @@ export function SuppliersModule({ role }: { role: AppRole }) {
   async function save(e: FormEvent) {
     e.preventDefault();
     const errs = validateSupplier(form); setErrors(errs); if (Object.keys(errs).length) return;
-    const row = { ...form, mobile: onlyDigits(form.mobile), sheba: onlyDigits(form.sheba), card_number: onlyDigits(form.card_number), national_id: onlyDigits(form.national_id), updated_at: new Date().toISOString() };
+    const row: any = { ...form, mobile: onlyDigits(form.mobile), sheba: onlyDigits(form.sheba), card_number: onlyDigits(form.card_number), national_id: onlyDigits(form.national_id), updated_at: new Date().toISOString() };
     const res = editing === 'new' ? await supabase.from('suppliers').insert(row) : await supabase.from('suppliers').update(row).eq('id', (editing as Supplier).id);
     if (res.error) return setErrors({ name: 'ذخیره ممکن نشد: ' + res.error.message });
     setEditing(null); setMsg('مشخصات تأمین‌کننده ذخیره شد.'); void load();
@@ -114,8 +114,8 @@ export function SuppliersModule({ role }: { role: AppRole }) {
               <p className="flex items-center gap-2"><CreditCard className="size-3.5" />{paymentTerms[s.payment_terms as keyof typeof paymentTerms] ?? s.payment_terms}{s.sheba && ' · شبا ثبت شده'}</p>
               {s.brands && <p className="flex items-center gap-2"><Building2 className="size-3.5" />{s.brands}</p>}
             </div>
-            <div className="mt-3 flex flex-wrap gap-1">{s.categories.map(c => <span key={c} className="rounded-full bg-secondary px-2 py-0.5 text-[11px]">{catTitle(c)}</span>)}</div>
-            <div className="mt-3 flex items-center justify-between text-xs"><span className="text-muted-foreground">{fa(quotes.filter(x => x.supplier_id === s.id).length)} قیمت ثبت‌شده</span>
+            <div className="mt-3 flex flex-wrap gap-1">{s.categories.map((c: string) => <span key={c} className="rounded-full bg-secondary px-2 py-0.5 text-[11px]">{catTitle(c)}</span>)}</div>
+            <div className="mt-3 flex items-center justify-between text-xs"><span className="text-muted-foreground">{fa(quotes.filter((x: any) => x.supplier_id === s.id).length)} قیمت ثبت‌شده</span>
               {canEdit && <Button size="sm" variant="outline" onClick={() => open(s)}><Pencil className="size-3.5" />ویرایش</Button>}</div>
           </article>)}
           {!filtered.length && <p className="col-span-full py-8 text-center text-sm text-muted-foreground">تأمین‌کننده‌ای یافت نشد.</p>}
@@ -154,7 +154,7 @@ export function SuppliersModule({ role }: { role: AppRole }) {
             </div></fieldset>
           <fieldset><legend className="mb-2 text-sm font-bold text-primary">رسته‌های کاری (اقلام قابل تأمین)</legend>
             <div className="flex flex-wrap gap-2">{supplierCategories.map(c => { const on = form.categories.includes(c.id);
-              return <button type="button" key={c.id} onClick={() => set('categories', on ? form.categories.filter(x => x !== c.id) : [...form.categories, c.id])} className={`rounded-full border px-3 py-1.5 text-xs ${on ? 'border-primary bg-primary text-primary-foreground' : 'border-border bg-background'}`}>{c.title}</button>; })}</div></fieldset>
+              return <button type="button" key={c.id} onClick={() => set('categories', on ? form.categories.filter((x: string) => x !== c.id) : [...form.categories, c.id])} className={`rounded-full border px-3 py-1.5 text-xs ${on ? 'border-primary bg-primary text-primary-foreground' : 'border-border bg-background'}`}>{c.title}</button>; })}</div></fieldset>
           <fieldset className="space-y-3"><legend className="mb-2 text-sm font-bold text-primary">اعتبار و یادداشت</legend>
             <div className="grid gap-3 sm:grid-cols-2">
               <Field label="برندها / کارخانه‌های عرضه‌شده"><Input value={form.brands} onChange={e => set('brands', e.target.value)} placeholder="ساوه، سپنتا…" /></Field>

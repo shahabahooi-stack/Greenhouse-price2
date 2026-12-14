@@ -6,7 +6,7 @@ const fa = (value: number, maximumFractionDigits = 0) =>
   new Intl.NumberFormat("fa-IR", { maximumFractionDigits }).format(value);
 
 const formatSentAt = (value: string) =>
-  new Intl.DateTimeFormat("fa-IR", { dateStyle: "medium", timeStyle: "short" }).format(
+  new Intl.DateTimeFormat("fa-IR-u-ca-persian", { dateStyle: "medium", timeStyle: "short" }).format(
     new Date(value),
   );
 

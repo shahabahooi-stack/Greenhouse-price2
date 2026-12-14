@@ -3,11 +3,9 @@ import { useEffect, useState, type FormEvent } from "react";
 import { Eye, EyeOff } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { supabase } from "@/integrations/supabase/client";
+import { supabase } from "@/integrations/store/client";
 import { appRoles, roleLabels, type AppRole } from "@/integrations/supabase/roles";
 import { oauthReturnPath } from "@/lib/oauth-return-path";
-import { LoginStarfield } from "@/components/LoginStarfield";
-import companyLogo from "@/assets/kiankesht-emblem.png.asset.json";
 
 export const Route = createFileRoute("/login")({
   validateSearch: (s: Record<string, unknown>) => {
@@ -38,7 +36,7 @@ function Login() {
   const [rememberIdentifier, setRememberIdentifier] = useState(false);
   const [password, setPassword] = useState("");
   const [passwordPreview, setPasswordPreview] = useState(false);
-  const [mode, setMode] = useState<"login" | "register">("login");
+  const [mode, setMode] = useState<"login" | "register" | "reset">("login");
   const [pendingApproval, setPendingApproval] = useState(false);
   const [success, setSuccess] = useState("");
   const [displayName, setDisplayName] = useState("");
@@ -86,10 +84,8 @@ function Login() {
         !response.ok ||
         typeof payload !== "object" ||
         payload === null ||
-        !("access_token" in payload) ||
-        !("refresh_token" in payload) ||
-        typeof payload.access_token !== "string" ||
-        typeof payload.refresh_token !== "string"
+        !("success" in payload) ||
+        payload.success !== true
       ) {
         const message =
           typeof payload === "object" &&
@@ -100,11 +96,7 @@ function Login() {
             : "ورود انجام نشد؛ اطلاعات را بررسی کنید.";
         throw new Error(message);
       }
-      const { error: sessionError } = await supabase.auth.setSession({
-        access_token: payload.access_token,
-        refresh_token: payload.refresh_token,
-      });
-      if (sessionError) throw sessionError;
+      await supabase.auth.setSession();
       try {
         if (rememberIdentifier) {
           window.localStorage.setItem("portal-login-username", identifier.trim());
@@ -117,6 +109,44 @@ function Login() {
       window.location.assign(next);
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "ورود انجام نشد؛ دوباره تلاش کنید.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  /** فراموشی رمز: درخواست برای مدیر سامانه ثبت می‌شود و رمز موقت را مدیر می‌سازد. */
+  async function requestPasswordReset(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    setBusy(true);
+    setError("");
+    setSuccess("");
+    try {
+      const response = await fetch("/api/login", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ action: "reset_request", identifier }),
+      });
+      const payload: unknown = await response.json();
+      if (!response.ok) {
+        const message =
+          typeof payload === "object" &&
+          payload !== null &&
+          "error" in payload &&
+          typeof payload.error === "string"
+            ? payload.error
+            : "ثبت درخواست بازیابی رمز انجام نشد؛ دوباره تلاش کنید.";
+        throw new Error(message);
+      }
+      setSuccess(
+        typeof payload === "object" &&
+          payload !== null &&
+          "message" in payload &&
+          typeof payload.message === "string"
+          ? payload.message
+          : "درخواست بازیابی رمز برای مدیر سامانه ثبت شد.",
+      );
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : "ثبت درخواست بازیابی رمز انجام نشد.");
     } finally {
       setBusy(false);
     }
@@ -152,7 +182,12 @@ function Login() {
         throw new Error(message);
       }
       setSuccess(
-        "درخواست عضویت شما با موفقیت ثبت شد. دسترسی شما پس از تأیید مدیر سامانه فعال خواهد شد.",
+        typeof payload === "object" &&
+          payload !== null &&
+          "message" in payload &&
+          typeof payload.message === "string"
+          ? payload.message
+          : "درخواست عضویت شما با موفقیت ثبت شد. دسترسی شما پس از تأیید مدیر سامانه فعال خواهد شد.",
       );
       setDisplayName("");
       setUsername("");
@@ -170,11 +205,19 @@ function Login() {
       className="relative isolate flex min-h-screen items-center justify-center overflow-hidden px-4 py-10"
       dir="rtl"
     >
-      <LoginStarfield />
-      <section className="dark relative z-10 w-full max-w-sm space-y-5 rounded-2xl border border-border/50 bg-card/30 text-foreground p-5 shadow-2xl backdrop-blur-[3px] sm:p-6">
+      <div
+        aria-hidden="true"
+        className="pointer-events-none absolute inset-0 -z-10 bg-[oklch(0.972_0.008_136)] bg-cover bg-center"
+        style={{ backgroundImage: "url('/images/mist-botanical.jpg')" }}
+      />
+      <div
+        aria-hidden="true"
+        className="pointer-events-none absolute inset-0 -z-10 bg-[linear-gradient(180deg,oklch(1_0_0/0.55),oklch(0.955_0.012_142/0.75))]"
+      />
+      <section className="relative z-10 w-full max-w-sm space-y-5 rounded-3xl border border-white/70 bg-white/70 p-5 text-foreground shadow-[0_40px_80px_-48px_oklch(0.32_0.02_150/0.45)] backdrop-blur-xl sm:p-6">
         <div className="space-y-4 text-center">
           <img
-            src={companyLogo.url}
+            src="/icons/kk-emblem-192.png"
             alt="کیان کشت یاران توس"
             className="mx-auto h-14 w-28 rounded-md object-contain"
           />
@@ -206,7 +249,7 @@ function Login() {
           <button
             type="button"
             className={`rounded-lg px-3 py-2.5 text-sm font-semibold transition ${
-              mode === "login" ? "bg-card text-foreground shadow-sm" : "text-muted-foreground"
+              mode !== "register" ? "bg-card text-foreground shadow-sm" : "text-muted-foreground"
             }`}
             onClick={() => {
               setMode("login");
@@ -317,8 +360,19 @@ function Login() {
             <Button className="w-full" disabled={busy} type="submit">
               {busy ? "در حال ورود…" : "ورود امن"}
             </Button>
+            <button
+              type="button"
+              className="mx-auto block text-xs font-semibold text-primary hover:underline"
+              onClick={() => {
+                setMode("reset");
+                setError("");
+                setSuccess("");
+              }}
+            >
+              رمز عبور را فراموش کرده‌اید؟
+            </button>
           </form>
-        ) : (
+        ) : mode === "register" ? (
           <form className="space-y-4" autoComplete="on" onSubmit={register}>
             <label className="block space-y-2 text-sm font-medium">
               نام و نام خانوادگی
@@ -390,6 +444,43 @@ function Login() {
             <p className="text-center text-xs leading-5 text-muted-foreground">
               دسترسی سامانه پس از بررسی و تأیید مدیر ارشد فعال می‌شود.
             </p>
+          </form>
+        ) : (
+          <form className="space-y-4" autoComplete="on" onSubmit={requestPasswordReset}>
+            <p className="text-sm leading-6 text-muted-foreground">
+              نام کاربری یا ایمیل حساب کاری خود را وارد کنید. درخواست شما برای مدیر سامانه ثبت می‌شود و
+              رمز موقت را از ایشان دریافت می‌کنید.
+            </p>
+            <label className="block space-y-2 text-sm font-medium">
+              نام کاربری یا ایمیل
+              <Input
+                name="identifier"
+                autoComplete="username"
+                required
+                maxLength={254}
+                value={identifier}
+                onChange={(event) => setIdentifier(event.target.value)}
+              />
+            </label>
+            {error && (
+              <p role="alert" className="text-sm text-destructive">
+                {error}
+              </p>
+            )}
+            <Button className="w-full" disabled={busy} type="submit">
+              {busy ? "در حال ثبت درخواست…" : "ثبت درخواست بازیابی رمز"}
+            </Button>
+            <button
+              type="button"
+              className="mx-auto block text-xs font-semibold text-primary hover:underline"
+              onClick={() => {
+                setMode("login");
+                setError("");
+                setSuccess("");
+              }}
+            >
+              بازگشت به صفحهٔ ورود
+            </button>
           </form>
         )}
       </section>

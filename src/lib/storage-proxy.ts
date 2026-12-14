@@ -1,46 +1,67 @@
-import { supabase } from "@/integrations/supabase/client";
-
 type Bucket = "finance-docs" | "site-log-photos";
 
-// Token is sent in the body (not a header) to stay under the preview host's header size limit.
-async function token() {
-  const { data } = await supabase.auth.getSession();
-  const t = data.session?.access_token;
-  if (!t) throw new Error("no session");
-  return t;
+function fileUrl(bucket: Bucket, path: string) {
+  const params = new URLSearchParams({ bucket, path });
+  return `/api/files?${params.toString()}`;
 }
 
-/** Uploads through this site's own server so phones never talk to the storage host directly. */
+/** Uploads through this site's own server so phones never talk to an external storage host. */
 export async function uploadViaServer(bucket: Bucket, path: string, file: File): Promise<boolean> {
   try {
-    const fd = new FormData();
-    fd.append("token", await token()); fd.append("bucket", bucket); fd.append("path", path); fd.append("file", file);
-    const res = await fetch("/api/public/storage", { method: "POST", body: fd });
-    if (!res.ok) console.error("upload via server rejected", res.status, await res.text().catch(() => ""));
-    return res.ok;
-  } catch (e) { console.error("upload via server failed", e); return false; }
-}
-
-/** Downloads through this site's server and returns a local blob URL (or "" on failure). */
-export async function fileUrlViaServer(bucket: Bucket, path: string): Promise<string> {
-  try {
-    const res = await fetch("/api/public/storage", {
-      method: "POST", headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ token: await token(), bucket, path }),
+    const form = new FormData();
+    form.append("bucket", bucket);
+    form.append("path", path);
+    form.append("file", file);
+    const response = await fetch("/api/files", {
+      method: "POST",
+      credentials: "same-origin",
+      body: form,
     });
-    if (!res.ok) { console.error("file read via server rejected", res.status); return ""; }
-    return URL.createObjectURL(await res.blob());
-  } catch { return ""; }
+    if (!response.ok) {
+      console.error("upload via server rejected", response.status, await response.text().catch(() => ""));
+    }
+    return response.ok;
+  } catch (cause) {
+    console.error("upload via server failed", cause);
+    return false;
+  }
 }
 
-export function fileExt(f: File) {
-  const e = (f.name.split(".").pop() || "").toLowerCase().replace(/[^a-z0-9]/g, "");
-  return e || (f.type === "application/pdf" ? "pdf" : "jpg");
+export async function deleteFilesViaServer(bucket: Bucket, paths: string[]): Promise<boolean> {
+  if (paths.length === 0) return true;
+  try {
+    const response = await fetch("/api/files", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      credentials: "same-origin",
+      body: JSON.stringify({ bucket, paths }),
+    });
+    return response.ok;
+  } catch (cause) {
+    console.error("delete via server failed", cause);
+    return false;
+  }
 }
 
-export function isAllowedUpload(f: File, allowPdf: boolean) {
-  const ext = fileExt(f);
-  const img = f.type.startsWith("image/") || ["jpg", "jpeg", "png", "webp", "heic", "heif"].includes(ext);
-  const pdf = allowPdf && (f.type === "application/pdf" || ext === "pdf");
-  return (img || pdf) && f.size <= 10 * 1024 * 1024;
+/**
+ * Returns this site's same-origin file URL. The browser sends the session cookie and
+ * caches the response, so images are only fetched when they actually render instead of
+ * every visit downloading each photo as a blob first.
+ */
+export async function fileUrlViaServer(bucket: Bucket, path: string): Promise<string> {
+  return fileUrl(bucket, path);
+}
+
+export function fileExt(file: File) {
+  const extension = (file.name.split(".").pop() || "").toLowerCase().replace(/[^a-z0-9]/g, "");
+  return extension || (file.type === "application/pdf" ? "pdf" : "jpg");
+}
+
+export function isAllowedUpload(file: File, allowPdf: boolean) {
+  const extension = fileExt(file);
+  const image =
+    file.type.startsWith("image/") ||
+    ["jpg", "jpeg", "png", "webp", "heic", "heif"].includes(extension);
+  const pdf = allowPdf && (file.type === "application/pdf" || extension === "pdf");
+  return (image || pdf) && file.size <= 10 * 1024 * 1024;
 }

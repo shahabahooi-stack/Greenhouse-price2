@@ -10,23 +10,23 @@
 
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
-import { Route as KiankeshtRouteImport } from './routes/kiankesht'
 import { Route as LoginRouteImport } from './routes/login'
 import { Route as ModelRouteImport } from './routes/model'
 import { Route as ApiAiReviewRouteImport } from './routes/api.ai-review'
+import { Route as ApiDbRouteImport } from './routes/api.db'
+import { Route as ApiFilesRouteImport } from './routes/api.files'
 import { Route as ApiLoginRouteImport } from './routes/api.login'
 import { Route as ApiProjectLocationRouteImport } from './routes/api.project-location'
+import { Route as ApiRpcRouteImport } from './routes/api.rpc'
+import { Route as ApiSessionRouteImport } from './routes/api.session'
 import { Route as ApiAdminUsersRouteImport } from './routes/api.admin.users'
-import { Route as ApiPublicStorageRouteImport } from './routes/api/public/storage'
+import { Route as ApiChatPresenceRouteImport } from './routes/api/chat/presence'
+import { Route as ApiRealtimePublishRouteImport } from './routes/api.realtime.publish'
+import { Route as ApiRealtimeTicketRouteImport } from './routes/api.realtime.ticket'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
   path: '/',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const KiankeshtRoute = KiankeshtRouteImport.update({
-  id: '/kiankesht',
-  path: '/kiankesht',
   getParentRoute: () => rootRouteImport,
 } as any)
 const LoginRoute = LoginRouteImport.update({
@@ -44,6 +44,16 @@ const ApiAiReviewRoute = ApiAiReviewRouteImport.update({
   path: '/api/ai-review',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiDbRoute = ApiDbRouteImport.update({
+  id: '/api/db',
+  path: '/api/db',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiFilesRoute = ApiFilesRouteImport.update({
+  id: '/api/files',
+  path: '/api/files',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiLoginRoute = ApiLoginRouteImport.update({
   id: '/api/login',
   path: '/api/login',
@@ -54,97 +64,152 @@ const ApiProjectLocationRoute = ApiProjectLocationRouteImport.update({
   path: '/api/project-location',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiRpcRoute = ApiRpcRouteImport.update({
+  id: '/api/rpc',
+  path: '/api/rpc',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiSessionRoute = ApiSessionRouteImport.update({
+  id: '/api/session',
+  path: '/api/session',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiAdminUsersRoute = ApiAdminUsersRouteImport.update({
   id: '/api/admin/users',
   path: '/api/admin/users',
   getParentRoute: () => rootRouteImport,
 } as any)
-const ApiPublicStorageRoute = ApiPublicStorageRouteImport.update({
-  id: '/api/public/storage',
-  path: '/api/public/storage',
+const ApiChatPresenceRoute = ApiChatPresenceRouteImport.update({
+  id: '/api/chat/presence',
+  path: '/api/chat/presence',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiRealtimePublishRoute = ApiRealtimePublishRouteImport.update({
+  id: '/api/realtime/publish',
+  path: '/api/realtime/publish',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiRealtimeTicketRoute = ApiRealtimeTicketRouteImport.update({
+  id: '/api/realtime/ticket',
+  path: '/api/realtime/ticket',
   getParentRoute: () => rootRouteImport,
 } as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
-  '/kiankesht': typeof KiankeshtRoute
   '/login': typeof LoginRoute
   '/model': typeof ModelRoute
   '/api/ai-review': typeof ApiAiReviewRoute
+  '/api/db': typeof ApiDbRoute
+  '/api/files': typeof ApiFilesRoute
   '/api/login': typeof ApiLoginRoute
   '/api/project-location': typeof ApiProjectLocationRoute
+  '/api/rpc': typeof ApiRpcRoute
+  '/api/session': typeof ApiSessionRoute
   '/api/admin/users': typeof ApiAdminUsersRoute
-  '/api/public/storage': typeof ApiPublicStorageRoute
+  '/api/chat/presence': typeof ApiChatPresenceRoute
+  '/api/realtime/publish': typeof ApiRealtimePublishRoute
+  '/api/realtime/ticket': typeof ApiRealtimeTicketRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
-  '/kiankesht': typeof KiankeshtRoute
   '/login': typeof LoginRoute
   '/model': typeof ModelRoute
   '/api/ai-review': typeof ApiAiReviewRoute
+  '/api/db': typeof ApiDbRoute
+  '/api/files': typeof ApiFilesRoute
   '/api/login': typeof ApiLoginRoute
   '/api/project-location': typeof ApiProjectLocationRoute
+  '/api/rpc': typeof ApiRpcRoute
+  '/api/session': typeof ApiSessionRoute
   '/api/admin/users': typeof ApiAdminUsersRoute
-  '/api/public/storage': typeof ApiPublicStorageRoute
+  '/api/chat/presence': typeof ApiChatPresenceRoute
+  '/api/realtime/publish': typeof ApiRealtimePublishRoute
+  '/api/realtime/ticket': typeof ApiRealtimeTicketRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
-  '/kiankesht': typeof KiankeshtRoute
   '/login': typeof LoginRoute
   '/model': typeof ModelRoute
   '/api/ai-review': typeof ApiAiReviewRoute
+  '/api/db': typeof ApiDbRoute
+  '/api/files': typeof ApiFilesRoute
   '/api/login': typeof ApiLoginRoute
   '/api/project-location': typeof ApiProjectLocationRoute
+  '/api/rpc': typeof ApiRpcRoute
+  '/api/session': typeof ApiSessionRoute
   '/api/admin/users': typeof ApiAdminUsersRoute
-  '/api/public/storage': typeof ApiPublicStorageRoute
+  '/api/chat/presence': typeof ApiChatPresenceRoute
+  '/api/realtime/publish': typeof ApiRealtimePublishRoute
+  '/api/realtime/ticket': typeof ApiRealtimeTicketRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
   fullPaths:
     | '/'
-    | '/kiankesht'
     | '/login'
     | '/model'
     | '/api/ai-review'
+    | '/api/db'
+    | '/api/files'
     | '/api/login'
     | '/api/project-location'
+    | '/api/rpc'
+    | '/api/session'
     | '/api/admin/users'
-    | '/api/public/storage'
+    | '/api/chat/presence'
+    | '/api/realtime/publish'
+    | '/api/realtime/ticket'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
-    | '/kiankesht'
     | '/login'
     | '/model'
     | '/api/ai-review'
+    | '/api/db'
+    | '/api/files'
     | '/api/login'
     | '/api/project-location'
+    | '/api/rpc'
+    | '/api/session'
     | '/api/admin/users'
-    | '/api/public/storage'
+    | '/api/chat/presence'
+    | '/api/realtime/publish'
+    | '/api/realtime/ticket'
   id:
     | '__root__'
     | '/'
-    | '/kiankesht'
     | '/login'
     | '/model'
     | '/api/ai-review'
+    | '/api/db'
+    | '/api/files'
     | '/api/login'
     | '/api/project-location'
+    | '/api/rpc'
+    | '/api/session'
     | '/api/admin/users'
-    | '/api/public/storage'
+    | '/api/chat/presence'
+    | '/api/realtime/publish'
+    | '/api/realtime/ticket'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
-  KiankeshtRoute: typeof KiankeshtRoute
   LoginRoute: typeof LoginRoute
   ModelRoute: typeof ModelRoute
   ApiAiReviewRoute: typeof ApiAiReviewRoute
+  ApiDbRoute: typeof ApiDbRoute
+  ApiFilesRoute: typeof ApiFilesRoute
   ApiLoginRoute: typeof ApiLoginRoute
   ApiProjectLocationRoute: typeof ApiProjectLocationRoute
+  ApiRpcRoute: typeof ApiRpcRoute
+  ApiSessionRoute: typeof ApiSessionRoute
   ApiAdminUsersRoute: typeof ApiAdminUsersRoute
-  ApiPublicStorageRoute: typeof ApiPublicStorageRoute
+  ApiChatPresenceRoute: typeof ApiChatPresenceRoute
+  ApiRealtimePublishRoute: typeof ApiRealtimePublishRoute
+  ApiRealtimeTicketRoute: typeof ApiRealtimeTicketRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -154,13 +219,6 @@ declare module '@tanstack/react-router' {
       path: '/'
       fullPath: '/'
       preLoaderRoute: typeof IndexRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/kiankesht': {
-      id: '/kiankesht'
-      path: '/kiankesht'
-      fullPath: '/kiankesht'
-      preLoaderRoute: typeof KiankeshtRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/login': {
@@ -184,6 +242,20 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiAiReviewRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/db': {
+      id: '/api/db'
+      path: '/api/db'
+      fullPath: '/api/db'
+      preLoaderRoute: typeof ApiDbRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/files': {
+      id: '/api/files'
+      path: '/api/files'
+      fullPath: '/api/files'
+      preLoaderRoute: typeof ApiFilesRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/login': {
       id: '/api/login'
       path: '/api/login'
@@ -198,6 +270,20 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiProjectLocationRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/rpc': {
+      id: '/api/rpc'
+      path: '/api/rpc'
+      fullPath: '/api/rpc'
+      preLoaderRoute: typeof ApiRpcRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/session': {
+      id: '/api/session'
+      path: '/api/session'
+      fullPath: '/api/session'
+      preLoaderRoute: typeof ApiSessionRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/admin/users': {
       id: '/api/admin/users'
       path: '/api/admin/users'
@@ -205,11 +291,25 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiAdminUsersRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/api/public/storage': {
-      id: '/api/public/storage'
-      path: '/api/public/storage'
-      fullPath: '/api/public/storage'
-      preLoaderRoute: typeof ApiPublicStorageRouteImport
+    '/api/chat/presence': {
+      id: '/api/chat/presence'
+      path: '/api/chat/presence'
+      fullPath: '/api/chat/presence'
+      preLoaderRoute: typeof ApiChatPresenceRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/realtime/publish': {
+      id: '/api/realtime/publish'
+      path: '/api/realtime/publish'
+      fullPath: '/api/realtime/publish'
+      preLoaderRoute: typeof ApiRealtimePublishRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/realtime/ticket': {
+      id: '/api/realtime/ticket'
+      path: '/api/realtime/ticket'
+      fullPath: '/api/realtime/ticket'
+      preLoaderRoute: typeof ApiRealtimeTicketRouteImport
       parentRoute: typeof rootRouteImport
     }
   }
@@ -217,14 +317,19 @@ declare module '@tanstack/react-router' {
 
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
-  KiankeshtRoute: KiankeshtRoute,
   LoginRoute: LoginRoute,
   ModelRoute: ModelRoute,
   ApiAiReviewRoute: ApiAiReviewRoute,
+  ApiDbRoute: ApiDbRoute,
+  ApiFilesRoute: ApiFilesRoute,
   ApiLoginRoute: ApiLoginRoute,
   ApiProjectLocationRoute: ApiProjectLocationRoute,
+  ApiRpcRoute: ApiRpcRoute,
+  ApiSessionRoute: ApiSessionRoute,
   ApiAdminUsersRoute: ApiAdminUsersRoute,
-  ApiPublicStorageRoute: ApiPublicStorageRoute,
+  ApiChatPresenceRoute: ApiChatPresenceRoute,
+  ApiRealtimePublishRoute: ApiRealtimePublishRoute,
+  ApiRealtimeTicketRoute: ApiRealtimeTicketRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

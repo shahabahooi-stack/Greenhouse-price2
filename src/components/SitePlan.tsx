@@ -16,7 +16,7 @@ import {
   type ProjectLocation,
 } from "@/lib/site-location";
 import { DrawingDimension } from "./DrawingDimension";
-import { supabase } from "@/integrations/supabase/client";
+import { supabase } from "@/integrations/store/client";
 
 type Pt = { e: number; n: number };
 const fa = (n: number, d = 1) =>

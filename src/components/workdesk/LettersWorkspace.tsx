@@ -165,7 +165,7 @@ export function LettersWorkspace({ auth, data, nameOf, refresh, setError }: Prop
         ) : (
           <div className="max-h-[62vh] overflow-auto rounded-xl border border-border/60">
             <table className="w-full min-w-full text-right text-xs md:min-w-[720px]">
-              <thead className="sticky top-0 bg-secondary/80 backdrop-blur">
+              <thead className="sticky top-0 bg-secondary">
                 <tr className="text-muted-foreground">
                   <th className="px-3 py-2 font-semibold">شماره</th>
                   <th className="px-3 py-2 font-semibold">موضوع</th>

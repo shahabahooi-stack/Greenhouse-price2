@@ -131,6 +131,7 @@ async function main() {
     modules: [{ name: "worker.js", type: "esm", path: "sites-build/worker.js" }],
     assetsDirectory: "sites-build/public",
     spa: false,
+    realtime: true,
   };
 
   await writeFile(MANIFEST, `${JSON.stringify(manifest, null, 2)}\n`, "utf8");

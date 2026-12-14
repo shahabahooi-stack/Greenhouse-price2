@@ -7,7 +7,6 @@ import type { QuoteResult } from '@/lib/workbook-metrage';
 import type { Inputs } from '@/lib/metrage';
 import { totalLength } from '@/lib/greenhouse-layout';
 import { metalLabels } from '@/lib/metal-material';
-import companyLogo from '@/assets/kiankesht-emblem.png.asset.json';
 import { usePortalAuth } from '@/components/portal/auth-context';
 import { QuotePanel, type QuoteItem } from '@/components/suppliers/QuotePanel';
 import { useWebMCP } from 'use-webmcp-tool';
@@ -77,9 +76,9 @@ export function PurchaseList({ p, quote }: { p: Inputs; quote: QuoteResult }) {
     <div className="purchase-document space-y-5">
       <div className="flex flex-wrap items-center justify-between gap-4 border-b-2 border-primary pb-4">
         <div><h3 className="font-display text-xl font-bold">لیست خرید مصالح و تجهیزات</h3><p className="mt-2 font-semibold">{project.trim() || 'پروژه گلخانه'}</p><p className="mt-1 text-sm">{specs}</p></div>
-        <img src={companyLogo.url} alt="کیان کشت یاران توس" width={160} height={80} className="h-20 w-40 object-contain" />
+        <img src="/icons/kk-emblem-192.png" alt="کیان کشت یاران توس" width={160} height={80} className="h-20 w-40 object-contain" />
       </div>
-      <div className="flex flex-wrap gap-x-6 gap-y-2 text-sm"><span>تعداد اقلام خرید: <strong>{fa(items.length)}</strong></span><span>تاریخ تهیه: {new Intl.DateTimeFormat('fa-IR', { timeZone: 'Asia/Tehran', dateStyle: 'medium' }).format(new Date())}</span><span className={quote.issues.length ? 'font-bold text-destructive' : 'text-muted-foreground'}>{quote.issues.length ? 'پیش‌نویس — نیازمند بازبینی متره' : 'بر اساس متره فعلی'}</span></div>
+      <div className="flex flex-wrap gap-x-6 gap-y-2 text-sm"><span>تعداد اقلام خرید: <strong>{fa(items.length)}</strong></span><span>تاریخ تهیه: {new Intl.DateTimeFormat('fa-IR-u-ca-persian', { timeZone: 'Asia/Tehran', dateStyle: 'medium' }).format(new Date())}</span><span className={quote.issues.length ? 'font-bold text-destructive' : 'text-muted-foreground'}>{quote.issues.length ? 'پیش‌نویس — نیازمند بازبینی متره' : 'بر اساس متره فعلی'}</span></div>
       {quote.issues.length > 0 && <div role="alert" className="border-r-4 border-destructive bg-card p-4 text-sm"><h4 className="font-bold text-destructive">این فهرست هنوز مبنای خرید نهایی نیست</h4><ul className="mt-2 list-inside list-disc space-y-1">{quote.issues.map(issue => <li key={issue}>{issue}</li>)}</ul></div>}
       <p className="text-sm text-muted-foreground">مقادیر خالص متره، بدون سود و هزینه نصب و حمل؛ ورق اتصالات قبل از پانچ و بدون پرت برش است. تعداد شاخه و ورق کامل و گردکردن مقدار خرید لحاظ نشده است.</p>
       {!items.length && <p className="py-12 text-center text-muted-foreground">مصالحی برای خرید انتخاب نشده است.</p>}

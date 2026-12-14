@@ -4,7 +4,7 @@ export const Route = createFileRoute("/api/login")({
   server: {
     handlers: {
       POST: async ({ request }) => {
-        const { handlePortalLogin } = await import("@/integrations/supabase/portal.server");
+        const { handlePortalLogin } = await import("@/integrations/store/portal.server");
         return handlePortalLogin(request);
       },
     },

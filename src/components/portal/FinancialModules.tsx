@@ -2,8 +2,8 @@ import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { Banknote, Plus } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { supabase } from "@/integrations/supabase/client";
-import type { Database } from "@/integrations/supabase/types";
+import { supabase, selectBatch } from "@/integrations/store/client";
+import type { Database } from "@/integrations/store/compat";
 import { formatPersianDate, normalizeDateDigits, parsePersianDate } from "@/lib/erp-operations";
 
 type Project = Database["public"]["Tables"]["projects"]["Row"];
@@ -54,11 +54,17 @@ export function FinancialModules({ projectId }: { projectId: string }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [message, setMessage] = useState("");
+  const [contractEdit, setContractEdit] = useState<
+    { id: string; total: string; proforma: string; notes: string } | null
+  >(null);
+  const [msEdit, setMsEdit] = useState<
+    { id: string; title: string; amount: string; due: string; sayad: string; check: string } | null
+  >(null);
 
   const load = useCallback(async () => {
     setLoading(true);
     setError("");
-    const [projectResult, contractResult] = await Promise.all([
+    const [projectResult, contractResult] = await selectBatch([
       supabase.from("projects").select("*").order("updated_at", { ascending: false }),
       supabase
         .from("project_contracts")
@@ -80,7 +86,7 @@ export function FinancialModules({ projectId }: { projectId: string }) {
     setProjects(nextProjects);
     setContracts(nextContracts);
     setCheckContractId((current) =>
-      nextContracts.some((contract) => contract.id === current)
+      nextContracts.some((contract: any) => contract.id === current)
         ? current
         : (nextContracts[0]?.id ?? ""),
     );
@@ -92,7 +98,7 @@ export function FinancialModules({ projectId }: { projectId: string }) {
         .select("*")
         .in(
           "contract_id",
-          nextContracts.map((contract) => contract.id),
+          nextContracts.map((contract: any) => contract.id),
         )
         .order("due_date", { ascending: true });
       if (milestonesError) {
@@ -250,6 +256,117 @@ export function FinancialModules({ projectId }: { projectId: string }) {
     } else {
       await load();
     }
+  }
+
+  async function saveContractEdit() {
+    if (!contractEdit) return;
+    const total = Number(normalizeDateDigits(contractEdit.total));
+    if (!Number.isFinite(total) || total <= 0) {
+      setError("مبلغ قرارداد معتبر نیست.");
+      return;
+    }
+    setBusy(true);
+    setError("");
+    setMessage("");
+    const { error: updateError } = await supabase
+      .from("project_contracts")
+      .update({
+        total_amount: Math.round(total),
+        proforma_number: contractEdit.proforma.trim(),
+        notes: contractEdit.notes.trim(),
+        updated_at: new Date().toISOString(),
+      })
+      .eq("id", contractEdit.id);
+    setBusy(false);
+    if (updateError) {
+      setError("ویرایش قرارداد انجام نشد.");
+      return;
+    }
+    setContractEdit(null);
+    setMessage("قرارداد ویرایش شد.");
+    await load();
+  }
+
+  async function removeContract(contract: Contract) {
+    if (!window.confirm(`این قرارداد و اقساط آن حذف شود؟\n${contract.proforma_number || "بدون پیش‌فاکتور"}`))
+      return;
+    setError("");
+    setMessage("");
+    const { error: msError } = await supabase
+      .from("payment_milestones")
+      .delete()
+      .eq("contract_id", contract.id);
+    if (msError) {
+      setError("حذف اقساط قرارداد انجام نشد.");
+      return;
+    }
+    const { error: deleteError } = await supabase
+      .from("project_contracts")
+      .delete()
+      .eq("id", contract.id);
+    if (deleteError) {
+      setError("حذف قرارداد انجام نشد.");
+      return;
+    }
+    setMessage("قرارداد حذف شد.");
+    await load();
+  }
+
+  async function saveMilestoneEdit(milestone: Milestone) {
+    if (!msEdit) return;
+    const amount = Number(normalizeDateDigits(msEdit.amount));
+    const due = msEdit.due.trim() ? parsePersianDate(msEdit.due) : null;
+    const sayad = normalizeDateDigits(msEdit.sayad).replace(/\s/g, "");
+    if (!msEdit.title.trim() || !Number.isFinite(amount) || amount <= 0) {
+      setError("شرح و مبلغ معتبر را وارد کنید.");
+      return;
+    }
+    if (msEdit.due.trim() && !due) {
+      setError("تاریخ سررسید شمسی معتبر نیست.");
+      return;
+    }
+    if (sayad && !/^\d{16}$/.test(sayad)) {
+      setError("شناسهٔ صیادی باید ۱۶ رقم باشد.");
+      return;
+    }
+    setBusy(true);
+    setError("");
+    setMessage("");
+    const { error: updateError } = await supabase
+      .from("payment_milestones")
+      .update({
+        title: msEdit.title.trim(),
+        amount: Math.round(amount),
+        due_date: due,
+        sayad_number: sayad || null,
+        check_number: msEdit.check.trim(),
+        updated_at: new Date().toISOString(),
+      })
+      .eq("id", milestone.id);
+    setBusy(false);
+    if (updateError) {
+      setError("ویرایش قسط یا چک انجام نشد.");
+      return;
+    }
+    setMsEdit(null);
+    setMessage("قسط یا چک ویرایش شد.");
+    await load();
+  }
+
+  async function removeMilestone(milestone: Milestone) {
+    if (!window.confirm(`این قسط یا چک حذف شود؟\n${milestone.title}`)) return;
+    setError("");
+    setMessage("");
+    const { error: deleteError } = await supabase
+      .from("payment_milestones")
+      .delete()
+      .eq("id", milestone.id);
+    if (deleteError) {
+      setError("حذف قسط یا چک انجام نشد.");
+      return;
+    }
+    setMessage("قسط یا چک حذف شد.");
+    await load();
   }
 
   if (loading) {
@@ -479,15 +596,123 @@ export function FinancialModules({ projectId }: { projectId: string }) {
                     <option value="completed">تکمیل‌شده</option>
                     <option value="cancelled">لغوشده</option>
                   </select>
+                  <div className="mt-2 flex justify-end gap-1">
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      onClick={() =>
+                        setContractEdit({
+                          id: contract.id,
+                          total: String(contract.total_amount),
+                          proforma: contract.proforma_number ?? "",
+                          notes: contract.notes ?? "",
+                        })
+                      }
+                    >
+                      ویرایش
+                    </Button>
+                    <Button
+                      size="sm"
+                      variant="ghost"
+                      className="text-destructive"
+                      onClick={() => void removeContract(contract)}
+                    >
+                      حذف
+                    </Button>
+                  </div>
                 </div>
               </header>
+              {contractEdit?.id === contract.id && (
+                <div className="grid gap-2 rounded-lg border border-primary/30 bg-primary/5 p-3 sm:grid-cols-3">
+                  <Input
+                    aria-label="مبلغ قرارداد"
+                    inputMode="numeric"
+                    value={contractEdit.total}
+                    onChange={(event) =>
+                      setContractEdit({ ...contractEdit, total: event.target.value })
+                    }
+                    placeholder="مبلغ قرارداد (ریال)"
+                  />
+                  <Input
+                    aria-label="شماره پیش‌فاکتور"
+                    value={contractEdit.proforma}
+                    onChange={(event) =>
+                      setContractEdit({ ...contractEdit, proforma: event.target.value })
+                    }
+                    placeholder="شمارهٔ پیش‌فاکتور"
+                  />
+                  <Input
+                    aria-label="یادداشت قرارداد"
+                    value={contractEdit.notes}
+                    onChange={(event) =>
+                      setContractEdit({ ...contractEdit, notes: event.target.value })
+                    }
+                    placeholder="یادداشت"
+                  />
+                  <div className="flex gap-2 sm:col-span-3">
+                    <Button size="sm" disabled={busy} onClick={() => void saveContractEdit()}>
+                      ذخیرهٔ ویرایش
+                    </Button>
+                    <Button size="sm" variant="ghost" onClick={() => setContractEdit(null)}>
+                      لغو
+                    </Button>
+                  </div>
+                </div>
+              )}
               <div className="divide-y">
                 {milestones
                   .filter((milestone) => milestone.contract_id === contract.id)
-                  .map((milestone) => (
+                  .map((milestone) =>
+                    msEdit?.id === milestone.id ? (
+                      <div key={milestone.id} className="space-y-2 py-3">
+                        <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-5">
+                          <Input
+                            aria-label="شرح قسط یا چک"
+                            value={msEdit.title}
+                            onChange={(event) => setMsEdit({ ...msEdit, title: event.target.value })}
+                            placeholder="شرح / شمارهٔ چک"
+                          />
+                          <Input
+                            aria-label="مبلغ"
+                            inputMode="numeric"
+                            value={msEdit.amount}
+                            onChange={(event) => setMsEdit({ ...msEdit, amount: event.target.value })}
+                            placeholder="مبلغ (ریال)"
+                          />
+                          <Input
+                            aria-label="سررسید"
+                            inputMode="numeric"
+                            value={msEdit.due}
+                            onChange={(event) => setMsEdit({ ...msEdit, due: event.target.value })}
+                            placeholder="سررسید شمسی"
+                          />
+                          <Input
+                            aria-label="شناسهٔ صیادی"
+                            inputMode="numeric"
+                            value={msEdit.sayad}
+                            onChange={(event) => setMsEdit({ ...msEdit, sayad: event.target.value })}
+                            placeholder="شناسهٔ صیادی (۱۶ رقم)"
+                          />
+                          <Input
+                            aria-label="شمارهٔ چک"
+                            value={msEdit.check}
+                            onChange={(event) => setMsEdit({ ...msEdit, check: event.target.value })}
+                            placeholder="شمارهٔ چک"
+                          />
+                        </div>
+                        <div className="flex gap-2">
+                          <Button size="sm" disabled={busy} onClick={() => void saveMilestoneEdit(milestone)}>
+                            ذخیرهٔ ویرایش
+                          </Button>
+                          <Button size="sm" variant="ghost" onClick={() => setMsEdit(null)}>
+                            لغو
+                          </Button>
+                        </div>
+                      </div>
+                    ) : (
                     <div
                       key={milestone.id}
-                      className="grid gap-2 py-3 text-sm sm:grid-cols-[minmax(0,1fr)_auto_auto]"
+                      className="grid gap-2 py-3 text-sm sm:grid-cols-[minmax(0,1fr)_auto_auto_auto]"
                     >
                       <div>
                         <p className="font-semibold">{milestone.title}</p>
@@ -515,8 +740,35 @@ export function FinancialModules({ projectId }: { projectId: string }) {
                         <option value="paid">پاس‌شده</option>
                         <option value="bounced">برگشتی</option>
                       </select>
+                      <div className="flex gap-1">
+                        <Button
+                          size="sm"
+                          variant="outline"
+                          onClick={() =>
+                            setMsEdit({
+                              id: milestone.id,
+                              title: milestone.title,
+                              amount: String(milestone.amount),
+                              due: milestone.due_date ? formatPersianDate(milestone.due_date) : "",
+                              sayad: milestone.sayad_number ?? "",
+                              check: milestone.check_number ?? "",
+                            })
+                          }
+                        >
+                          ویرایش
+                        </Button>
+                        <Button
+                          size="sm"
+                          variant="ghost"
+                          className="text-destructive"
+                          onClick={() => void removeMilestone(milestone)}
+                        >
+                          حذف
+                        </Button>
+                      </div>
                     </div>
-                  ))}
+                    ),
+                  )}
               </div>
             </article>
           ))

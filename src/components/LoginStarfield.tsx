@@ -14,7 +14,13 @@ export function LoginStarfield() {
 
     void Promise.resolve().then(() => {
       if (disposed) return;
-      const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: false });
+      let renderer: THREE.WebGLRenderer;
+      try {
+        renderer = new THREE.WebGLRenderer({ antialias: true, alpha: false });
+      } catch {
+        // No WebGL on this device: keep the static gradient background.
+        return;
+      }
       renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
       renderer.setSize(host.clientWidth, host.clientHeight);
       renderer.setClearColor(0x05060f, 1);

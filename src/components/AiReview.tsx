@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { ScanSearch, Square, LoaderCircle } from 'lucide-react';
 import { Button } from '@/components/ui/button';
-import { supabase } from '@/integrations/supabase/client';
+import { supabase } from '@/integrations/store/client';
 import { reviewSnapshot } from '@/lib/ai-review';
 import type { Inputs } from '@/lib/metrage';
 import type { QuoteResult } from '@/lib/workbook-metrage';

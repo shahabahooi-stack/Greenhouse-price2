@@ -1,36 +1,90 @@
-// @lovable.dev/vite-tanstack-config already includes the following — do NOT add them manually
-// or the app will break with duplicate plugins:
-//   - TanStack devtools (dev-only, first), tanstackStart, viteReact, tailwindcss, tsConfigPaths,
-//     nitro (build-only using cloudflare as a default target), VITE_* env injection, @ path alias,
-//     React/TanStack dedupe, error logger plugins, and sandbox detection (port/host/strictPort).
-// You can pass additional config via defineConfig({ vite: { ... }, etc... }) if needed.
-import { defineConfig } from "@lovable.dev/vite-tanstack-config";
+import { defineConfig, loadEnv } from "vite";
+import tailwindcss from "@tailwindcss/vite";
+import tsConfigPaths from "vite-tsconfig-paths";
+import { tanstackStart } from "@tanstack/react-start/plugin/vite";
+import { nitro } from "nitro/vite";
+import viteReact from "@vitejs/plugin-react";
 
-export default defineConfig({
-  vite: {
-    plugins: [
-      {
-        name: "strip-tsd-source-from-three",
-        transform(code: string, id: string) {
-          if (!id.includes("/src/components/three/") || !code.includes("data-tsd-source")) return null;
-          return {
-            code: code
-              .replace(/\s+data-tsd-source="[^"]*"/g, "")
-              .replace(/["']data-tsd-source["']\s*:\s*["'][^"']*["']\s*,?/g, ""),
-            map: null,
-          };
-        },
+/**
+ * Vite configuration for the Kian Kesht portal.
+ *
+ * The build produces a Cloudflare Worker (Nitro `cloudflare-module` preset) that keeps
+ * its data in D1 and its files in R2 — the storage of the site itself.
+ */
+export default defineConfig(async ({ command, mode }) => {
+  const plugins: unknown[] = [
+    tailwindcss(),
+    tsConfigPaths({ projects: ["./tsconfig.json"] }),
+    tanstackStart({
+      importProtection: {
+        behavior: "error",
+        client: { files: ["**/server/**"], specifiers: ["server-only"] },
       },
-    ],
-    // Prebundle newly used UI dependencies with React on startup, rather than
-    // introducing a second optimized React graph during the first page render.
-    optimizeDeps: {
-      include: ["@radix-ui/react-checkbox", "@radix-ui/react-slot", "@radix-ui/react-dialog", "@radix-ui/react-tabs", "lucide-react", "hyperformula"],
+      // Redirect TanStack Start's bundled server entry to src/server.ts (our SSR error wrapper).
+      server: { entry: "server" },
+    }),
+  ];
+
+  if (command === "build") {
+    plugins.push(
+      nitro({
+        preset: "cloudflare-module",
+        cloudflare: { nodeCompat: true, deployConfig: true },
+      }),
+    );
+  }
+
+  plugins.push(
+    {
+      name: "strip-tsd-source-from-three",
+      transform(code: string, id: string) {
+        if (!id.includes("/src/components/three/") || !code.includes("data-tsd-source")) return null;
+        return {
+          code: code
+            .replace(/\s+data-tsd-source="[^"]*"/g, "")
+            .replace(/["']data-tsd-source["']\s*:\s*["'][^"']*["']\s*,?/g, ""),
+          map: null,
+        };
+      },
     },
-  },
-  tanstackStart: {
-    // Redirect TanStack Start's bundled server entry to src/server.ts (our SSR error wrapper).
-    // nitro/vite builds from this
-    server: { entry: "server" },
-  },
+    viteReact(),
+  );
+
+  const envDefine: Record<string, string> = {};
+  for (const [key, value] of Object.entries(loadEnv(mode, process.cwd(), "VITE_"))) {
+    envDefine[`import.meta.env.${key}`] = JSON.stringify(value);
+  }
+
+  return {
+    define: envDefine,
+    resolve: {
+      alias: { "@": `${process.cwd()}/src` },
+      dedupe: [
+        "react",
+        "react-dom",
+        "react/jsx-runtime",
+        "react/jsx-dev-runtime",
+        "@tanstack/react-query",
+        "@tanstack/query-core",
+      ],
+    },
+    optimizeDeps: {
+      include: [
+        "react",
+        "react-dom",
+        "react-dom/client",
+        "react/jsx-runtime",
+        "react/jsx-dev-runtime",
+        "@radix-ui/react-checkbox",
+        "@radix-ui/react-slot",
+        "@radix-ui/react-dialog",
+        "@radix-ui/react-tabs",
+        "lucide-react",
+        "hyperformula",
+      ],
+      ignoreOutdatedRequests: true,
+    },
+    server: { host: "127.0.0.1", port: 4321 },
+    plugins: plugins as never[],
+  };
 });

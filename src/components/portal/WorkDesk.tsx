@@ -34,7 +34,7 @@ import {
 import { Button } from "@/components/ui/button";
 import { FaDateInput } from "@/components/ui/fa-date-input";
 import { Input } from "@/components/ui/input";
-import { supabase } from "@/integrations/supabase/client";
+import { supabase, selectBatch } from "@/integrations/store/client";
 import {
   appRoles,
   canAccessModuleForUser,
@@ -54,6 +54,11 @@ const tones = {
   teal: { bg: "bg-desk-teal", soft: "bg-desk-teal/10", text: "text-desk-teal", ring: "border-desk-teal/30" },
   magenta: { bg: "bg-desk-magenta", soft: "bg-desk-magenta/10", text: "text-desk-magenta", ring: "border-desk-magenta/30" },
   violet: { bg: "bg-desk-violet", soft: "bg-desk-violet/10", text: "text-desk-violet", ring: "border-desk-violet/30" },
+  indigo: { bg: "bg-desk-indigo", soft: "bg-desk-indigo/10", text: "text-desk-indigo", ring: "border-desk-indigo/30" },
+  sky: { bg: "bg-desk-sky", soft: "bg-desk-sky/10", text: "text-desk-sky", ring: "border-desk-sky/30" },
+  plum: { bg: "bg-desk-plum", soft: "bg-desk-plum/10", text: "text-desk-plum", ring: "border-desk-plum/30" },
+  copper: { bg: "bg-desk-copper", soft: "bg-desk-copper/10", text: "text-desk-copper", ring: "border-desk-copper/30" },
+  lime: { bg: "bg-desk-lime", soft: "bg-desk-lime/10", text: "text-desk-lime", ring: "border-desk-lime/30" },
 } satisfies Record<string, Tone>;
 type ToneName = keyof typeof tones;
 
@@ -64,16 +69,16 @@ type FocusItem = { label: string; module: PortalModule };
 type DeskConfig = { title: string; tagline: string; icon: LucideIcon; tone: ToneName; focus: FocusItem[]; shortcuts: Shortcut[] };
 
 const S = {
-  calc: { module: "calculator", label: "متره جدید", icon: Calculator, tone: "ocean" },
+  calc: { module: "calculator", label: "متره جدید", icon: Calculator, tone: "sky" },
   projects: { module: "projects", label: "پروژه‌ها و کارفرمایان", icon: FolderKanban, tone: "olive" },
   ledger: { module: "ledger", label: "مالی و حسابداری", icon: WalletCards, tone: "emerald" },
-  suppliers: { module: "suppliers", label: "تأمین‌کنندگان و استعلام", icon: Store, tone: "amber" },
+  suppliers: { module: "suppliers", label: "تأمین‌کنندگان و استعلام", icon: Store, tone: "copper" },
   logistics: { module: "logistics", label: "لجستیک و بارگیری", icon: Truck, tone: "steel" },
   site: { module: "site-logs", label: "گزارش روزانهٔ کارگاه", icon: ClipboardList, tone: "teal" },
   pricing: { module: "pricing", label: "قیمت‌های پایه", icon: Tags, tone: "amber" },
   users: { module: "users", label: "کاربران و پرسنل", icon: Users, tone: "magenta" },
-  dashboard: { module: "dashboard", label: "داشبورد و گزارش‌ها", icon: ChartNoAxesCombined, tone: "olive" },
-  letters: { module: "letters", label: "نامه‌های اداری", icon: Mail, tone: "steel" },
+  dashboard: { module: "dashboard", label: "داشبورد و گزارش‌ها", icon: ChartNoAxesCombined, tone: "indigo" },
+  letters: { module: "letters", label: "نامه‌های اداری", icon: Mail, tone: "violet" },
 } satisfies Record<string, Shortcut>;
 
 export const deskConfigs: Record<AppRole, DeskConfig> = {
@@ -197,12 +202,25 @@ const taskFilters: { id: TaskFilter; label: string }[] = [
 
 const priorityStyle: Record<string, { label: string; tone: ToneName }> = {
   urgent: { label: "فوری", tone: "magenta" },
-  high: { label: "مهم", tone: "amber" },
+  high: { label: "مهم", tone: "copper" },
   normal: { label: "عادی", tone: "teal" },
 };
 
-const noteTones: ToneName[] = ["amber", "teal", "magenta", "emerald", "ocean"];
+const noteTones: ToneName[] = ["amber", "teal", "plum", "emerald", "sky"];
 type Note = { id: string; text: string; tone: ToneName };
+
+type OverviewCache = {
+  key: string;
+  tasks: DeskTask[];
+  people: Person[];
+  projectCount: number | null;
+  letters: DeskLetter[];
+  time: number;
+};
+
+// کش کوتاه‌مدت «یک نگاه» تا برگشتن دوباره به میز کار همان چهار درخواست را تکرار نکند.
+let overviewCache: OverviewCache | null = null;
+const OVERVIEW_CACHE_TTL = 60_000;
 
 export function WorkDesk({ auth, onNavigate }: { auth: PortalAuth; onNavigate: (m: PortalModule) => void }) {
   const isAdmin = auth.role === "admin";
@@ -220,10 +238,19 @@ export function WorkDesk({ auth, onNavigate }: { auth: PortalAuth; onNavigate: (
   const hour = now.getHours();
   const greeting = hour < 12 ? "صبح بخیر" : hour < 17 ? "روز بخیر" : "عصر بخیر";
 
-  const [tasks, setTasks] = useState<DeskTask[]>([]);
-  const [people, setPeople] = useState<Person[]>([]);
-  const [projectCount, setProjectCount] = useState<number | null>(null);
-  const [letters, setLetters] = useState<DeskLetter[]>([]);
+  const overviewKey = auth.userId;
+  const cachedOverview =
+    overviewCache !== null &&
+    overviewCache.key === overviewKey &&
+    Date.now() - overviewCache.time < OVERVIEW_CACHE_TTL
+      ? overviewCache
+      : null;
+  const [tasks, setTasks] = useState<DeskTask[]>(cachedOverview?.tasks ?? []);
+  const [people, setPeople] = useState<Person[]>(cachedOverview?.people ?? []);
+  const [projectCount, setProjectCount] = useState<number | null>(
+    cachedOverview?.projectCount ?? null,
+  );
+  const [letters, setLetters] = useState<DeskLetter[]>(cachedOverview?.letters ?? []);
   const [taskFilter, setTaskFilter] = useState<TaskFilter>("all");
   const [error, setError] = useState("");
   const [title, setTitle] = useState("");
@@ -233,7 +260,7 @@ export function WorkDesk({ auth, onNavigate }: { auth: PortalAuth; onNavigate: (
   const [busy, setBusy] = useState(false);
 
   const load = useCallback(async () => {
-    const [t, p, pr, l] = await Promise.all([
+    const [t, p, pr, l] = await selectBatch([
       supabase.from("desk_tasks").select("id,title,priority,due_date,done,assignee_id,created_by").order("done").order("created_at", { ascending: false }),
       supabase.from("profiles").select("user_id,display_name").eq("status", "active"),
       supabase.from("projects").select("id", { count: "exact", head: true }),
@@ -246,10 +273,25 @@ export function WorkDesk({ auth, onNavigate }: { auth: PortalAuth; onNavigate: (
     if (!p.error) setPeople(p.data ?? []);
     if (!pr.error) setProjectCount(pr.count ?? 0);
     if (!l.error) setLetters(l.data ?? []);
-  }, []);
+    if (!t.error && !p.error && !pr.error && !l.error) {
+      overviewCache = {
+        key: auth.userId,
+        tasks: t.data ?? [],
+        people: p.data ?? [],
+        projectCount: pr.count ?? 0,
+        letters: l.data ?? [],
+        time: Date.now(),
+      };
+    }
+  }, [auth.userId]);
   useEffect(() => {
+    const cached =
+      overviewCache !== null &&
+      overviewCache.key === auth.userId &&
+      Date.now() - overviewCache.time < OVERVIEW_CACHE_TTL;
+    if (cached) return;
     void load();
-  }, [load]);
+  }, [load, auth.userId]);
 
   const nameOf = (id: string) => (id === auth.userId ? "خودم" : people.find((x) => x.user_id === id)?.display_name || "همکار");
   const mine = tasks.filter((t) => t.assignee_id === auth.userId);
@@ -294,6 +336,8 @@ export function WorkDesk({ auth, onNavigate }: { auth: PortalAuth; onNavigate: (
     if (err) {
       setError("تغییر وضعیت ذخیره نشد.");
       void load();
+    } else {
+      overviewCache = null;
     }
   }
   async function remove(task: DeskTask) {
@@ -340,12 +384,12 @@ export function WorkDesk({ auth, onNavigate }: { auth: PortalAuth; onNavigate: (
     { label: "کارهای باز من", value: openMine.length.toLocaleString("fa-IR"), tone: desk.tone, icon: ClipboardList, filter: "open" },
     { label: "کارهای فوری", value: urgent.toLocaleString("fa-IR"), tone: "magenta", icon: Circle, filter: "urgent" },
     { label: "انجام‌شده", value: doneMine.toLocaleString("fa-IR"), tone: "emerald", icon: CheckCircle2, filter: "done" },
-    { label: "پروژه‌های شرکت", value: projectCount === null ? "—" : projectCount.toLocaleString("fa-IR"), tone: "ocean", icon: FolderKanban, module: "projects" },
+    { label: "پروژه‌های شرکت", value: projectCount === null ? "—" : projectCount.toLocaleString("fa-IR"), tone: "indigo", icon: FolderKanban, module: "projects" },
   ];
 
   return (
     <div className="space-y-5">
-      <section className="desk-hero">
+      <section className="desk-hero" style={toneVar(desk.tone)}>
         <div className="relative z-10 flex flex-wrap items-start justify-between gap-5">
           <div className="flex min-w-0 items-center gap-4">
             <div className="desk-avatar">
@@ -465,7 +509,7 @@ export function WorkDesk({ auth, onNavigate }: { auth: PortalAuth; onNavigate: (
         <div className="space-y-5">
           <section className="desk-panel">
             <h2 className="desk-panel-head">
-              <span className="desk-panel-icon" style={toneVar("ocean")}>
+              <span className="desk-panel-icon" style={toneVar("sky")}>
                 <ArrowUpLeft className="size-4" />
               </span>
               دسترسی سریع
@@ -486,7 +530,7 @@ export function WorkDesk({ auth, onNavigate }: { auth: PortalAuth; onNavigate: (
               <button
                 type="button"
                 onClick={() => window.dispatchEvent(new CustomEvent("portal-open-staff-chat"))}
-                style={toneVar("teal")}
+                style={toneVar("plum")}
                 className="desk-shortcut"
               >
                 <span className="desk-shortcut-icon"><MessageCircle className="size-4" /></span>
@@ -522,7 +566,7 @@ export function WorkDesk({ auth, onNavigate }: { auth: PortalAuth; onNavigate: (
           <section className="desk-panel">
             <div className="mb-3 flex items-center justify-between gap-2">
               <h2 className="desk-panel-head mb-0">
-                <span className="desk-panel-icon" style={toneVar("steel")}>
+                <span className="desk-panel-icon" style={toneVar("violet")}>
                   <Mail className="size-4" />
                 </span>
                 آخرین نامه‌های اداری

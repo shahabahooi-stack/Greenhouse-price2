@@ -3,8 +3,8 @@ import { Printer, Truck } from "lucide-react";
 import { z } from "zod";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { supabase } from "@/integrations/supabase/client";
-import type { Database } from "@/integrations/supabase/types";
+import { supabase, selectBatch } from "@/integrations/store/client";
+import type { Database } from "@/integrations/store/compat";
 import {
   estimateFreight,
   LOGISTICS_BOM_STORAGE_KEY,
@@ -74,7 +74,7 @@ export function LogisticsModule() {
   const load = useCallback(async () => {
     setLoading(true);
     setError("");
-    const [projectResult, manifestResult] = await Promise.all([
+    const [projectResult, manifestResult] = await selectBatch([
       supabase.from("projects").select("*").order("updated_at", { ascending: false }),
       supabase
         .from("shipping_manifests")

@@ -6,7 +6,8 @@ import { FilePlus2, Printer, Save, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
-import { supabase } from "@/integrations/supabase/client";
+import { supabase, selectBatch } from "@/integrations/store/client";
+
 import letterhead from "@/assets/proforma/letterhead.png.asset.json";
 import footer from "@/assets/proforma/footer.png.asset.json";
 import watermark from "@/assets/proforma/watermark.jpg.asset.json";
@@ -48,8 +49,9 @@ const nextLetterNumber = (letters: Letter[]) => {
 const today = () => new Intl.DateTimeFormat("fa-IR-u-ca-persian", { dateStyle: "short" }).format(new Date());
 const faNum = (value: number) => value.toLocaleString("fa-IR");
 
-/** ارتفاع ناحیهٔ متن دریک صفحهٔ A4 (1123px منهای سربرگ 148px، پدینگ بالا 10px و پدینگ پایین 140px) */
-const PAGE_CONTENT_HEIGHT = 825;
+/** ارتفاع ناحیهٔ متن در یک صفحهٔ A4: ۱۱۲۳px منهای سربرگ ۱۵۱px، پدینگ بالا ۱۰px،
+ * پدینگ پایین ۱۴۰px و ۱۲px فاصله برای شمارهٔ صفحه تا متن روی آن نیفتد. */
+const PAGE_CONTENT_HEIGHT = 810;
 const SIGN_FALLBACK_HEIGHT = 130;
 
 type PageSlice = { line: string; height: number }[];
@@ -131,21 +133,17 @@ export function OfficialLettersModule({ auth }: { auth: PortalAuth }) {
   }, []);
 
   const load = useCallback(async () => {
-    const { data, error } = await supabase
-      .from("official_letters")
-      .select("*")
-      .order("created_at", { ascending: false });
-    if (error) setMessage("بارگیری نامه‌ها ناموفق بود.");
-    else setLetters(data as unknown as Letter[]);
+    const [lettersResult, projectsResult] = await selectBatch([
+      supabase.from("official_letters").select("*").order("created_at", { ascending: false }),
+      supabase.from("projects").select("id, name, customer_name").order("updated_at", { ascending: false }),
+    ]);
+    if (lettersResult.error) setMessage("بارگیری نامه‌ها ناموفق بود.");
+    else setLetters(lettersResult.data as unknown as Letter[]);
+    if (!projectsResult.error) setProjects((projectsResult.data ?? []) as ProjectRef[]);
   }, []);
 
   useEffect(() => {
     void load();
-    void supabase
-      .from("projects")
-      .select("id, name, customer_name")
-      .order("updated_at", { ascending: false })
-      .then(({ data }) => setProjects((data ?? []) as ProjectRef[]));
   }, [load]);
 
   const groups = useMemo(() => {
@@ -268,7 +266,8 @@ export function OfficialLettersModule({ auth }: { auth: PortalAuth }) {
     const isLast = index === pages.length - 1;
     return (
       <article className="letter-page invoice-page" key={`letter-page-${index}`}>
-        <img className="invoice-letterhead" src={letterhead.url} alt="کیان کشت یاران توس" />
+        {/* سربرگ رسمی شرکت روی هر صفحهٔ نامه، در همان نسبت اصلی تصویر */}
+        <img className="invoice-letterhead" src={letterhead.url} alt="سربرگ شرکت کیان‌کشت یاران توس" />
         <img className="invoice-watermark" src={watermark.url} alt="" />
         <div className="letter-body">
           {isFirst ? (

@@ -14,11 +14,11 @@ import {
   Store,
   Tags,
   Truck,
+  UserRound,
   Users,
   WalletCards,
 } from "lucide-react";
-import companyLogo from "@/assets/kiankesht-emblem.png.asset.json";
-import { supabase } from "@/integrations/supabase/client";
+import { supabase } from "@/integrations/store/client";
 import {
   canAccessModuleForUser,
   roleLabels,
@@ -29,7 +29,9 @@ import type { PortalAuth } from "./auth-context";
 import { FloatingStaffChat, saveProfilePhoto } from "./PortalModules";
 
 const navigation: { id: PortalModule; label: string; icon: typeof Calculator }[] = [
+  { id: "account", label: "حساب کاربری من", icon: UserRound },
   { id: "workdesk", label: "میز کار من", icon: LayoutGrid },
+  { id: "attendance", label: "حضور و غیاب و مرخصی", icon: CalendarDays },
   { id: "dashboard", label: "داشبورد و گزارش‌ها", icon: ChartNoAxesCombined },
   { id: "calculator", label: "متره و محاسبات", icon: Calculator },
   { id: "projects", label: "پروژه‌ها و کارفرمایان", icon: FolderKanban },
@@ -44,7 +46,7 @@ const navigation: { id: PortalModule; label: string; icon: typeof Calculator }[]
 ];
 
 const navGroups: { label: string; items: PortalModule[] }[] = [
-  { label: "فضای کار", items: ["workdesk", "dashboard"] },
+  { label: "فضای کار", items: ["workdesk", "attendance", "dashboard"] },
   { label: "فنی و اجرا", items: ["calculator", "projects", "site-logs", "logistics"] },
   { label: "بازرگانی و اداری", items: ["suppliers", "pricing", "letters"] },
   { label: "مالی و سازمان", items: ["ledger", "users", "activity"] },
@@ -60,15 +62,20 @@ export function PortalShell({
   children: ReactNode;
 }) {
   const [logoutError, setLogoutError] = useState("");
+  const [displayName, setDisplayName] = useState(auth.displayName);
   const [profilePhoto, setProfilePhoto] = useState(auth.profilePhoto ?? "");
   const [profilePhotoBusy, setProfilePhotoBusy] = useState(false);
   const [profilePhotoError, setProfilePhotoError] = useState("");
-  const visibleNavigation = navigation.filter((item) =>
-    canAccessModuleForUser(auth.role, item.id, auth.permissions),
+  const visibleNavigation = useMemo(
+    () => navigation.filter((item) => canAccessModuleForUser(auth.role, item.id, auth.permissions)),
+    [auth.role, auth.permissions],
   );
   const activeItem = navigation.find((item) => item.id === module) ?? navigation[0]!;
   const ActiveIcon = activeItem.icon;
-  const activeGroup = navGroups.find((group) => group.items.includes(module))?.label ?? "پورتال";
+  const activeGroup =
+    module === "account"
+      ? "حساب کاربری"
+      : navGroups.find((group) => group.items.includes(module))?.label ?? "پورتال";
   const todayLabel = useMemo(
     () =>
       new Intl.DateTimeFormat("fa-IR-u-ca-persian", {
@@ -82,6 +89,20 @@ export function PortalShell({
   useEffect(() => {
     setProfilePhoto(auth.profilePhoto ?? "");
   }, [auth.profilePhoto]);
+
+  useEffect(() => {
+    setDisplayName(auth.displayName);
+  }, [auth.displayName]);
+
+  useEffect(() => {
+    const updateName = (event: Event) => {
+      if (event instanceof CustomEvent && typeof event.detail === "string") {
+        setDisplayName(event.detail);
+      }
+    };
+    window.addEventListener("portal-profile-name-updated", updateName);
+    return () => window.removeEventListener("portal-profile-name-updated", updateName);
+  }, []);
 
   useEffect(() => {
     const updatePhoto = (event: Event) => {
@@ -132,7 +153,7 @@ export function PortalShell({
       {profilePhoto ? (
         <img src={profilePhoto} alt="" className="size-full object-cover" />
       ) : (
-        <span aria-hidden="true">{auth.displayName.slice(0, 1) || "؟"}</span>
+        <span aria-hidden="true">{displayName.slice(0, 1) || "؟"}</span>
       )}
       <input
         type="file"
@@ -145,19 +166,21 @@ export function PortalShell({
     </label>
   );
 
-  const mobileNav = visibleNavigation.map(({ id, label, icon: Icon }) => (
-    <Link
-      key={id}
-      to="/"
-      search={{ module: id }}
-      aria-current={module === id ? "page" : undefined}
-      className="portal-pill"
-      data-active={module === id}
-    >
-      <Icon className="size-3.5 shrink-0" />
-      <span>{label}</span>
-    </Link>
-  ));
+  const mobileNav = visibleNavigation
+    .filter((item) => item.id !== "account")
+    .map(({ id, label, icon: Icon }) => (
+      <Link
+        key={id}
+        to="/"
+        search={{ module: id }}
+        aria-current={module === id ? "page" : undefined}
+        className="portal-pill"
+        data-active={module === id}
+      >
+        <Icon className="size-3.5 shrink-0" />
+        <span>{label}</span>
+      </Link>
+    ));
 
   return (
     <div className="portal-app min-h-screen text-foreground" dir="rtl">
@@ -166,7 +189,7 @@ export function PortalShell({
           <Link to="/" search={{ module: "workdesk" }} className="portal-brand flex min-w-0 items-center gap-2.5">
             <span className="portal-brand-mark">
               <img
-                src={companyLogo.url}
+                src="/icons/kk-emblem-192.png"
                 alt="کیان کشت یاران توس"
                 className="h-8 w-16 object-contain"
               />
@@ -183,10 +206,15 @@ export function PortalShell({
               سامانهٔ فعال
             </span>
             {avatarInput}
-            <div className="hidden text-left sm:block">
-              <p className="max-w-44 truncate text-[13px] font-bold leading-5">{auth.displayName}</p>
+            <Link
+              to="/"
+              search={{ module: "account" }}
+              aria-label="حساب کاربری من"
+              className="flex min-w-0 flex-col rounded-xl px-1.5 py-0.5 text-right leading-tight transition-colors hover:bg-secondary/60"
+            >
+              <p className="max-w-24 truncate text-[13px] font-bold leading-5 sm:max-w-44">{displayName}</p>
               <p className="text-[11px] text-muted-foreground">{roleLabels[auth.role]}</p>
-            </div>
+            </Link>
             <button type="button" onClick={() => void logout()} className="portal-logout">
               <LogOut className="size-3.5" />
               <span className="hidden sm:inline">خروج</span>
@@ -199,25 +227,25 @@ export function PortalShell({
       </header>
 
       <div className="relative z-10 mx-auto flex max-w-[1680px] gap-5 lg:px-5 lg:pt-5">
-        <aside className="portal-sidebar sticky top-[84px] mb-5 hidden h-[calc(100vh-104px)] w-[276px] shrink-0 flex-col p-3 lg:flex print:hidden">
+        <aside className="portal-sidebar sticky top-[84px] mb-5 hidden max-h-[calc(100vh-104px)] w-[276px] shrink-0 flex-col p-2.5 lg:flex print:hidden">
           <div className="portal-sidebar-user">
             <span className="portal-sidebar-avatar">
               {profilePhoto ? (
                 <img src={profilePhoto} alt="" className="size-full object-cover" />
               ) : (
-                auth.displayName.slice(0, 1) || "؟"
+                displayName.slice(0, 1) || "؟"
               )}
             </span>
             <div className="min-w-0">
-              <p className="truncate text-[12.5px] font-bold text-white">{auth.displayName}</p>
-              <p className="truncate text-[10.5px] text-white/50">{roleLabels[auth.role]}</p>
+              <p className="truncate text-[12.5px] font-bold text-white">{displayName}</p>
+              <p className="truncate text-[10.5px] text-white/75">{roleLabels[auth.role]}</p>
             </div>
             <Sparkles className="portal-sidebar-badge size-4" />
           </div>
 
           <nav
             aria-label="ناوبری اصلی"
-            className="portal-nav-scroll mt-1 flex flex-1 flex-col overflow-y-auto pb-1"
+            className="portal-nav-scroll mt-1 flex flex-1 flex-col overflow-y-auto pb-0.5"
           >
             {navGroups.map((group) => {
               const items = group.items
@@ -248,7 +276,7 @@ export function PortalShell({
           </nav>
 
           <div className="portal-sidebar-foot">
-            <p className="text-[9.5px] leading-4 text-white/40">
+            <p className="text-[9.5px] leading-4 text-white/60">
               سامانهٔ یکپارچهٔ مدیریت و برآورد گلخانه
             </p>
             <span className="portal-version">v2.0</span>

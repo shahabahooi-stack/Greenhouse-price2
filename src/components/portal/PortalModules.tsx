@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState, type FormEvent } from "react";
+import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
 import { z } from "zod";
 import {
   Activity,
@@ -24,13 +24,14 @@ import {
   Trash2,
   X,
 } from "lucide-react";
-import type { SupabaseClient } from "@supabase/supabase-js";
+import type { SupabaseClient } from "@/integrations/store/compat";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { supabase } from "@/integrations/supabase/client";
+import { supabase } from "@/integrations/store/client";
+// @ts-ignore
+import { connectRealtime } from "../../../freebuff-realtime/browser.js";
 import {
   appRoles,
-  canAccessModule,
   canAccessModuleForUser,
   defaultModulePermissions,
   normalizeModulePermissions,
@@ -40,7 +41,7 @@ import {
   type AppRole,
   type ModulePermissions,
 } from "@/integrations/supabase/roles";
-import type { Database } from "@/integrations/supabase/types";
+import type { Database } from "@/integrations/store/compat";
 import type { PortalAuth } from "./auth-context";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 
@@ -68,7 +69,7 @@ const projectStatuses = [
 ] as const;
 const fa = (value: number) => new Intl.NumberFormat("fa-IR").format(value);
 const faDate = (value: string) =>
-  new Intl.DateTimeFormat("fa-IR", { dateStyle: "medium", timeStyle: "short" }).format(
+  new Intl.DateTimeFormat("fa-IR-u-ca-persian", { dateStyle: "medium", timeStyle: "short" }).format(
     new Date(value),
   );
 
@@ -219,7 +220,9 @@ function StaffChat({ onClose }: { onClose: () => void }) {
   const [lightboxUrl, setLightboxUrl] = useState("");
   const [user, setUser] = useState<{ id: string; name: string; avatarUrl?: string } | null>(null);
   const [channel, setChannel] = useState<ReturnType<typeof supabase.channel> | null>(null);
+  const reloadMessagesRef = useRef<() => void>(() => {});
   const [connecting, setConnecting] = useState(true);
+  const [refreshing, setRefreshing] = useState(false);
   const [sending, setSending] = useState(false);
   const [error, setError] = useState("");
   const [scrollElement, setScrollElement] = useState<HTMLDivElement | null>(null);
@@ -278,7 +281,7 @@ function StaffChat({ onClose }: { onClose: () => void }) {
             return;
           }
           const enrichedProfiles = await Promise.all(
-            (profiles ?? []).map(async (profile) => {
+            (profiles ?? []).map(async (profile: any) => {
               if (!profile.avatar_path) return { ...profile, avatarUrl: "" };
               const { data: signedPhoto, error: photoError } = await supabase.storage
                 .from("profile-photos")
@@ -345,34 +348,37 @@ function StaffChat({ onClose }: { onClose: () => void }) {
   useEffect(() => {
     if (!user) return;
     let active = true;
-    const presenceChannel = supabase.channel("staff-chat-presence", {
-      config: { presence: { key: user.id } },
-    });
-    presenceChannel.on("presence", { event: "sync" }, () => {
-      if (active) setOnlineUsers(Object.keys(presenceChannel.presenceState()));
-    });
-    presenceChannel.subscribe(async (status) => {
-      if (!active) return;
-      if (status === "SUBSCRIBED") {
-        const presenceError = await presenceChannel.track({
-          online_at: new Date().toISOString(),
-          name: user.name,
-        });
-        if (presenceError && presenceError !== "ok") {
-          console.error("Unable to publish staff chat presence.", presenceError);
-          setError("وضعیت آنلاین شما در گفت‌وگو ثبت نشد.");
+    const connection = connectRealtime({
+      room: "staff-chat",
+      onMessage: (message: { type?: string; event?: string; data?: { conversationKey?: string }; members?: { userId: string }[] }) => {
+        if (!active) return;
+        if (message.type === "ready") {
+          connection.presence({});
+          reloadMessagesRef.current();
+          return;
         }
-      } else if (status === "CHANNEL_ERROR" || status === "TIMED_OUT") {
-        console.error("Staff chat presence channel failed.", status);
-        setError("وضعیت آنلاین همکاران در دسترس نیست.");
-      }
+        if (message.type === "presence") {
+          const ids = Array.from(new Set((message.members ?? []).map((member) => member.userId).filter(Boolean)));
+          setOnlineUsers(ids);
+          return;
+        }
+        if (message.type === "broadcast" && message.event === "chat-message") {
+          const incomingKey = message.data?.conversationKey;
+          if (!incomingKey || incomingKey === conversationKey) reloadMessagesRef.current();
+          return;
+        }
+      },
+      onStatus: (status: string) => {
+        if (!active) return;
+        if (status === "connected") setConnecting(false);
+      },
     });
     return () => {
       active = false;
+      connection.close();
       setOnlineUsers([]);
-      void supabase.removeChannel(presenceChannel);
     };
-  }, [user]);
+  }, [user, conversationKey]);
 
   useEffect(() => {
     if (!user) return;
@@ -413,41 +419,49 @@ function StaffChat({ onClose }: { onClose: () => void }) {
         if (payload.eventType !== "DELETE") void appendRow(payload.new);
       },
     );
+    const loadMessages = () => {
+      if (!active) return;
+      void Promise.resolve(
+        staffChatClient
+          .from("staff_chat_messages")
+          .select("*")
+          .eq("conversation_key", conversationKey)
+          .order("created_at", { ascending: false })
+          .limit(100),
+      )
+        .then(async ({ data, error: loadError }: { data: unknown; error: { message: string } | null }) => {
+          if (!active) return;
+          if (loadError) {
+            console.error("Unable to load staff chat messages.", loadError);
+            setError("پیام‌های گفتگو بارگیری نشدند.");
+            return;
+          }
+          try {
+            const restored = await Promise.all(((data ?? []) as any[]).reverse().map((row: any) => hydrateStaffChatMessage(row)));
+            if (!active) return;
+            setMessagesByConversation((current) => {
+              const byId = new Map((current[conversationKey] ?? []).map((item) => [item.id, item]));
+              for (const item of restored) byId.set(item.id, item);
+              return { ...current, [conversationKey]: [...byId.values()].slice(-100) };
+            });
+          } catch (cause) {
+            console.error("Unable to prepare staff chat history.", cause);
+            if (active) setError("آماده‌سازی پیام‌های گفتگو انجام نشد.");
+          }
+        })
+        .catch((cause: unknown) => {
+          console.error("Unable to load staff chat history.", cause);
+          if (active) setError("پیام‌های گفتگو بارگیری نشدند.");
+        });
+    };
+    reloadMessagesRef.current = loadMessages;
+
     messageChannel.subscribe((status) => {
       if (!active) return;
       if (status === "SUBSCRIBED") {
         setChannel(messageChannel);
         setConnecting(false);
-        void Promise.resolve(staffChatClient
-          .from("staff_chat_messages")
-          .select("*")
-          .eq("conversation_key", conversationKey)
-          .order("created_at", { ascending: false })
-          .limit(100)
-          .then(async ({ data, error: loadError }) => {
-            if (!active) return;
-            if (loadError) {
-              console.error("Unable to load staff chat messages.", loadError);
-              setError("پیام‌های گفتگو بارگیری نشدند.");
-              return;
-            }
-            try {
-              const restored = await Promise.all((data ?? []).reverse().map((row) => hydrateStaffChatMessage(row)));
-              if (!active) return;
-              setMessagesByConversation((current) => {
-                const byId = new Map((current[conversationKey] ?? []).map((item) => [item.id, item]));
-                for (const item of restored) byId.set(item.id, item);
-                return { ...current, [conversationKey]: [...byId.values()].slice(-100) };
-              });
-            } catch (cause) {
-              console.error("Unable to prepare staff chat history.", cause);
-              if (active) setError("آماده‌سازی پیام‌های گفتگو انجام نشد.");
-            }
-          }))
-          .catch((cause: unknown) => {
-            console.error("Unable to load staff chat history.", cause);
-            if (active) setError("پیام‌های گفتگو بارگیری نشدند.");
-          });
+        loadMessages();
       } else if (status === "CHANNEL_ERROR" || status === "TIMED_OUT") {
         setConnecting(false);
         setError("اتصال زندهٔ این گفتگو برقرار نشد.");
@@ -535,6 +549,12 @@ function StaffChat({ onClose }: { onClose: () => void }) {
             if (existing.some((item) => item.id === hydrated.id)) return current;
             return { ...current, [conversationKey]: [...existing, hydrated].slice(-100) };
           });
+          void fetch("/api/realtime/publish", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            credentials: "same-origin",
+            body: JSON.stringify({ room: "staff-chat", event: "chat-message", data: { conversationKey } }),
+          }).catch((cause) => console.error("Unable to publish chat message.", cause));
           setDraft("");
           setAttachment(null);
           return;
@@ -578,6 +598,12 @@ function StaffChat({ onClose }: { onClose: () => void }) {
         if (existing.some((item) => item.id === persistedMessage.id)) return current;
         return { ...current, [conversationKey]: [...existing, persistedMessage].slice(-100) };
       });
+      void fetch("/api/realtime/publish", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        credentials: "same-origin",
+        body: JSON.stringify({ room: "staff-chat", event: "chat-message", data: { conversationKey } }),
+      }).catch((cause) => console.error("Unable to publish chat message.", cause));
       setDraft("");
       setAttachment(null);
     } catch (cause) {
@@ -685,6 +711,34 @@ function StaffChat({ onClose }: { onClose: () => void }) {
     setSearchOpen(false);
     setActiveConversation(id);
     setMobileChatOpen(true);
+  }
+
+  async function refreshMessages() {
+    if (!user || loadedConversationKey !== conversationKey) return;
+    setRefreshing(true);
+    setError("");
+    try {
+      const { data, error: loadError } = await staffChatClient
+        .from("staff_chat_messages")
+        .select("*")
+        .eq("conversation_key", conversationKey)
+        .order("created_at", { ascending: false })
+        .limit(100);
+      if (loadError) throw loadError;
+      const restored = await Promise.all(
+        (data ?? []).reverse().map((row: any) => hydrateStaffChatMessage(row)),
+      );
+      setMessagesByConversation((current) => {
+        const byId = new Map((current[conversationKey] ?? []).map((item) => [item.id, item]));
+        for (const item of restored) byId.set(item.id, item);
+        return { ...current, [conversationKey]: [...byId.values()].slice(-100) };
+      });
+    } catch (cause) {
+      console.error("Unable to refresh staff chat messages.", cause);
+      setError("بروزرسانی پیام‌ها انجام نشد.");
+    } finally {
+      setRefreshing(false);
+    }
   }
 
   return (
@@ -806,6 +860,17 @@ function StaffChat({ onClose }: { onClose: () => void }) {
                   : "همهٔ پرسنل سازمان"}
               </p>
             </div>
+            <Button
+              type="button"
+              size="icon"
+              variant="ghost"
+              className="size-8 shrink-0"
+              aria-label="بروزرسانی پیام‌ها"
+              disabled={refreshing || connecting}
+              onClick={() => void refreshMessages()}
+            >
+              <RefreshCw className={`size-4 ${refreshing ? "animate-spin" : ""}`} />
+            </Button>
             <Button
               type="button"
               size="icon"
@@ -1014,7 +1079,7 @@ function StaffChat({ onClose }: { onClose: () => void }) {
         )}
         <div className="flex items-end gap-2">
           <label className="flex size-10 shrink-0 cursor-pointer items-center justify-center rounded-xl border border-border text-muted-foreground transition-transform hover:scale-105 hover:rotate-6 hover:bg-secondary hover:text-primary">
-            <Paperclip className="size-4" />
+            <Paperclip className="size-4 text-[var(--lux-navy)]" />
             <span className="sr-only">پیوست فایل</span>
             <input
               type="file"
@@ -1120,25 +1185,23 @@ export function FloatingStaffChat() {
 
   return (
     <div className="print:hidden">
-      <div
-        className={`fixed bottom-20 left-3 z-[60] h-[min(600px,calc(100dvh-7rem))] w-[min(760px,calc(100vw-1.5rem))] origin-bottom-left transition-all duration-200 sm:bottom-24 sm:left-6 ${
-          open
-            ? "translate-y-0 scale-100 opacity-100"
-            : "pointer-events-none invisible translate-y-3 scale-95 opacity-0"
-        }`}
-        aria-hidden={!open}
-      >
-        <StaffChat onClose={() => setOpen(false)} />
-      </div>
+      {open && (
+        <div
+          className="fixed bottom-20 left-3 z-[70] h-[min(560px,calc(100dvh-6rem))] w-[min(760px,calc(100vw-1.5rem))] origin-bottom-left translate-y-0 scale-100 opacity-100 overflow-hidden rounded-2xl border border-border/60 bg-card/95 shadow-2xl backdrop-blur-md transition-all duration-200 sm:bottom-24 sm:left-6"
+          aria-hidden={false}
+        >
+          <StaffChat onClose={() => setOpen(false)} />
+        </div>
+      )}
       <button
         type="button"
-        aria-label={open ? "بستن چت سازمانی" : "بازکردن چت سازمانی"}
+        aria-label={open ? "بستن چت" : "بازکردن چت"}
         aria-expanded={open}
         onClick={() => setOpen((current) => !current)}
-        className="btn-gradient fixed bottom-4 left-3 z-[60] inline-flex items-center gap-2 rounded-2xl bg-primary px-4 py-3 text-sm font-bold text-primary-foreground shadow-float transition duration-300 hover:-translate-y-0.5 hover:brightness-105 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-primary/20 sm:bottom-6 sm:left-6"
+        className="btn-gradient fixed bottom-4 left-3 z-[70] inline-flex items-center gap-1.5 rounded-full bg-primary px-3 py-2 text-xs font-bold text-primary-foreground shadow-lg transition duration-300 hover:-translate-y-0.5 hover:brightness-105 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-primary/20 sm:bottom-6 sm:left-6"
       >
-        <MessageCircle className="size-5" />
-        <span>چت سازمانی</span>
+        <MessageCircle className="size-4" />
+        <span>چت</span>
       </button>
     </div>
   );
@@ -1383,9 +1446,17 @@ export function DashboardModule({
   );
 }
 
+let projectsCache: { key: string; data: Project[]; time: number } | null = null;
+const PROJECTS_CACHE_TTL = 30_000;
+
 export function ProjectsModule({ role }: { role: AppRole }) {
-  const [projects, setProjects] = useState<Project[]>([]);
-  const [loading, setLoading] = useState(true);
+  const cacheKey = role;
+  const initialCached =
+    projectsCache && projectsCache.key === cacheKey && Date.now() - projectsCache.time < PROJECTS_CACHE_TTL
+      ? projectsCache.data
+      : null;
+  const [projects, setProjects] = useState<Project[]>(initialCached ?? []);
+  const [loading, setLoading] = useState(!initialCached);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [message, setMessage] = useState("");
@@ -1415,14 +1486,21 @@ export function ProjectsModule({ role }: { role: AppRole }) {
       console.error("Unable to load CRM projects.", queryError);
       setError("پروژه‌ها بارگیری نشدند.");
     } else {
-      setProjects(data ?? []);
+      const rows = data ?? [];
+      setProjects(rows);
+      projectsCache = { key: role, data: rows, time: Date.now() };
     }
     setLoading(false);
   }, []);
 
   useEffect(() => {
+    const cached =
+      projectsCache !== null &&
+      projectsCache.key === cacheKey &&
+      Date.now() - projectsCache.time < PROJECTS_CACHE_TTL;
+    if (cached) return;
     void load();
-  }, [load]);
+  }, [load, cacheKey]);
 
   async function addProject(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -1775,8 +1853,22 @@ const adminUserSchema = z.object({
   requested_role: z.enum(appRoles).nullable().optional(),
   permissions: z.record(z.enum(portalModules), z.boolean()),
 });
-const usersResponseSchema = z.object({ users: z.array(adminUserSchema) });
+const passwordResetRequestSchema = z.object({
+  id: z.string(),
+  user_id: z.string(),
+  identifier: z.string().optional(),
+  email: z.string(),
+  username: z.string().optional(),
+  display_name: z.string(),
+  requested_at: z.string(),
+  request_count: z.number().optional(),
+});
+const usersResponseSchema = z.object({
+  users: z.array(adminUserSchema),
+  passwordResetRequests: z.array(passwordResetRequestSchema).optional(),
+});
 type ManagedUser = z.infer<typeof adminUserSchema>;
+type PasswordResetRequest = z.infer<typeof passwordResetRequestSchema>;
 
 export function UsersModule({
   auth,
@@ -1787,6 +1879,7 @@ export function UsersModule({
 }) {
   const [activeUserTab, setActiveUserTab] = useState(initialTab);
   const [users, setUsers] = useState<ManagedUser[]>([]);
+  const [resetRequests, setResetRequests] = useState<PasswordResetRequest[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [message, setMessage] = useState("");
@@ -1800,6 +1893,7 @@ export function UsersModule({
   );
   const [approvalRoles, setApprovalRoles] = useState<Record<string, AppRole>>({});
   const [savingUser, setSavingUser] = useState(false);
+  const canManageUsers = canAccessModuleForUser(auth.role, "users", auth.permissions);
 
   useEffect(() => {
     setActiveUserTab(initialTab);
@@ -1840,6 +1934,7 @@ export function UsersModule({
       const parsed = usersResponseSchema.safeParse(payload);
       if (!parsed.success) throw new Error("پاسخ فهرست کاربران معتبر نیست.");
       setUsers(parsed.data.users);
+      setResetRequests(parsed.data.passwordResetRequests ?? []);
     } catch (cause) {
       console.error("Unable to load portal users.", cause);
       setError(cause instanceof Error ? cause.message : "کاربران بارگیری نشدند.");
@@ -1848,9 +1943,16 @@ export function UsersModule({
     }
   }, [apiRequest]);
 
+  // فهرست کاربران فقط وقتی تب «کاربران و پرسنل» باز است خوانده می‌شود؛ ورود به تب
+  // ممیزی نباید یک درخواست مدیریت کاربران بی‌مصرف بفرستد.
+  const staffTabVisible = canManageUsers && activeUserTab === "staff";
   useEffect(() => {
+    if (!staffTabVisible) {
+      setLoading(false);
+      return;
+    }
     void loadUsers();
-  }, [loadUsers]);
+  }, [staffTabVisible, loadUsers]);
 
   const approvedUsers = users.filter((user) => user.role !== null);
   const pendingUsers = users.filter((user) => user.role === null);
@@ -1983,12 +2085,20 @@ export function UsersModule({
     }
   }
 
-  async function sendPasswordRecovery(user: ManagedUser) {
+  async function sendPasswordRecovery(user: { user_id: string; email: string }) {
     setError("");
     setMessage("");
     try {
-      await apiRequest("PATCH", { userId: user.user_id, action: "reset_password" });
-      setMessage(`پیوند بازیابی رمز عبور برای ${user.email} ارسال شد.`);
+      const reset = (await apiRequest("PATCH", {
+        userId: user.user_id,
+        action: "reset_password",
+      })) as { temporaryPassword?: string } | null;
+      setMessage(
+        reset?.temporaryPassword
+          ? `رمز عبور موقت ${user.email} ساخته شد: ${reset.temporaryPassword} — این رمز را به کاربر بدهید و از او بخواهید آن را تغییر دهد.`
+          : `رمز عبور ${user.email} بازنشانی شد.`,
+      );
+      await loadUsers();
     } catch (cause) {
       console.error("Unable to send a portal password recovery link.", cause);
       setError(cause instanceof Error ? cause.message : "ارسال پیوند بازیابی انجام نشد.");
@@ -1997,7 +2107,7 @@ export function UsersModule({
 
   return (
     <Tabs
-      value={activeUserTab}
+      value={canManageUsers ? activeUserTab : "audit"}
       onValueChange={(value) => {
         if (value === "staff" || value === "audit") setActiveUserTab(value);
       }}
@@ -2005,11 +2115,12 @@ export function UsersModule({
       className="space-y-4"
     >
       <TabsList className="h-auto flex-wrap justify-start">
-        <TabsTrigger value="staff">کاربران و پرسنل</TabsTrigger>
+        {canManageUsers && <TabsTrigger value="staff">کاربران و پرسنل</TabsTrigger>}
         {canAccessModuleForUser(auth.role, "activity", auth.permissions) && (
           <TabsTrigger value="audit">ممیزی و لاگ‌ها</TabsTrigger>
         )}
       </TabsList>
+      {canManageUsers && (
       <TabsContent value="staff">
         <div>
       <PageHeading
@@ -2090,6 +2201,52 @@ export function UsersModule({
           </div>
         )}
       </section>
+      {resetRequests.length > 0 && (
+        <section className="mb-6 overflow-hidden rounded-xl border border-primary/30 bg-primary/[0.04]">
+          <div className="flex items-center justify-between gap-3 border-b border-primary/20 p-4">
+            <div>
+              <h2 className="font-display font-bold">درخواست‌های بازیابی رمز عبور</h2>
+              <p className="mt-1 text-sm text-muted-foreground">
+                این پرسنل رمز خود را فراموش کرده‌اند و از صفحهٔ ورود درخواست داده‌اند؛ یک رمز موقت بسازید و به خودشان اطلاع دهید.
+              </p>
+            </div>
+            <span className="rounded-full bg-primary/10 px-3 py-1 text-sm font-bold text-primary">
+              {fa(resetRequests.length)}
+            </span>
+          </div>
+          <div className="divide-y divide-primary/10">
+            {resetRequests.map((request) => (
+              <div key={request.id} className="flex flex-wrap items-center gap-3 p-4">
+                <div className="min-w-0 flex-1">
+                  <p className="truncate font-semibold">{request.display_name || request.username || request.email}</p>
+                  <p className="mt-1 text-xs text-muted-foreground" dir="ltr">
+                    {request.username ? `${request.username} · ` : ""}
+                    {request.email}
+                  </p>
+                </div>
+                <p className="text-xs text-muted-foreground">
+                  درخواست:{" "}
+                  {request.requested_at
+                    ? new Intl.DateTimeFormat("fa-IR", { dateStyle: "short", timeStyle: "short" }).format(
+                        new Date(request.requested_at),
+                      )
+                    : "—"}
+                  {(request.request_count ?? 1) > 1 ? ` · ${fa(request.request_count ?? 1)} بار` : ""}
+                </p>
+                <Button
+                  type="button"
+                  size="sm"
+                  className="gap-1.5"
+                  onClick={() => void sendPasswordRecovery({ user_id: request.user_id, email: request.email })}
+                >
+                  <KeyRound className="size-4" />
+                  ساخت رمز موقت
+                </Button>
+              </div>
+            ))}
+          </div>
+        </section>
+      )}
       <section className="overflow-hidden rounded-xl border border-border bg-card">
         <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border p-4">
           <div>
@@ -2248,15 +2405,8 @@ export function UsersModule({
                   disabled={editingUser.user_id === auth.userId}
                   onChange={(event) => {
                     const nextRole = event.target.value as AppRole;
-                    const allowed = defaultModulePermissions(nextRole);
                     setEditRole(nextRole);
-                    setEditPermissions((current) => {
-                      const next = { ...current };
-                      for (const module of portalModules) {
-                        if (!allowed[module]) next[module] = false;
-                      }
-                      return next;
-                    });
+                    setEditPermissions(defaultModulePermissions(nextRole));
                   }}
                 >
                   {appRoles.map((role) => (
@@ -2270,19 +2420,16 @@ export function UsersModule({
               <fieldset className="space-y-2 rounded-lg border p-3">
                 <legend className="px-1 text-sm font-semibold">دسترسی به بخش‌های سامانه</legend>
                 <p className="text-xs leading-5 text-muted-foreground">
-                  دسترسی‌های خارج از نقش سازمانی غیرفعال می‌مانند.
+                  هر بخش را می‌توانید مستقل از نقش سازمانی فعال یا غیرفعال کنید؛ نقش سازمانی فقط دسترسی‌های پیش‌فرض را تعیین می‌کند.
                 </p>
                 <div className="grid gap-2 sm:grid-cols-2">
                   {portalModules.map((module) => {
-                    const roleAllows =
-                      editRole === "admin" || canAccessModule(editRole, module);
                     return (
                       <label key={module} className="flex items-center gap-2 text-sm">
                         <input
                           type="checkbox"
-                          checked={roleAllows && editPermissions[module]}
+                          checked={editPermissions[module]}
                           disabled={
-                            !roleAllows ||
                             editRole === "admin" ||
                             editingUser.user_id === auth.userId
                           }
@@ -2314,6 +2461,7 @@ export function UsersModule({
       )}
         </div>
       </TabsContent>
+      )}
       {canAccessModuleForUser(auth.role, "activity", auth.permissions) && (
         <TabsContent value="audit">
           <ActivityModule />

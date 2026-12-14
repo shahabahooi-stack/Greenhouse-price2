@@ -2,6 +2,7 @@ export const appRoles = ["admin", "sales", "engineering", "factory", "procuremen
 
 export type AppRole = (typeof appRoles)[number];
 export type PortalModule =
+  | "account"
   | "workdesk"
   | "dashboard"
   | "calculator"
@@ -14,7 +15,8 @@ export type PortalModule =
   | "site-logs"
   | "ledger"
   | "suppliers"
-  | "letters";
+  | "letters"
+  | "attendance";
 
 export const portalModules = [
   "workdesk",
@@ -28,6 +30,7 @@ export const portalModules = [
   "site-logs",
   "ledger",
   "suppliers",
+  "attendance",
 ] as const;
 
 export type AccessModule = (typeof portalModules)[number];
@@ -49,6 +52,7 @@ export const moduleLabels: Record<AccessModule, string> = {
   "site-logs": "گزارش روزانهٔ کارگاه",
   ledger: "مالی و حسابداری شرکت",
   suppliers: "تأمین‌کنندگان و استعلام",
+  attendance: "حضور و غیاب و مرخصی",
 };
 
 export const roleLabels: Record<AppRole, string> = {
@@ -63,6 +67,7 @@ export const roleLabels: Record<AppRole, string> = {
 };
 
 const moduleAccess: Record<PortalModule, readonly AppRole[]> = {
+  account: appRoles,
   workdesk: appRoles,
   dashboard: appRoles,
   calculator: ["admin", "sales", "engineering", "factory", "procurement"],
@@ -76,6 +81,7 @@ const moduleAccess: Record<PortalModule, readonly AppRole[]> = {
   ledger: ["admin", "accountant", "sales", "procurement"],
   suppliers: ["admin", "procurement", "engineering", "sales"],
   letters: appRoles,
+  attendance: appRoles,
 };
 
 export function canAccessModule(role: AppRole | null, module: PortalModule): boolean {
@@ -95,11 +101,17 @@ export function canAccessModuleForUser(
   module: PortalModule,
   permissions?: ModulePermissions,
 ): boolean {
-  if (!canAccessModule(role, module)) return false;
+  // حساب کاربری بخش شخصی هر کاربر است و به سهمیهٔ دسترسی ماژول‌ها وابسته نیست.
+  if (module === "account") return role !== null;
+  if (role === null) return false;
   if (role === "admin") return true;
   if (module === "letters") return true;
+  // دسترسی ذخیره‌شده برای هر کاربر بر پیش‌فرض نقش سازمانی اولویت دارد؛ مدیر می‌تواند
+  // به هر نقشی هر بخشی را بدهد یا از آن بگیرد.
   const permissionModule = module === "finance" ? "ledger" : module;
-  return permissions?.[permissionModule] !== false;
+  const stored = permissions?.[permissionModule];
+  if (typeof stored === "boolean") return stored;
+  return canAccessModule(role, module);
 }
 
 export function normalizeModulePermissions(
@@ -107,9 +119,11 @@ export function normalizeModulePermissions(
   permissions: Partial<ModulePermissions>,
 ): ModulePermissions {
   const normalized = defaultModulePermissions(role);
+  // مدیر ارشد همیشه همهٔ بخش‌ها را دارد و حساب بدون نقش هیچ دسترسی ندارد.
+  if (role === "admin" || role === null) return normalized;
   for (const module of portalModules) {
-    normalized[module] =
-      role === "admin" || (permissions[module] === true && canAccessModule(role, module));
+    const explicit = permissions[module];
+    if (typeof explicit === "boolean") normalized[module] = explicit;
   }
   return normalized;
 }

@@ -2,9 +2,9 @@ import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { Camera, ImagePlus } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { supabase } from "@/integrations/supabase/client";
+import { supabase, selectBatch } from "@/integrations/store/client";
 import { uploadViaServer, fileUrlViaServer, fileExt, isAllowedUpload } from "@/lib/storage-proxy";
-import type { Database } from "@/integrations/supabase/types";
+import type { Database } from "@/integrations/store/compat";
 import { formatPersianDate, parsePersianDate, todayPersianDate } from "@/lib/erp-operations";
 import type { AppRole } from "@/integrations/supabase/roles";
 
@@ -58,7 +58,7 @@ export function SiteDailyLogsModule({ role }: { role: AppRole }) {
   const load = useCallback(async () => {
     setLoading(true);
     setError("");
-    const [projectResult, logResult] = await Promise.all([
+    const [projectResult, logResult] = await selectBatch([
       supabase.from("projects").select("*").order("updated_at", { ascending: false }),
       supabase
         .from("site_daily_logs")
@@ -78,9 +78,9 @@ export function SiteDailyLogsModule({ role }: { role: AppRole }) {
     setLogs(nextLogs);
     setProjectId((current) => current || nextProjects[0]?.id || "");
 
-    const photoPaths = nextLogs.flatMap((log) => log.photo_paths);
+    const photoPaths = nextLogs.flatMap((log: any) => log.photo_paths);
     const signed = await Promise.all(
-      photoPaths.map(async (path) => {
+      photoPaths.map(async (path: string) => {
         return [path, await fileUrlViaServer("site-log-photos", path)] as const;
       }),
     );
@@ -302,7 +302,7 @@ export function SiteDailyLogsModule({ role }: { role: AppRole }) {
                 <p className="whitespace-pre-wrap py-4 text-sm leading-7">{log.description}</p>
                 {log.photo_paths.length > 0 && (
                   <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-4">
-                    {log.photo_paths.map((path) =>
+                    {log.photo_paths.map((path: string) =>
                       signedPhotos[path] ? (
                         <a
                           key={path}

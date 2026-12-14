@@ -67,6 +67,11 @@
   --color-desk-teal: var(--desk-teal);
   --color-desk-magenta: var(--desk-magenta);
   --color-desk-violet: var(--desk-violet);
+  --color-desk-indigo: var(--desk-indigo);
+  --color-desk-sky: var(--desk-sky);
+  --color-desk-plum: var(--desk-plum);
+  --color-desk-copper: var(--desk-copper);
+  --color-desk-lime: var(--desk-lime);
   --color-sidebar: var(--sidebar);
   --color-sidebar-foreground: var(--sidebar-foreground);
   --color-sidebar-primary: var(--sidebar-primary);
@@ -78,14 +83,20 @@
 }
 
 :root {
-  --desk-olive: oklch(0.46 0.09 158);
-  --desk-ocean: oklch(0.51 0.14 262);
-  --desk-emerald: oklch(0.6 0.13 172);
-  --desk-amber: oklch(0.75 0.15 78);
-  --desk-steel: oklch(0.5 0.035 265);
-  --desk-teal: oklch(0.62 0.115 208);
-  --desk-magenta: oklch(0.6 0.19 12);
-  --desk-violet: oklch(0.55 0.16 300);
+  /* واحدها: هر یک رنگ جداگانه با روشنایی کم تا روی سطح روشن خوانا باشد */
+  --desk-olive: oklch(0.45 0.08 150);
+  --desk-emerald: oklch(0.48 0.105 168);
+  --desk-teal: oklch(0.48 0.085 200);
+  --desk-sky: oklch(0.5 0.115 232);
+  --desk-ocean: oklch(0.47 0.135 258);
+  --desk-indigo: oklch(0.45 0.145 282);
+  --desk-violet: oklch(0.47 0.155 302);
+  --desk-plum: oklch(0.48 0.14 330);
+  --desk-magenta: oklch(0.5 0.16 10);
+  --desk-copper: oklch(0.5 0.12 42);
+  --desk-amber: oklch(0.52 0.115 72);
+  --desk-lime: oklch(0.48 0.105 124);
+  --desk-steel: oklch(0.44 0.028 258);
   --scene-sky: oklch(0.96 0.018 230);
   --scene-ground: oklch(0.82 0.025 150);
   --scene-steel: oklch(0.63 0.018 240);
@@ -189,7 +200,7 @@
 .invoice-watermark { position: absolute; top: 390px; left: 155px; width: 485px; height: 370px; object-fit: contain; z-index: 0; }
 .invoice-footer { position: absolute; width: 100%; height: 116px; bottom: 0; left: 0; object-fit: fill; }
 .invoice-body { position: relative; z-index: 1; padding: 12px 20px; }
-.invoice-meta { display: flex; flex-direction: row-reverse; justify-content: space-between; height: 105px; padding: 0 32px; font-size: 12px; }
+.invoice-meta { display: flex; flex-direction: row-reverse; justify-content: space-between; height: 92px; padding: 0 32px; font-size: 12px; }
 .invoice-meta p { margin-inline-end: 42%; padding-top: 30px; white-space: nowrap; }
 .invoice-title { text-align: center; background: var(--invoice-band); border: 1px solid var(--invoice-rule); padding: 8px; font-weight: 700; }
 .invoice-customer { border: 1px solid var(--invoice-rule); border-top: 0; padding: 5px 8px; font-weight: 700; }
@@ -388,6 +399,7 @@
   .invoice-active .invoice-main { max-width: none; padding: 0; margin: 0; }
   .invoice-active .invoice-preview { display: block; padding: 0; overflow: visible; }
   .invoice-active .invoice-page { zoom: 1; width: 210mm; height: 297mm; margin: 0; box-shadow: none; break-after: page; print-color-adjust: exact; -webkit-print-color-adjust: exact; }
+  .invoice-active .invoice-page.off-invoice { width: 297mm; height: 210mm; }
   .invoice-active .invoice-page:last-child { break-after: auto; }
 }
 
@@ -418,6 +430,14 @@
 }
 
 .letter-body { position: relative; z-index: 1; padding: 10px 56px 140px; font-size: 13px; line-height: 2.2; }
+/* نامهٔ رسمی: سربرگ شرکت با نسبت اصلی تصویر (1654×315) تمام عرض بالای صفحه می‌نشیند
+   و متن نامه دقیقاً از زیر آن شروع می‌شود؛ امضا هم روی خط پایان متن، پایین صفحه. */
+.letter-page .invoice-letterhead { height: 151px; }
+.letter-page .letter-body { display: flex; flex-direction: column; min-height: 972px; }
+.letter-page .letter-body > * { flex: none; }
+.letter-page .letter-sign { margin-top: auto; }
+.letter-page .letter-recipient:empty { display: none; }
+.letter-page .letter-page-no { bottom: 118px; font-size: 10px; line-height: 1.4; }
 .letter-meta { display: flex; flex-direction: column; align-items: flex-end; font-size: 12px; margin-bottom: 18px; }
 .letter-meta p { margin: 0; min-width: 150px; }
 .letter-recipient { font-weight: 700; margin-top: 8px; }
@@ -441,4 +461,121 @@
     box-shadow: none; break-after: page; print-color-adjust: exact; -webkit-print-color-adjust: exact;
   }
   body.print-letter .letter-page:last-child { break-after: auto; }
+}
+
+/* صورتحساب فروش کالا و خدمات (فاکتور رسمی) — مطابق فرم رسمی، بدون سربرگ و پاصفحه */
+.off-invoice { padding: 16px 18px 18px; font-size: 9.5px; line-height: 1.75; }
+.off-sheet { position: relative; display: flex; flex-direction: column; min-height: 1085px; }
+.off-head { display: flex; align-items: flex-start; gap: 14px; margin-bottom: 10px; }
+.off-title { flex: 1; margin: 0; padding-top: 6px; text-align: center; font-size: 21px; font-weight: 800; }
+.off-ident { width: 30%; display: flex; flex-direction: column; gap: 5px; }
+.off-ident-row { display: flex; align-items: center; gap: 5px; }
+.off-ident-row label { white-space: nowrap; font-weight: 600; }
+.off-box { flex: 1; display: flex; align-items: center; justify-content: center; min-height: 22px; border: 1px solid #111; padding: 0 6px; font-size: 10px; font-weight: 600; letter-spacing: 0.3px; }
+.off-box-date { direction: ltr; }
+.off-party { border: 1px solid #111; margin-bottom: 7px; }
+.off-party-head { margin: 0; border-bottom: 1px solid #111; padding: 1px 0; text-align: center; font-size: 10.5px; font-weight: 700; }
+.off-party-body { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 1px 10px; padding: 5px 9px 6px; }
+.off-party-body p { margin: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.off-party-body b { font-weight: 600; }
+.off-party-wide { grid-column: 1 / -1; white-space: normal !important; }
+.off-items-band { margin: 0; border: 1px solid #111; border-bottom: 0; padding: 1px 0; text-align: center; font-size: 10.5px; font-weight: 700; }
+.off-items { width: 100%; border-collapse: collapse; table-layout: fixed; }
+.off-items th, .off-items td { border: 1px solid #111; padding: 2px 3px; text-align: center; vertical-align: middle; font-size: 8.5px; line-height: 1.5; overflow-wrap: anywhere; }
+.off-items thead .off-col-numbers th { padding: 1px; font-weight: 700; }
+.off-items thead .off-col-labels th { font-weight: 700; }
+.off-items tbody td { height: 26px; }
+.off-items td.off-desc { text-align: right; }
+.off-total-row td { font-weight: 800; }
+.off-continuation { margin: 0 0 7px; border: 1px solid #111; padding: 3px 8px; font-size: 9.5px; }
+.off-footer { margin-top: auto; }
+.off-conditions { width: 47%; margin-top: 6px; border: 1px solid #111; font-size: 9.5px; }
+.off-cond-row { display: flex; align-items: center; gap: 12px; padding: 3px 8px; }
+.off-cond-row + .off-cond-row { border-top: 1px dashed #111; }
+.off-cond-label { font-weight: 700; }
+.off-check { display: inline-flex; align-items: center; gap: 4px; }
+.off-dotted { flex: 1; min-height: 14px; border-bottom: 1px dotted #555; }
+.off-signs { display: flex; gap: 6px; margin-top: 10px; }
+.off-sign { flex: 1; display: flex; align-items: flex-end; justify-content: center; min-height: 78px; border: 1px solid #111; padding: 6px; font-size: 10px; font-weight: 600; }
+.off-sign-seller { flex: 1.15; }
+
+/* فاکتور رسمی افقی است: صفحهٔ A4 در حالت landscape، چهار ستون مشخصات و
+   شرایط فروش و امضاها کنار هم. قالب غیررسمی و پیش‌فاکتور همچنان عمودی می‌ماند. */
+.invoice-page.off-invoice { width: 1123px; height: 794px; padding: 12px 16px 10px; font-size: 9.5px; line-height: 1.6; }
+.invoice-page.off-invoice .off-sheet { min-height: 772px; height: 100%; }
+.invoice-page.off-invoice .off-head { margin-bottom: 6px; }
+.invoice-page.off-invoice .off-title { padding-top: 2px; font-size: 19px; }
+.invoice-page.off-invoice .off-ident { width: 34%; }
+.invoice-page.off-invoice .off-party { margin-bottom: 5px; }
+.invoice-page.off-invoice .off-party-body { grid-template-columns: repeat(4, minmax(0, 1fr)); padding: 4px 8px 5px; }
+.invoice-page.off-invoice .off-items thead .off-col-labels th { font-size: 8px; }
+.invoice-page.off-invoice .off-items tbody td { height: 24px; }
+.invoice-page.off-invoice .off-footer { display: flex; align-items: flex-end; gap: 12px; }
+.invoice-page.off-invoice .off-conditions { width: 58%; margin-top: 4px; }
+.invoice-page.off-invoice .off-signs { flex: 1; margin-top: 4px; }
+.invoice-page.off-invoice .off-sign { min-height: 70px; }
+.tax-invoice { font-size: 10.5px; line-height: 1.7; }
+.tax-items { width: 100%; border-collapse: collapse; table-layout: fixed; margin-top: 7px; }
+.tax-items th, .tax-items td { border: 1px solid var(--invoice-rule); padding: 4px 5px; text-align: center; vertical-align: middle; overflow-wrap: anywhere; font-size: 9.5px; }
+.tax-items thead th { background: var(--invoice-band); font-weight: 700; }
+.tax-items tbody td { height: 30px; }
+.tax-items td.tax-item-desc { text-align: right; line-height: 1.6; }
+.tax-items .tax-sum th, .tax-items .tax-sum td { background: var(--invoice-band); font-weight: 700; }
+.tax-totals { width: 46%; margin-top: 7px; margin-inline-start: auto; border-collapse: collapse; }
+.tax-totals td { border: 1px solid var(--invoice-rule); padding: 3px 7px; font-size: 9.5px; }
+.tax-totals td:first-child { width: 62%; }
+.tax-totals td:last-child { text-align: center; font-variant-numeric: tabular-nums; }
+.tax-grand td { background: var(--invoice-band); font-weight: 800; font-size: 11px; }
+.tax-words { margin-top: 6px; border: 1px solid var(--invoice-rule); padding: 4px 7px; font-size: 9.5px; background: oklch(0.97 0.01 230); }
+.tax-terms { margin-top: 6px; font-size: 9.5px; line-height: 1.8; }
+.tax-terms p { margin: 0; }
+
+.tax-informal { padding: 26px 30px 54px; }
+.tax-informal-stripe { position: absolute; inset: 0 0 auto; height: 8px; background: linear-gradient(90deg, oklch(0.42 0.11 158), oklch(0.72 0.14 135)); }
+.tax-informal-body { position: relative; z-index: 1; }
+.tax-informal-head { display: flex; align-items: center; gap: 12px; border-bottom: 2px solid oklch(0.55 0.09 155); padding-bottom: 10px; }
+.tax-informal-head img { width: 58px; height: 58px; object-fit: contain; }
+.tax-informal-brand p { margin: 0; font-size: 15px; font-weight: 800; }
+.tax-informal-brand span { font-size: 9.5px; color: oklch(0.45 0.03 160); }
+.tax-informal-title { margin-inline-start: auto; text-align: left; }
+.tax-informal-title p { margin: 0; font-size: 18px; font-weight: 800; color: oklch(0.35 0.08 158); }
+.tax-informal-title span { display: inline-block; margin-top: 3px; border: 1px solid oklch(0.55 0.09 155); border-radius: 999px; padding: 0 8px; font-size: 9px; color: oklch(0.35 0.08 158); }
+.tax-informal-meta { display: flex; flex-wrap: wrap; gap: 18px; margin-top: 10px; border-bottom: 1px dashed oklch(0.8 0.01 160); padding-bottom: 8px; font-size: 10px; }
+.tax-informal-meta p { margin: 0; }
+.tax-informal-parties { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 10px; }
+.tax-informal-card { border: 1px solid oklch(0.86 0.01 160); border-radius: 6px; padding: 6px 8px; font-size: 9.5px; line-height: 1.7; }
+.tax-informal-card p { margin: 0; }
+.tax-informal-card-title { margin-bottom: 2px; font-size: 10px; font-weight: 800; color: oklch(0.4 0.07 158); }
+.tax-informal .tax-items { margin-top: 10px; }
+.tax-informal .tax-items th, .tax-informal .tax-items td { border-color: oklch(0.87 0.01 160); }
+.tax-informal .tax-items thead th, .tax-informal .tax-items .tax-sum th, .tax-informal .tax-items .tax-sum td { background: oklch(0.95 0.03 150); }
+.tax-informal .tax-totals { width: 50%; }
+.tax-informal .tax-grand td { background: oklch(0.95 0.03 150); }
+.tax-words-informal { border-color: oklch(0.87 0.01 160); background: oklch(0.97 0.02 150); }
+.tax-terms-informal { margin-top: 8px; }
+.tax-informal-sign { width: 220px; margin: 16px 0 0 auto; border-top: 1px dashed oklch(0.8 0.01 160); padding-top: 6px; text-align: center; font-size: 10px; }
+.tax-informal-sign p { margin: 0; font-weight: 700; }
+.tax-informal-note { margin-top: 18px; border: 1px solid oklch(0.88 0.02 80); border-radius: 6px; background: oklch(0.98 0.03 85); padding: 6px 8px; font-size: 9px; line-height: 1.8; color: oklch(0.4 0.05 75); }
+.tax-informal-footer { position: absolute; inset: auto 30px 18px; border-top: 1px solid oklch(0.9 0.01 160); padding-top: 6px; text-align: center; font-size: 9px; color: oklch(0.45 0.02 160); }
+
+.invoice-print-root { display: none; }
+@media print {
+  body.print-invoice > *:not(.invoice-print-root) { display: none !important; }
+  body.print-invoice .invoice-print-root { display: block; }
+  body.print-invoice .invoice-print-root .invoice-page {
+    position: relative;
+    zoom: 1;
+    width: 210mm;
+    height: 297mm;
+    margin: 0;
+    box-shadow: none;
+    break-after: page;
+    print-color-adjust: exact;
+    -webkit-print-color-adjust: exact;
+  }
+  body.print-invoice .invoice-print-root .invoice-page.off-invoice {
+    width: 297mm;
+    height: 210mm;
+  }
+  body.print-invoice .invoice-print-root .invoice-page:last-child { break-after: auto; }
 }

@@ -22,7 +22,8 @@ export function CustomCursor() {
       let x = -100, y = -100, rx = x, ry = y, s = 1, over = false, raf = 0;
       const move = (e: PointerEvent) => {
         x = e.clientX; y = e.clientY;
-        over = !!(document.elementFromPoint(x, y) as Element | null)?.closest("a, button, input, select, textarea, [role=button], [role=tab]");
+        const target = e.target as Element | null;
+        over = !!target?.closest("a, button, input, select, textarea, [role=button], [role=tab]");
         ring.style.opacity = dot.style.opacity = "1";
       };
       const leave = () => { over = false; ring.style.opacity = dot.style.opacity = "0"; };

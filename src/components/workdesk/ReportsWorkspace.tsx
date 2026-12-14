@@ -144,7 +144,7 @@ export function ReportsWorkspace({
         ) : (
           <div className="max-h-[45vh] overflow-auto rounded-xl border border-border/60">
             <table className="w-full min-w-[640px] text-right text-xs">
-              <thead className="sticky top-0 bg-secondary/80 backdrop-blur">
+              <thead className="sticky top-0 bg-secondary">
                 <tr className="text-muted-foreground">
                   <th className="px-3 py-2 font-semibold">نام</th>
                   <th className="px-3 py-2 font-semibold">کار باز</th>
@@ -236,7 +236,7 @@ export function ReportsWorkspace({
         ) : (
           <div className="max-h-56 overflow-auto rounded-xl border border-border/60">
             <table className="w-full min-w-[480px] text-right text-xs">
-              <thead className="sticky top-0 bg-secondary/80 backdrop-blur">
+              <thead className="sticky top-0 bg-secondary">
                 <tr className="text-muted-foreground">
                   <th className="px-3 py-2 font-semibold">پروژه</th>
                   <th className="px-3 py-2 font-semibold">نامه</th>
