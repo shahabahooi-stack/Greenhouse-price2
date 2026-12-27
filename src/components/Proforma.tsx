@@ -17,7 +17,7 @@ import { companyConditions } from "@/lib/proforma-content";
 import { sentProformaDraft, type SentProformaDraft } from "@/lib/sent-proformas";
 import { formatProjectArea, type ProjectLocation } from "@/lib/site-location";
 import { createModelShareUrl } from "@/lib/model-share";
-import { formatPersianDate, todayIsoDate } from "@/lib/erp-operations";
+import { formatPersianDate, normalizeDateDigits, todayIsoDate } from "@/lib/erp-operations";
 import { supabase } from "@/integrations/store/client";
 import { usePortalAuth } from "@/components/portal/auth-context";
 import { exportPagesToPdf } from "@/lib/pdf-export";
@@ -39,6 +39,9 @@ import { SitePlan } from "./SitePlan";
 const fa = (n: number, digits = 0) =>
   new Intl.NumberFormat("fa-IR", { maximumFractionDigits: digits }).format(n);
 
+const MANUAL_ROW_ID = "manual-item";
+type InvoiceRow = { id: string; title: string; description: string; rate: number; amount: number };
+
 type DraftSnapshot = {
   customer: string;
   number: string;
@@ -49,6 +52,8 @@ type DraftSnapshot = {
   specs: ProformaSpecs;
   prices: Record<string, number> | null;
   show_stamp: boolean;
+  show_signature: boolean;
+  manual_item: { enabled: boolean; title: string; description: string; amount_rial: number };
 };
 
 async function saveDraftSilently(id: string, snapshot: DraftSnapshot) {
@@ -105,6 +110,11 @@ export function Proforma({
   const [draftError, setDraftError] = useState("");
   const [draftPrices, setDraftPrices] = useState<Record<string, number> | null>(null);
   const [showStamp, setShowStamp] = useState(true);
+  const [showSignature, setShowSignature] = useState(true);
+  const [manualEnabled, setManualEnabled] = useState(false);
+  const [manualTitle, setManualTitle] = useState("");
+  const [manualDescription, setManualDescription] = useState("");
+  const [manualAmount, setManualAmount] = useState("");
   const pages = useRef<HTMLDivElement>(null);
   const saveTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
   const latestDraft = useRef<{ id: string; snapshot: DraftSnapshot } | null>(null);
@@ -119,6 +129,16 @@ export function Proforma({
     specs,
     prices: draftPrices,
     show_stamp: showStamp,
+    show_signature: showSignature,
+    manual_item: {
+      enabled: manualEnabled,
+      title: manualTitle,
+      description: manualDescription,
+      amount_rial: Math.max(
+        0,
+        Math.round(Number(normalizeDateDigits(manualAmount).replace(/[^\d]/g, "")) || 0),
+      ),
+    },
   };
 
   const persistDraft = async (id: string, next: DraftSnapshot) => {
@@ -136,7 +156,20 @@ export function Proforma({
     setDraftStatus("روی سرور ذخیره شد");
     setDrafts((previous) =>
       previous.map((draft) =>
-        draft.id === id ? { ...draft, ...next, showStamp: next.show_stamp } : draft,
+        draft.id === id
+          ? {
+              ...draft,
+              ...next,
+              showStamp: next.show_stamp,
+              showSignature: next.show_signature,
+              manualItem: {
+                enabled: next.manual_item.enabled,
+                title: next.manual_item.title,
+                description: next.manual_item.description,
+                amountRial: next.manual_item.amount_rial,
+              },
+            }
+          : draft,
       ),
     );
   };
@@ -153,6 +186,11 @@ export function Proforma({
     // که عکس قیمت ندارند، یک‌بار با قیمت‌های جاری شرکت تثبیت می‌شوند.
     setDraftPrices(draft.prices ?? { ...prices });
     setShowStamp(draft.showStamp);
+    setShowSignature(draft.showSignature);
+    setManualEnabled(draft.manualItem.enabled);
+    setManualTitle(draft.manualItem.title);
+    setManualDescription(draft.manualItem.description);
+    setManualAmount(draft.manualItem.amountRial > 0 ? String(draft.manualItem.amountRial) : "");
     // بازیابی خودکار هنگام باز شدن تب پیش‌فاکتور نباید مشخصات فعلی صفحهٔ محاسبات را
     // با عکس قدیمی همان پیش‌فاکتور عوض کند؛ فقط انتخاب صریح یک پیش‌فاکتور آن را بازیابی می‌کند.
     if (draft.specs && options?.applySpecs !== false) onApplySpecs(draft.specs);
@@ -188,6 +226,8 @@ export function Proforma({
       specs,
       prices: frozenPrices,
       showStamp: true,
+      showSignature: true,
+      manualItem: { enabled: false, title: "", description: "", amountRial: 0 },
       user_id: userId,
       created_at: now,
       updated_at: now,
@@ -203,6 +243,13 @@ export function Proforma({
       specs: draft.specs,
       prices: draft.prices,
       show_stamp: draft.showStamp,
+      show_signature: draft.showSignature,
+      manual_item: {
+        enabled: draft.manualItem.enabled,
+        title: draft.manualItem.title,
+        description: draft.manualItem.description,
+        amount_rial: draft.manualItem.amountRial,
+      },
       created_at: now,
       updated_at: now,
     });
@@ -291,6 +338,11 @@ export function Proforma({
     specs,
     draftPrices,
     showStamp,
+    showSignature,
+    manualEnabled,
+    manualTitle,
+    manualDescription,
+    manualAmount,
   ]);
 
   useEffect(() => {
@@ -323,15 +375,35 @@ export function Proforma({
     () => quoteProformaAmounts(frozenQuote, p.coveringMaterial),
     [frozenQuote, p.coveringMaterial],
   );
-  const descriptionFor = (row: (typeof amounts.rows)[number]) => {
+  const manualAmountRial = Math.max(
+    0,
+    Math.round(Number(normalizeDateDigits(manualAmount).replace(/[^\d]/g, "")) || 0),
+  );
+  const manualRows: InvoiceRow[] =
+    manualEnabled && manualAmountRial > 0
+      ? [
+          {
+            id: MANUAL_ROW_ID,
+            title: manualTitle.trim() || "آیتم دستی",
+            description: manualDescription.trim(),
+            rate: 0,
+            amount: manualAmountRial,
+          },
+        ]
+      : [];
+  const invoiceRows: InvoiceRow[] = [...amounts.rows, ...manualRows];
+  const grandTotal = amounts.total + (manualRows[0]?.amount ?? 0);
+  const hasInvoiceContent = frozenQuote.groups.length > 0 || manualRows.length > 0;
+  const descriptionFor = (row: InvoiceRow) => {
+    if (row.id === MANUAL_ROW_ID) return row.description;
     const edited = descriptions[row.id];
     return edited?.source === row.description ? edited.value : row.description;
   };
   const incomplete = frozenQuote.missing.length > 0 || frozenQuote.issues.length > 0;
-  const draft = incomplete || amounts.total <= 0;
+  const draft = incomplete || grandTotal <= 0;
   const ready =
     amounts.squareMetres > 0 &&
-    frozenQuote.groups.length > 0 &&
+    hasInvoiceContent &&
     customer.trim().length > 0 &&
     number.trim().length > 0;
 
@@ -372,6 +444,11 @@ export function Proforma({
       setDescriptions({});
       setConditions([...companyConditions]);
       setShowStamp(true);
+      setShowSignature(true);
+      setManualEnabled(false);
+      setManualTitle("");
+      setManualDescription("");
+      setManualAmount("");
       setDraftStatus("پیش‌فاکتور جدید ساخته شد");
     }
     setDraftBusy(false);
@@ -402,7 +479,7 @@ export function Proforma({
           customer: customer.trim(),
           number: number.trim(),
           date: date.trim(),
-          totalRial: amounts.total,
+          totalRial: grandTotal,
           squareMetres: amounts.squareMetres,
         },
         p,
@@ -463,18 +540,24 @@ export function Proforma({
         </tr>
       </thead>
       <tbody>
-        {amounts.rows.slice(start, end).map((row) => (
+        {invoiceRows.slice(start, end).map((row) => (
           <tr key={row.id}>
             <td>{row.title}</td>
             <td className="invoice-description whitespace-pre-wrap">{descriptionFor(row)}</td>
-            <td>{fa(amounts.squareMetres, 1)}</td>
+            <td>{row.id === MANUAL_ROW_ID ? "—" : fa(amounts.squareMetres, 1)}</td>
             <td>
-              متر مربع
-              <br />
-              (m²)
+              {row.id === MANUAL_ROW_ID ? (
+                "—"
+              ) : (
+                <>
+                  متر مربع
+                  <br />
+                  (m²)
+                </>
+              )}
             </td>
             <td>{row.rate ? fa(row.rate) : "—"}</td>
-            <td>{row.rate ? fa(row.amount) : "—"}</td>
+            <td>{row.amount ? fa(row.amount) : "—"}</td>
           </tr>
         ))}
         {showTotal && (
@@ -483,7 +566,7 @@ export function Proforma({
             <td>{fa(amounts.squareMetres, 1)}</td>
             <td>متر مربع</td>
             <td>{fa(amounts.unitTotal)}</td>
-            <td data-testid="invoice-total">{fa(amounts.total)}</td>
+            <td data-testid="invoice-total">{fa(grandTotal)}</td>
           </tr>
         )}
       </tbody>
@@ -586,15 +669,68 @@ export function Proforma({
               onChange={(event) => setPayment(event.target.value)}
             />
           </label>
+          <div className="grid gap-2 sm:col-span-2 sm:grid-cols-2">
+            <label className="flex items-center gap-2 rounded-md border border-input bg-background px-3 py-2 text-sm">
+              <input
+                type="checkbox"
+                className="size-4 accent-primary"
+                checked={showStamp}
+                onChange={(event) => setShowStamp(event.target.checked)}
+              />
+              <span>نمایش مهر شرکت روی پیش‌فاکتور</span>
+            </label>
+            <label className="flex items-center gap-2 rounded-md border border-input bg-background px-3 py-2 text-sm">
+              <input
+                type="checkbox"
+                className="size-4 accent-primary"
+                checked={showSignature}
+                onChange={(event) => setShowSignature(event.target.checked)}
+              />
+              <span>نمایش امضا روی پیش‌فاکتور</span>
+            </label>
+          </div>
           <label className="flex items-center gap-2 self-end rounded-md border border-input bg-background px-3 py-2 text-sm sm:col-span-2">
             <input
               type="checkbox"
               className="size-4 accent-primary"
-              checked={showStamp}
-              onChange={(event) => setShowStamp(event.target.checked)}
+              checked={manualEnabled}
+              onChange={(event) => setManualEnabled(event.target.checked)}
             />
-            <span>نمایش مهر و امضای واقعی روی پیش‌فاکتور</span>
+            <span>افزودن آیتم دستی به پیش‌فاکتور</span>
           </label>
+          {manualEnabled && (
+            <div className="grid gap-3 rounded-md border border-input bg-background p-3 sm:col-span-2 sm:grid-cols-2">
+              <label className="space-y-1 text-sm">
+                <span>عنوان آیتم دستی</span>
+                <input
+                  className="w-full rounded-md border border-input bg-card px-3 py-2"
+                  value={manualTitle}
+                  placeholder="مثلا حمل و نقل یا تجهیزات اضافه"
+                  onChange={(event) => setManualTitle(event.target.value)}
+                />
+              </label>
+              <label className="space-y-1 text-sm">
+                <span>مبلغ دستی (ریال)</span>
+                <input
+                  className="w-full rounded-md border border-input bg-card px-3 py-2 tabular-nums"
+                  inputMode="numeric"
+                  dir="ltr"
+                  value={manualAmount}
+                  placeholder="مبلغ به ریال"
+                  onChange={(event) => setManualAmount(event.target.value)}
+                />
+              </label>
+              <label className="space-y-1 text-sm sm:col-span-2">
+                <span>توضیحات آیتم دستی (اختیاری)</span>
+                <textarea
+                  rows={2}
+                  className="w-full rounded-md border border-input bg-card p-3"
+                  value={manualDescription}
+                  onChange={(event) => setManualDescription(event.target.value)}
+                />
+              </label>
+            </div>
+          )}
         </div>
         <p className="text-xs text-muted-foreground">
           شمارهٔ پیش‌فاکتور خودکار از سرور گرفته می‌شود و بین همهٔ حساب‌ها یکتا است. تا وقتی دکمهٔ
@@ -618,8 +754,8 @@ export function Proforma({
           <p className="text-sm text-destructive" role="status">
             {amounts.squareMetres <= 0
               ? "برای تهیهٔ پیش‌نویس، ابعاد معتبر وارد کنید."
-              : frozenQuote.groups.length === 0
-                ? "برای تهیهٔ پیش‌نویس، دست‌کم یک گروه کالا انتخاب کنید."
+              : !hasInvoiceContent
+                ? "برای تهیهٔ پیش‌نویس، دست‌کم یک گروه کالا انتخاب کنید یا یک آیتم دستی با مبلغ اضافه کنید."
                 : !customer.trim()
                   ? "نام کارفرما را وارد کنید."
                   : draftLoading
@@ -799,15 +935,10 @@ export function Proforma({
                   <p className="invoice-payment">
                     محدوده پروژه: {formatProjectArea(projectLocation)}
                   </p>
-                  {draft && (
-                    <p className="text-center font-bold">
-                      پیش‌نویس — نیازمند تکمیل قیمت‌ها یا بررسی متره؛ فاقد تأیید نهایی
-                    </p>
-                  )}
-                  {renderTable(0, 1, amounts.rows.length <= 1)}
+                  {renderTable(0, 1, invoiceRows.length <= 1)}
                 </>
               ) : page === 1 ? (
-                renderTable(1, amounts.rows.length, true)
+                renderTable(1, invoiceRows.length, true)
               ) : (
                 <>
                   <ul className="invoice-conditions">
@@ -826,18 +957,22 @@ export function Proforma({
                     )}
                     <div className="invoice-signature">
                       <p>با تشکر: شهاب الدین آهوئی</p>
-                      {showStamp && (
+                      {(showStamp || showSignature) && (
                         <div className="invoice-mark">
-                          <img
-                            className="invoice-mark-stamp"
-                            src={stamp.url}
-                            alt="مهر شرکت کیان‌کشت یاران توس"
-                          />
-                          <img
-                            className="invoice-mark-sign"
-                            src={signature.url}
-                            alt="امضای شهاب الدین آهوئی"
-                          />
+                          {showStamp && (
+                            <img
+                              className="invoice-mark-stamp"
+                              src={stamp.url}
+                              alt="مهر شرکت کیان‌کشت یاران توس"
+                            />
+                          )}
+                          {showSignature && (
+                            <img
+                              className="invoice-mark-sign"
+                              src={signature.url}
+                              alt="امضای شهاب الدین آهوئی"
+                            />
+                          )}
                         </div>
                       )}
                     </div>

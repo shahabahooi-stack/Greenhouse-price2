@@ -17,6 +17,13 @@ export type ProformaSpecs = {
 
 export type ProformaDescription = { source: string; value: string };
 
+export type ProformaManualItem = {
+  enabled: boolean;
+  title: string;
+  description: string;
+  amountRial: number;
+};
+
 export type ProformaDraft = {
   id: string;
   number: string;
@@ -28,8 +35,12 @@ export type ProformaDraft = {
   specs: ProformaSpecs | null;
   /** عکس لحظه‌ای قیمت‌های ثبت‌شده هنگام ساخت پیش‌فاکتور تا تغییر بعدی قیمت شرکت روی آن اثر نگذارد. */
   prices: Record<string, number> | null;
-  /** نمایش مهر و امضای واقعی روی صفحهٔ پیش‌فاکتور. */
+  /** نمایش مهر واقعی روی صفحهٔ پیش‌فاکتور. */
   showStamp: boolean;
+  /** نمایش امضا روی صفحهٔ پیش‌فاکتور. */
+  showSignature: boolean;
+  /** آیتم دستی اختیاری با مبلغ ورودی کاربر. */
+  manualItem: ProformaManualItem;
   created_at?: string | undefined;
   updated_at?: string | undefined;
   user_id?: string | undefined;
@@ -58,6 +69,31 @@ function descriptionMap(raw: unknown): Record<string, ProformaDescription> {
   return result;
 }
 
+function manualItemFromRaw(raw: unknown): ProformaManualItem {
+  if (!raw || typeof raw !== "object") {
+    return { enabled: false, title: "", description: "", amountRial: 0 };
+  }
+  const entry = raw as {
+    enabled?: unknown;
+    title?: unknown;
+    description?: unknown;
+    amount_rial?: unknown;
+    amountRial?: unknown;
+  };
+  const amount =
+    typeof entry.amount_rial === "number" && Number.isFinite(entry.amount_rial)
+      ? entry.amount_rial
+      : typeof entry.amountRial === "number" && Number.isFinite(entry.amountRial)
+        ? entry.amountRial
+        : 0;
+  return {
+    enabled: entry.enabled === true,
+    title: typeof entry.title === "string" ? entry.title : "",
+    description: typeof entry.description === "string" ? entry.description : "",
+    amountRial: Math.max(0, Math.round(amount)),
+  };
+}
+
 /** ردیف جدول `proforma_drafts` را به شکل امن به پیش‌فاکتور تبدیل می‌کند. */
 export function draftFromRow(raw: Record<string, unknown>): ProformaDraft {
   return {
@@ -73,6 +109,13 @@ export function draftFromRow(raw: Record<string, unknown>): ProformaDraft {
     specs: raw.specs && typeof raw.specs === "object" ? (raw.specs as ProformaSpecs) : null,
     prices: priceMap(raw.prices),
     showStamp: typeof raw.show_stamp === "boolean" ? raw.show_stamp : true,
+    showSignature:
+      typeof raw.show_signature === "boolean"
+        ? raw.show_signature
+        : typeof raw.show_stamp === "boolean"
+          ? raw.show_stamp
+          : true,
+    manualItem: manualItemFromRaw(raw.manual_item),
     created_at: typeof raw.created_at === "string" ? raw.created_at : undefined,
     updated_at: typeof raw.updated_at === "string" ? raw.updated_at : undefined,
     user_id: typeof raw.user_id === "string" ? raw.user_id : undefined,
