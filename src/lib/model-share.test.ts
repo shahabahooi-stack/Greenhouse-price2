@@ -38,6 +38,18 @@ describe("3D model sharing link", () => {
     ).toEqual(parsed);
   });
 
+  it("adds the proforma access token without changing model dimensions", () => {
+    const url = new URL(
+      createModelShareUrl("https://greenhouse.example", inputs, 1.5, "draft-token-123"),
+    );
+    expect(url.searchParams.get("tk")).toBe("draft-token-123");
+    expect(parseModelShareSearch(Object.fromEntries(url.searchParams))).toEqual({
+      valid: true,
+      inputs,
+      slope: 1.5,
+    });
+  });
+
   it("rejects missing, invalid and excessive model dimensions", () => {
     expect(parseModelShareSearch({})).toEqual({ valid: false });
     const url = new URL(createModelShareUrl("https://greenhouse.example", inputs));

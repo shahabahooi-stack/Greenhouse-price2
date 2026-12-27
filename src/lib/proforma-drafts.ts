@@ -28,6 +28,8 @@ export type ProformaDraft = {
   id: string;
   number: string;
   customer: string;
+  /** شماره موبایل کارفرما برای ورود او به نمای سه‌بعدی. */
+  customerMobile: string;
   date: string;
   payment: string;
   conditions: string[];
@@ -100,6 +102,12 @@ export function draftFromRow(raw: Record<string, unknown>): ProformaDraft {
     id: typeof raw.id === "string" ? raw.id : "",
     number: typeof raw.number === "string" ? raw.number : "",
     customer: typeof raw.customer === "string" ? raw.customer : "",
+    customerMobile:
+      typeof raw.customer_mobile === "string"
+        ? raw.customer_mobile
+        : typeof raw.customerMobile === "string"
+          ? raw.customerMobile
+          : "",
     date: typeof raw.date === "string" ? raw.date : "",
     payment: typeof raw.payment === "string" ? raw.payment : "نقد",
     conditions: Array.isArray(raw.conditions)

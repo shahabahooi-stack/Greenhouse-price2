@@ -16,6 +16,7 @@ import { Route as ApiAiReviewRouteImport } from './routes/api.ai-review'
 import { Route as ApiDbRouteImport } from './routes/api.db'
 import { Route as ApiFilesRouteImport } from './routes/api.files'
 import { Route as ApiLoginRouteImport } from './routes/api.login'
+import { Route as ApiModelAccessRouteImport } from './routes/api.model-access'
 import { Route as ApiProjectLocationRouteImport } from './routes/api.project-location'
 import { Route as ApiRpcRouteImport } from './routes/api.rpc'
 import { Route as ApiSessionRouteImport } from './routes/api.session'
@@ -57,6 +58,11 @@ const ApiFilesRoute = ApiFilesRouteImport.update({
 const ApiLoginRoute = ApiLoginRouteImport.update({
   id: '/api/login',
   path: '/api/login',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiModelAccessRoute = ApiModelAccessRouteImport.update({
+  id: '/api/model-access',
+  path: '/api/model-access',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ApiProjectLocationRoute = ApiProjectLocationRouteImport.update({
@@ -103,6 +109,7 @@ export interface FileRoutesByFullPath {
   '/api/db': typeof ApiDbRoute
   '/api/files': typeof ApiFilesRoute
   '/api/login': typeof ApiLoginRoute
+  '/api/model-access': typeof ApiModelAccessRoute
   '/api/project-location': typeof ApiProjectLocationRoute
   '/api/rpc': typeof ApiRpcRoute
   '/api/session': typeof ApiSessionRoute
@@ -119,6 +126,7 @@ export interface FileRoutesByTo {
   '/api/db': typeof ApiDbRoute
   '/api/files': typeof ApiFilesRoute
   '/api/login': typeof ApiLoginRoute
+  '/api/model-access': typeof ApiModelAccessRoute
   '/api/project-location': typeof ApiProjectLocationRoute
   '/api/rpc': typeof ApiRpcRoute
   '/api/session': typeof ApiSessionRoute
@@ -136,6 +144,7 @@ export interface FileRoutesById {
   '/api/db': typeof ApiDbRoute
   '/api/files': typeof ApiFilesRoute
   '/api/login': typeof ApiLoginRoute
+  '/api/model-access': typeof ApiModelAccessRoute
   '/api/project-location': typeof ApiProjectLocationRoute
   '/api/rpc': typeof ApiRpcRoute
   '/api/session': typeof ApiSessionRoute
@@ -154,6 +163,7 @@ export interface FileRouteTypes {
     | '/api/db'
     | '/api/files'
     | '/api/login'
+    | '/api/model-access'
     | '/api/project-location'
     | '/api/rpc'
     | '/api/session'
@@ -170,6 +180,7 @@ export interface FileRouteTypes {
     | '/api/db'
     | '/api/files'
     | '/api/login'
+    | '/api/model-access'
     | '/api/project-location'
     | '/api/rpc'
     | '/api/session'
@@ -186,6 +197,7 @@ export interface FileRouteTypes {
     | '/api/db'
     | '/api/files'
     | '/api/login'
+    | '/api/model-access'
     | '/api/project-location'
     | '/api/rpc'
     | '/api/session'
@@ -203,6 +215,7 @@ export interface RootRouteChildren {
   ApiDbRoute: typeof ApiDbRoute
   ApiFilesRoute: typeof ApiFilesRoute
   ApiLoginRoute: typeof ApiLoginRoute
+  ApiModelAccessRoute: typeof ApiModelAccessRoute
   ApiProjectLocationRoute: typeof ApiProjectLocationRoute
   ApiRpcRoute: typeof ApiRpcRoute
   ApiSessionRoute: typeof ApiSessionRoute
@@ -261,6 +274,13 @@ declare module '@tanstack/react-router' {
       path: '/api/login'
       fullPath: '/api/login'
       preLoaderRoute: typeof ApiLoginRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/model-access': {
+      id: '/api/model-access'
+      path: '/api/model-access'
+      fullPath: '/api/model-access'
+      preLoaderRoute: typeof ApiModelAccessRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/api/project-location': {
@@ -323,6 +343,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiDbRoute: ApiDbRoute,
   ApiFilesRoute: ApiFilesRoute,
   ApiLoginRoute: ApiLoginRoute,
+  ApiModelAccessRoute: ApiModelAccessRoute,
   ApiProjectLocationRoute: ApiProjectLocationRoute,
   ApiRpcRoute: ApiRpcRoute,
   ApiSessionRoute: ApiSessionRoute,

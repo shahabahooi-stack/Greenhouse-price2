@@ -36,7 +36,12 @@ const searchSchema = z.object({
 
 export type ParsedModelShare = { valid: true; inputs: Inputs; slope: number } | { valid: false };
 
-export function createModelShareUrl(origin: string, inputs: Inputs, slope = DEFAULT_GUTTER_SLOPE) {
+export function createModelShareUrl(
+  origin: string,
+  inputs: Inputs,
+  slope = DEFAULT_GUTTER_SLOPE,
+  accessToken?: string,
+) {
   const url = new URL("/model", origin);
   const params = url.searchParams;
   params.set("n", String(inputs.spans));
@@ -55,6 +60,7 @@ export function createModelShareUrl(origin: string, inputs: Inputs, slope = DEFA
   params.set("r", inputs.reverseCorridor ? "y" : "n");
   params.set("cw", String(inputs.corridorWidth ?? DEFAULT_CORRIDOR_WIDTH));
   params.set("sl", String(slope));
+  if (accessToken) params.set("tk", accessToken);
   if (!parseModelShareSearch(Object.fromEntries(params)).valid) {
     throw new RangeError(
       "These dimensions are outside the supported range for a shareable 3D model.",

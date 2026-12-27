@@ -85,9 +85,7 @@ export const Route = createRootRouteWithContext<{
 }>()({
   ssr: false,
   beforeLoad: async ({ location }) => {
-    const publicPaths = [
-      "/login",
-    ];
+    const publicPaths = ["/login", "/model"];
     if (publicPaths.includes(location.pathname) || location.pathname.startsWith("/api/")) {
       return { portalAuth: null };
     }

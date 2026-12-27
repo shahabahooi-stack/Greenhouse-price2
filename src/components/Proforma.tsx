@@ -17,6 +17,7 @@ import { companyConditions } from "@/lib/proforma-content";
 import { sentProformaDraft, type SentProformaDraft } from "@/lib/sent-proformas";
 import { formatProjectArea, type ProjectLocation } from "@/lib/site-location";
 import { createModelShareUrl } from "@/lib/model-share";
+import { normalizeMobile } from "@/lib/model-access";
 import { formatPersianDate, normalizeDateDigits, todayIsoDate } from "@/lib/erp-operations";
 import { supabase } from "@/integrations/store/client";
 import { usePortalAuth } from "@/components/portal/auth-context";
@@ -44,6 +45,7 @@ type InvoiceRow = { id: string; title: string; description: string; rate: number
 
 type DraftSnapshot = {
   customer: string;
+  customer_mobile: string;
   number: string;
   date: string;
   payment: string;
@@ -90,6 +92,7 @@ export function Proforma({
 }) {
   const auth = usePortalAuth();
   const [customer, setCustomer] = useState("");
+  const [mobile, setMobile] = useState("");
   const [number, setNumber] = useState("");
   const [date, setDate] = useState(todayIsoDate);
   const [payment, setPayment] = useState("نقد");
@@ -119,8 +122,10 @@ export function Proforma({
   const saveTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
   const latestDraft = useRef<{ id: string; snapshot: DraftSnapshot } | null>(null);
 
+  const normalizedMobile = normalizeMobile(mobile);
   const snapshot: DraftSnapshot = {
     customer,
+    customer_mobile: normalizedMobile,
     number,
     date,
     payment,
@@ -160,6 +165,7 @@ export function Proforma({
           ? {
               ...draft,
               ...next,
+              customerMobile: next.customer_mobile,
               showStamp: next.show_stamp,
               showSignature: next.show_signature,
               manualItem: {
@@ -177,6 +183,7 @@ export function Proforma({
   const applyDraft = (draft: ProformaDraft, options?: { applySpecs?: boolean }) => {
     setDraftId(draft.id);
     setCustomer(draft.customer);
+    setMobile(draft.customerMobile);
     setNumber(draft.number);
     setDate(draft.date || todayIsoDate());
     setPayment(draft.payment || "نقد");
@@ -219,6 +226,7 @@ export function Proforma({
       id,
       number: allocated.trim(),
       customer: "",
+      customerMobile: "",
       date: todayIsoDate(),
       payment: "نقد",
       conditions: [...companyConditions],
@@ -236,6 +244,7 @@ export function Proforma({
       id: draft.id,
       number: draft.number,
       customer: draft.customer,
+      customer_mobile: draft.customerMobile,
       date: draft.date,
       payment: draft.payment,
       conditions: draft.conditions,
@@ -330,6 +339,7 @@ export function Proforma({
     draftLoading,
     draftId,
     customer,
+    mobile,
     number,
     date,
     payment,
@@ -347,14 +357,16 @@ export function Proforma({
 
   useEffect(() => {
     try {
-      setModelUrl(createModelShareUrl(window.location.origin, p, gutterSlope));
+      // توکن دسترسی همان شناسهٔ پیش‌فاکتور است؛ کارفرما با شماره موبایل همین پیش‌فاکتور وارد می‌شود.
+      const token = draftId && normalizedMobile ? draftId : undefined;
+      setModelUrl(createModelShareUrl(window.location.origin, p, gutterSlope, token));
       setShareStatus("");
     } catch (cause) {
       console.error("Unable to create a shareable 3D model link.", cause);
       setModelUrl("");
       setShareStatus("ابعاد این پروژه خارج از محدودهٔ امن نمایش آنلاین سه‌بعدی است.");
     }
-  }, [p, gutterSlope]);
+  }, [p, gutterSlope, draftId, normalizedMobile]);
 
   // مبلغ پیش‌فاکتور از قیمت‌های تثبیت‌شدهٔ همان پیش‌فاکتور حساب می‌شود، نه قیمت‌های
   // جاری شرکت؛ بنابراین تغییر بعدی قیمت‌ها مبلغ پیش‌فاکتورهای قبلی را عوض نمی‌کند.
@@ -438,6 +450,7 @@ export function Proforma({
     if (created) {
       setDraftId(created.id);
       setCustomer("");
+      setMobile("");
       setNumber(created.number);
       setDate(created.date);
       setPayment("نقد");
@@ -648,6 +661,22 @@ export function Proforma({
             />
           </label>
           <label className="space-y-1 text-sm">
+            <span>شماره موبایل کارفرما (برای ورود به نمای سه‌بعدی)</span>
+            <input
+              className="w-full rounded-md border border-input bg-background px-3 py-2 tabular-nums"
+              inputMode="tel"
+              dir="ltr"
+              value={mobile}
+              placeholder="09xxxxxxxxx"
+              onChange={(event) => setMobile(event.target.value)}
+            />
+            {mobile.trim() && !normalizedMobile && (
+              <span className="block text-xs text-destructive">
+                شماره موبایل باید ۱۱ رقم و با ۰۹ شروع شود.
+              </span>
+            )}
+          </label>
+          <label className="space-y-1 text-sm">
             <span>شماره پیش‌فاکتور (خودکار)</span>
             <input
               className="w-full rounded-md border border-input bg-background px-3 py-2 font-semibold"
@@ -782,8 +811,14 @@ export function Proforma({
           <div className="min-w-0 flex-1 space-y-2">
             <h3 className="font-semibold">نمای سه‌بعدی قابل‌مشاهده با موبایل</h3>
             <p className="text-xs text-muted-foreground">
-              لینک یا QR را برای کارفرما بفرستید؛ مدل در مرورگر باز می‌شود و نصب برنامه لازم نیست.
+              لینک یا QR را برای کارفرما بفرستید؛ کارفرما با واردکردن شماره موبایلی که در فرم بالا
+              ثبت شده مدل را در مرورگر می‌بیند و نصب برنامه لازم نیست.
             </p>
+            {!normalizedMobile && (
+              <p className="text-xs font-semibold text-amber-700">
+                برای فعال‌شدن دسترسی کارفرما، شماره موبایل کارفرما را در فرم بالا وارد کنید.
+              </p>
+            )}
             {modelUrl && (
               <a
                 className="block break-all text-xs text-primary underline"
@@ -894,7 +929,10 @@ export function Proforma({
                   <h3 className="invoice-title">
                     پیشنهاد قیمت سازه {p.structure === "spanish" ? "گاتیک اسپانیا" : "ایرانی"}
                   </h3>
-                  <div className="invoice-customer">نام کارفرما: {customer || "—"}</div>
+                  <div className="invoice-customer">
+                    نام کارفرما: {customer || "—"}
+                    {normalizedMobile ? ` · موبایل: ${normalizedMobile}` : ""}
+                  </div>
                   <table className="invoice-specs">
                     <thead>
                       <tr>
@@ -953,6 +991,7 @@ export function Proforma({
                       <div className="invoice-model-qr">
                         <QRCodeSVG value={modelUrl} size={140} level="M" marginSize={2} />
                         <p>مشاهدهٔ مدل سه‌بعدی گلخانه با دوربین موبایل</p>
+                        <p>ورود با شماره موبایل ثبت‌شده روی پیش‌فاکتور</p>
                       </div>
                     )}
                     <div className="invoice-signature">
