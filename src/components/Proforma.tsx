@@ -141,7 +141,7 @@ export function Proforma({
     );
   };
 
-  const applyDraft = (draft: ProformaDraft) => {
+  const applyDraft = (draft: ProformaDraft, options?: { applySpecs?: boolean }) => {
     setDraftId(draft.id);
     setCustomer(draft.customer);
     setNumber(draft.number);
@@ -153,7 +153,9 @@ export function Proforma({
     // که عکس قیمت ندارند، یک‌بار با قیمت‌های جاری شرکت تثبیت می‌شوند.
     setDraftPrices(draft.prices ?? { ...prices });
     setShowStamp(draft.showStamp);
-    if (draft.specs) onApplySpecs(draft.specs);
+    // بازیابی خودکار هنگام باز شدن تب پیش‌فاکتور نباید مشخصات فعلی صفحهٔ محاسبات را
+    // با عکس قدیمی همان پیش‌فاکتور عوض کند؛ فقط انتخاب صریح یک پیش‌فاکتور آن را بازیابی می‌کند.
+    if (draft.specs && options?.applySpecs !== false) onApplySpecs(draft.specs);
     setDraftStatus("بازیابی شد از سرور");
   };
 
@@ -243,7 +245,7 @@ export function Proforma({
       setDraftLoading(false);
       const latest = rows[0];
       if (latest) {
-        applyDraft(latest);
+        applyDraft(latest, { applySpecs: false });
         return;
       }
       const created = await createDraft();

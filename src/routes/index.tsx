@@ -568,6 +568,8 @@ function CalculatorWorkspace({ initialTab = "calc" }: { initialTab?: "calc" | "p
         if (!active) return;
         if (error) {
           console.error("Unable to load calculator specs from the server.", error);
+          // وقتی خواندن از سرور انجام نشد، ذخیرهٔ خودکار هم فعال نمی‌شود تا مقادیر
+          // پیش‌فرض جای مشخصات ذخیره‌شده روی سرور را نگیرد.
           return;
         }
         const row = Array.isArray(data) ? data[0] : data;
@@ -580,8 +582,9 @@ function CalculatorWorkspace({ initialTab = "calc" }: { initialTab?: "calc" | "p
           setSkylightPattern(saved.skylightPattern);
           setCalculationShown(saved.calculationShown);
         }
-      } finally {
         if (active) setSpecsLoaded(true);
+      } catch (cause) {
+        console.error("Unable to load calculator specs from the server.", cause);
       }
     })();
     return () => {
@@ -612,9 +615,15 @@ function CalculatorWorkspace({ initialTab = "calc" }: { initialTab?: "calc" | "p
     const state: CalculatorSpecsState = { specs: proformaSpecs, skylightPattern, calculationShown };
     latestSpecs.current = { userId, state };
     const timer = setTimeout(() => {
-      latestSpecs.current = null;
       void saveSpecsRow(userId, state).then(({ error }) => {
-        if (error) console.error("Unable to save calculator specs on the server.", error);
+        if (error) {
+          console.error("Unable to save calculator specs on the server.", error);
+          return;
+        }
+        // تا وقتی ذخیره کامل نشده، آخرین تغییر برای ارسال هنگام خروج نگه داشته می‌شود.
+        if (latestSpecs.current?.userId === userId && latestSpecs.current.state === state) {
+          latestSpecs.current = null;
+        }
       });
     }, 500);
     return () => clearTimeout(timer);
