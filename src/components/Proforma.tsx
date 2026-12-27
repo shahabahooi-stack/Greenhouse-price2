@@ -80,6 +80,7 @@ export function Proforma({
   onApplySpecs,
   onMarkSent,
   newProformaSignal = 0,
+  onNewProformaSignalConsumed,
 }: {
   p: Inputs;
   prices: Record<string, number>;
@@ -91,6 +92,7 @@ export function Proforma({
   onApplySpecs: (specs: ProformaSpecs) => void;
   onMarkSent: (record: SentProformaDraft) => Promise<string | null>;
   newProformaSignal?: number;
+  onNewProformaSignalConsumed?: () => void;
 }) {
   const auth = usePortalAuth();
   const [customer, setCustomer] = useState("");
@@ -182,7 +184,10 @@ export function Proforma({
     );
   };
 
-  const applyDraft = (draft: ProformaDraft, options?: { applySpecs?: boolean }) => {
+  const applyDraft = (
+    draft: ProformaDraft,
+    options?: { applySpecs?: boolean; useCurrentPrices?: boolean },
+  ) => {
     setDraftId(draft.id);
     setCustomer(draft.customer);
     setMobile(draft.customerMobile);
@@ -191,9 +196,13 @@ export function Proforma({
     setPayment(draft.payment || "نقد");
     setDescriptions(draft.descriptions ?? {});
     setConditions(draft.conditions.length ? draft.conditions : [...companyConditions]);
-    // قیمت‌های ذخیره‌شدهٔ همین پیش‌فاکتور مبنا می‌مانند؛ فقط پیش‌فاکتورهای قدیمی
-    // که عکس قیمت ندارند، یک‌بار با قیمت‌های جاری شرکت تثبیت می‌شوند.
-    setDraftPrices(draft.prices ?? { ...prices });
+    // پیش‌فاکتور فعال باید تغییرات جاری (ابعاد/قیمت) را بگیرد؛ پیش‌فاکتور قدیمی که
+    // کاربر خودش از فهرست باز می‌کند، عکس قیمت خودش را نگه می‌دارد.
+    setDraftPrices(
+      options?.useCurrentPrices
+        ? { ...prices }
+        : (draft.prices ?? { ...prices }),
+    );
     setShowStamp(draft.showStamp);
     setShowSignature(draft.showSignature);
     setManualEnabled(draft.manualItem.enabled);
@@ -303,7 +312,8 @@ export function Proforma({
       setDraftLoading(false);
       const latest = rows[0];
       if (latest) {
-        applyDraft(latest, { applySpecs: false });
+        // پیش‌فاکتور فعال باید تغییرات جاری صفحهٔ محاسبات را بگیرد، نه عکس قیمت قدیمی.
+        applyDraft(latest, { applySpecs: false, useCurrentPrices: true });
         return;
       }
       const created = await createDraft();
@@ -471,16 +481,18 @@ export function Proforma({
     setDraftBusy(false);
   };
 
-  // دکمهٔ «کنار گذاشتن پیش‌فاکتور قبلی» در تب محاسبه: پیش‌فاکتور تازه با ابعاد و
-  // قیمت‌های جاری ساخته می‌شود تا مقادیر پیش‌فاکتور قبلی روی کار جدید نیاید.
+  // دکمهٔ تب محاسبه: قیمت‌های این همان پیش‌فاکتور با نرخ‌های جاری هم‌تراز می‌شود.
+  // شمارهٔ پیش‌فاکتور عوض نمی‌شود؛ پیش‌فاکتور جدید فقط با دکمهٔ «پیش‌فاکتور جدید» ساخته می‌شود.
   const handledNewSignal = useRef(0);
   useEffect(() => {
     if (!newProformaSignal || newProformaSignal === handledNewSignal.current) return;
-    if (draftLoading || draftBusy || !auth?.userId || !pricesReady) return;
+    if (draftLoading || !draftId || !pricesReady) return;
     handledNewSignal.current = newProformaSignal;
-    void startNewProforma();
+    setDraftPrices({ ...prices });
+    setDraftStatus("قیمت‌ها با نرخ‌های جاری این پیش‌فاکتور هم‌تراز شد");
+    onNewProformaSignalConsumed?.();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [newProformaSignal, draftLoading, draftBusy, auth?.userId, pricesReady]);
+  }, [newProformaSignal, draftLoading, draftId, pricesReady]);
 
   const openDraft = async (id: string) => {
     if (!id || id === draftId) return;

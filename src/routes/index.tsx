@@ -1063,6 +1063,7 @@ function CalculatorWorkspace({ initialTab = "calc" }: { initialTab?: "calc" | "p
                 onApplySpecs={applyProformaSpecs}
                 onMarkSent={markProformaAsSent}
                 newProformaSignal={newProformaSignal}
+                onNewProformaSignalConsumed={() => setNewProformaSignal(0)}
               />
             </>
           )}
@@ -1241,12 +1242,12 @@ function CalculatorWorkspace({ initialTab = "calc" }: { initialTab?: "calc" | "p
                   onClick={() => {
                     setNewProformaSignal((value) => value + 1);
                     setNewProformaNotice(
-                      "پیش‌فاکتور قبلی کنار گذاشته شد؛ پیش‌فاکتور تازه با همین ابعاد، مشخصات و قیمت‌های جاری ساخته می‌شود.",
+                      "قیمت‌های این پیش‌فاکتور با نرخ‌های جاری شرکت هم‌تراز شد؛ شمارهٔ پیش‌فاکتور تغییر نکرد.",
                     );
                   }}
                 >
                   <FileText className="size-4" />
-                  کنار گذاشتن پیش‌فاکتور قبلی و ساخت پیش‌فاکتور تازه
+                  هم‌تراز کردن قیمت این پیش‌فاکتور با نرخ‌های جاری
                 </Button>
                 {newProformaNotice && (
                   <p className="text-xs leading-6 text-muted-foreground" role="status">
