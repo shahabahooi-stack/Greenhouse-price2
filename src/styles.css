@@ -217,8 +217,12 @@
 .invoice-final-row { display: flex; align-items: flex-end; justify-content: space-between; gap: 20px; margin: 28px 32px 0; }
 .invoice-model-qr { display: flex; max-width: 180px; flex-direction: column; align-items: center; gap: 5px; text-align: center; font-size: 10px; line-height: 1.6; }
 .invoice-model-qr svg { background: white; padding: 4px; }
-.invoice-signature { margin: 0 0 0 auto; width: 250px; text-align: center; font-size: 14px; font-weight: 700; }
-.invoice-signature img { width: 160px; margin: 12px auto; }
+.invoice-signature { margin: 0; margin-inline-start: auto; width: 250px; text-align: left; direction: rtl; font-size: 14px; font-weight: 700; }
+.invoice-signature p { margin: 0; }
+.invoice-mark { position: relative; width: 230px; height: 155px; margin-top: 10px; direction: ltr; }
+.invoice-mark img { position: absolute; display: block; height: auto; }
+.invoice-mark-stamp { left: 78px; top: 0; width: 140px; }
+.invoice-mark-sign { left: 0; top: 58px; width: 175px; }
 @media (max-width: 850px) and (min-width: 601px) { .invoice-page { zoom: 0.72; } }
 @media (max-width: 600px) { .invoice-page { zoom: 0.46; } }
 @media (max-width: 390px) { .invoice-page { zoom: 0.40; } }

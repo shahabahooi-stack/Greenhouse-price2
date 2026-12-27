@@ -28,6 +28,8 @@ export type ProformaDraft = {
   specs: ProformaSpecs | null;
   /** عکس لحظه‌ای قیمت‌های ثبت‌شده هنگام ساخت پیش‌فاکتور تا تغییر بعدی قیمت شرکت روی آن اثر نگذارد. */
   prices: Record<string, number> | null;
+  /** نمایش مهر و امضای واقعی روی صفحهٔ پیش‌فاکتور. */
+  showStamp: boolean;
   created_at?: string | undefined;
   updated_at?: string | undefined;
   user_id?: string | undefined;
@@ -70,6 +72,7 @@ export function draftFromRow(raw: Record<string, unknown>): ProformaDraft {
     descriptions: descriptionMap(raw.descriptions),
     specs: raw.specs && typeof raw.specs === "object" ? (raw.specs as ProformaSpecs) : null,
     prices: priceMap(raw.prices),
+    showStamp: typeof raw.show_stamp === "boolean" ? raw.show_stamp : true,
     created_at: typeof raw.created_at === "string" ? raw.created_at : undefined,
     updated_at: typeof raw.updated_at === "string" ? raw.updated_at : undefined,
     user_id: typeof raw.user_id === "string" ? raw.user_id : undefined,

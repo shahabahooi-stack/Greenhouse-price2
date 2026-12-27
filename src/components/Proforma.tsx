@@ -30,6 +30,7 @@ import {
 import letterhead from "@/assets/proforma/letterhead.png.asset.json";
 import footer from "@/assets/proforma/footer.png.asset.json";
 import signature from "@/assets/proforma/signature.png.asset.json";
+import stamp from "@/assets/proforma/stamp.png.asset.json";
 import watermark from "@/assets/proforma/watermark.jpg.asset.json";
 import { Plan, Front } from "./GreenhouseDrawings";
 import { GreenhouseSide } from "./GreenhouseSide";
@@ -47,6 +48,7 @@ type DraftSnapshot = {
   descriptions: Record<string, ProformaDescription>;
   specs: ProformaSpecs;
   prices: Record<string, number> | null;
+  show_stamp: boolean;
 };
 
 async function saveDraftSilently(id: string, snapshot: DraftSnapshot) {
@@ -102,6 +104,7 @@ export function Proforma({
   const [draftStatus, setDraftStatus] = useState("");
   const [draftError, setDraftError] = useState("");
   const [draftPrices, setDraftPrices] = useState<Record<string, number> | null>(null);
+  const [showStamp, setShowStamp] = useState(true);
   const pages = useRef<HTMLDivElement>(null);
   const saveTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
   const latestDraft = useRef<{ id: string; snapshot: DraftSnapshot } | null>(null);
@@ -115,6 +118,7 @@ export function Proforma({
     descriptions,
     specs,
     prices: draftPrices,
+    show_stamp: showStamp,
   };
 
   const persistDraft = async (id: string, next: DraftSnapshot) => {
@@ -131,7 +135,9 @@ export function Proforma({
     setDraftError("");
     setDraftStatus("روی سرور ذخیره شد");
     setDrafts((previous) =>
-      previous.map((draft) => (draft.id === id ? { ...draft, ...next } : draft)),
+      previous.map((draft) =>
+        draft.id === id ? { ...draft, ...next, showStamp: next.show_stamp } : draft,
+      ),
     );
   };
 
@@ -146,6 +152,7 @@ export function Proforma({
     // قیمت‌های ذخیره‌شدهٔ همین پیش‌فاکتور مبنا می‌مانند؛ فقط پیش‌فاکتورهای قدیمی
     // که عکس قیمت ندارند، یک‌بار با قیمت‌های جاری شرکت تثبیت می‌شوند.
     setDraftPrices(draft.prices ?? { ...prices });
+    setShowStamp(draft.showStamp);
     if (draft.specs) onApplySpecs(draft.specs);
     setDraftStatus("بازیابی شد از سرور");
   };
@@ -178,6 +185,7 @@ export function Proforma({
       descriptions: {},
       specs,
       prices: frozenPrices,
+      showStamp: true,
       user_id: userId,
       created_at: now,
       updated_at: now,
@@ -192,6 +200,7 @@ export function Proforma({
       descriptions: draft.descriptions,
       specs: draft.specs,
       prices: draft.prices,
+      show_stamp: draft.showStamp,
       created_at: now,
       updated_at: now,
     });
@@ -279,6 +288,7 @@ export function Proforma({
     descriptions,
     specs,
     draftPrices,
+    showStamp,
   ]);
 
   useEffect(() => {
@@ -359,6 +369,7 @@ export function Proforma({
       setPayment("نقد");
       setDescriptions({});
       setConditions([...companyConditions]);
+      setShowStamp(true);
       setDraftStatus("پیش‌فاکتور جدید ساخته شد");
     }
     setDraftBusy(false);
@@ -572,6 +583,15 @@ export function Proforma({
               value={payment}
               onChange={(event) => setPayment(event.target.value)}
             />
+          </label>
+          <label className="flex items-center gap-2 self-end rounded-md border border-input bg-background px-3 py-2 text-sm sm:col-span-2">
+            <input
+              type="checkbox"
+              className="size-4 accent-primary"
+              checked={showStamp}
+              onChange={(event) => setShowStamp(event.target.checked)}
+            />
+            <span>نمایش مهر و امضای واقعی روی پیش‌فاکتور</span>
           </label>
         </div>
         <p className="text-xs text-muted-foreground">
@@ -804,7 +824,20 @@ export function Proforma({
                     )}
                     <div className="invoice-signature">
                       <p>با تشکر: شهاب الدین آهوئی</p>
-                      <img src={signature.url} alt="امضای شهاب الدین آهوئی" />
+                      {showStamp && (
+                        <div className="invoice-mark">
+                          <img
+                            className="invoice-mark-stamp"
+                            src={stamp.url}
+                            alt="مهر شرکت کیان‌کشت یاران توس"
+                          />
+                          <img
+                            className="invoice-mark-sign"
+                            src={signature.url}
+                            alt="امضای شهاب الدین آهوئی"
+                          />
+                        </div>
+                      )}
                     </div>
                   </div>
                 </>
