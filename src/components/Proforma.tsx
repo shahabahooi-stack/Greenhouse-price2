@@ -79,6 +79,7 @@ export function Proforma({
   specs,
   onApplySpecs,
   onMarkSent,
+  newProformaSignal = 0,
 }: {
   p: Inputs;
   prices: Record<string, number>;
@@ -89,6 +90,7 @@ export function Proforma({
   specs: ProformaSpecs;
   onApplySpecs: (specs: ProformaSpecs) => void;
   onMarkSent: (record: SentProformaDraft) => Promise<string | null>;
+  newProformaSignal?: number;
 }) {
   const auth = usePortalAuth();
   const [customer, setCustomer] = useState("");
@@ -449,6 +451,8 @@ export function Proforma({
     const created = await createDraft();
     if (created) {
       setDraftId(created.id);
+      // عکس قیمت باید از قیمت‌های جاری همین لحظه باشد، نه پیش‌فاکتور قبلی.
+      setDraftPrices(created.prices);
       setCustomer("");
       setMobile("");
       setNumber(created.number);
@@ -466,6 +470,17 @@ export function Proforma({
     }
     setDraftBusy(false);
   };
+
+  // دکمهٔ «کنار گذاشتن پیش‌فاکتور قبلی» در تب محاسبه: پیش‌فاکتور تازه با ابعاد و
+  // قیمت‌های جاری ساخته می‌شود تا مقادیر پیش‌فاکتور قبلی روی کار جدید نیاید.
+  const handledNewSignal = useRef(0);
+  useEffect(() => {
+    if (!newProformaSignal || newProformaSignal === handledNewSignal.current) return;
+    if (draftLoading || draftBusy || !auth?.userId || !pricesReady) return;
+    handledNewSignal.current = newProformaSignal;
+    void startNewProforma();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [newProformaSignal, draftLoading, draftBusy, auth?.userId, pricesReady]);
 
   const openDraft = async (id: string) => {
     if (!id || id === draftId) return;

@@ -292,6 +292,8 @@ function CalculatorWorkspace({ initialTab = "calc" }: { initialTab?: "calc" | "p
   const [tab, setTab] = useState<
     "calc" | "design" | "site" | "prices" | "purchase" | "invoice" | "sent" | "suppliers"
   >(initialTab);
+  const [newProformaSignal, setNewProformaSignal] = useState(0);
+  const [newProformaNotice, setNewProformaNotice] = useState("");
   const [sentProformas, setSentProformas] = useState<SentProforma[]>([]);
   const [sentProformaError, setSentProformaError] = useState("");
   const [logisticsSnapshotError, setLogisticsSnapshotError] = useState("");
@@ -1060,6 +1062,7 @@ function CalculatorWorkspace({ initialTab = "calc" }: { initialTab?: "calc" | "p
                 specs={proformaSpecs}
                 onApplySpecs={applyProformaSpecs}
                 onMarkSent={markProformaAsSent}
+                newProformaSignal={newProformaSignal}
               />
             </>
           )}
@@ -1228,6 +1231,26 @@ function CalculatorWorkspace({ initialTab = "calc" }: { initialTab?: "calc" | "p
                 {invalidDimensions && (
                   <p role="alert" className="text-sm text-destructive">
                     برای ادامه، خطاهای ابعاد مشخص‌شده را اصلاح کنید.
+                  </p>
+                )}
+                <Button
+                  type="button"
+                  variant="outline"
+                  className="w-full gap-2"
+                  disabled={invalidDimensions}
+                  onClick={() => {
+                    setNewProformaSignal((value) => value + 1);
+                    setNewProformaNotice(
+                      "پیش‌فاکتور قبلی کنار گذاشته شد؛ پیش‌فاکتور تازه با همین ابعاد، مشخصات و قیمت‌های جاری ساخته می‌شود.",
+                    );
+                  }}
+                >
+                  <FileText className="size-4" />
+                  کنار گذاشتن پیش‌فاکتور قبلی و ساخت پیش‌فاکتور تازه
+                </Button>
+                {newProformaNotice && (
+                  <p className="text-xs leading-6 text-muted-foreground" role="status">
+                    {newProformaNotice}
                   </p>
                 )}
                 <Button
