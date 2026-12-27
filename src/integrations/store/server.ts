@@ -433,6 +433,7 @@ const TABLES = new Set([
   "sales_invoices",
   "proforma_drafts",
   "sent_proformas",
+  "calculator_specs",
   "ai_review_gateway_state",
 ]);
 
@@ -461,6 +462,8 @@ const POLICIES: Record<string, Policy> = {
   // پیش‌نویس پیش‌فاکتور متره و پیش‌فاکتورهای ارسال‌شده: هر کاربر فقط ردیف‌های خودش را می‌بیند.
   proforma_drafts: { read: ALL_STAFF, write: ALL_STAFF },
   sent_proformas: { read: ALL_STAFF, write: ALL_STAFF },
+  // مشخصات ثبت‌شدهٔ صفحهٔ محاسبات: هر کاربر فقط ردیف خودش را دارد.
+  calculator_specs: { read: ALL_STAFF, write: ALL_STAFF },
   site_daily_logs: {
     read: ["admin", "sales", "engineering", "factory"],
     write: ["admin", "engineering", "factory"],
@@ -581,7 +584,8 @@ function buildWhere(table: string, filters: Filter[], userId: string, role: stri
     table === "personal_notes" ||
     table === "user_preferences" ||
     table === "proforma_drafts" ||
-    table === "sent_proformas"
+    table === "sent_proformas" ||
+    table === "calculator_specs"
   ) {
     // مالکیت ردیف‌های شخصی از سمت سرور تعیین می‌شود؛ حتی برای مدیر ارشد هم ردیف دیگری دیده نمی‌شود.
     clauses.push(`${jsonColumn("user_id")} = ?`);
@@ -870,11 +874,15 @@ export async function runQuery(
     request.table === "personal_notes" ||
     request.table === "user_preferences" ||
     request.table === "proforma_drafts" ||
-    request.table === "sent_proformas"
+    request.table === "sent_proformas" ||
+    request.table === "calculator_specs"
   ) {
     // هویت کاربر هرگز از بدنهٔ درخواست خوانده نمی‌شود؛ مالک ردیف همان کاربر نشست است.
     if (Array.isArray(request.rows)) {
-      const owner = request.table === "user_preferences" ? { id: user.id, user_id: user.id } : { user_id: user.id };
+      const owner =
+        request.table === "user_preferences" || request.table === "calculator_specs"
+          ? { id: user.id, user_id: user.id }
+          : { user_id: user.id };
       request.rows = request.rows.map((row) => ({ ...row, ...owner }));
     }
   }

@@ -85,6 +85,7 @@ import {
   type SentProformaUpdate,
 } from "@/lib/sent-proformas";
 import type { ProformaSpecs } from "@/lib/proforma-drafts";
+import { calculatorSpecsFromRow, type CalculatorSpecsState } from "@/lib/calculator-specs";
 import { usePortalAuth } from "@/components/portal/auth-context";
 import { AccessDenied, PortalShell } from "@/components/portal/PortalShell";
 import {
@@ -281,6 +282,7 @@ function CalculatorWorkspace({ initialTab = "calc" }: { initialTab?: "calc" | "p
   const [priceUpdatedAt, setPriceUpdatedAt] = useState<PriceTimestamps>({});
   const [selected, setSelected] = useState<Selection>(defaultSelection);
   const [calculationShown, setCalculationShown] = useState(false);
+  const [specsLoaded, setSpecsLoaded] = useState(false);
   const [skylightPattern, setSkylightPattern] = useState<"all" | "alternate" | "custom">("all");
   const [cropType, setCropType] = useState("صیفی‌جات");
   const [customCropType, setCustomCropType] = useState("");
@@ -545,6 +547,112 @@ function CalculatorWorkspace({ initialTab = "calc" }: { initialTab?: "calc" | "p
     setDraftErrors({});
     setCalculationShown(true);
   };
+
+  // مشخصات ثبت‌شدهٔ سازه برای هر حساب روی سرور می‌ماند و با بازگشت به صفحهٔ محاسبات
+  // (حتی پس از خروج از این بخش یا بستن مرورگر) همان مقادیر بازیابی می‌شود.
+  useEffect(() => {
+    const userId = portalAuth?.userId;
+    if (!userId) {
+      setSpecsLoaded(true);
+      return;
+    }
+    let active = true;
+    setSpecsLoaded(false);
+    void (async () => {
+      try {
+        const { data, error } = await supabase
+          .from("calculator_specs")
+          .select("*")
+          .eq("user_id", userId)
+          .limit(1);
+        if (!active) return;
+        if (error) {
+          console.error("Unable to load calculator specs from the server.", error);
+          return;
+        }
+        const row = Array.isArray(data) ? data[0] : data;
+        const saved =
+          row && typeof row === "object"
+            ? calculatorSpecsFromRow(row as Record<string, unknown>)
+            : null;
+        if (saved) {
+          applyProformaSpecs(saved.specs);
+          setSkylightPattern(saved.skylightPattern);
+          setCalculationShown(saved.calculationShown);
+        }
+      } finally {
+        if (active) setSpecsLoaded(true);
+      }
+    })();
+    return () => {
+      active = false;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [portalAuth?.userId]);
+
+  const latestSpecs = useRef<{ userId: string; state: CalculatorSpecsState } | null>(null);
+  const saveSpecsRow = (userId: string, state: CalculatorSpecsState) =>
+    supabase.from("calculator_specs").upsert(
+      {
+        id: userId,
+        user_id: userId,
+        specs: state.specs,
+        skylight_pattern: state.skylightPattern,
+        calculation_shown: state.calculationShown,
+        updated_at: new Date().toISOString(),
+      },
+      { onConflict: "id" },
+    );
+  useEffect(() => {
+    const userId = portalAuth?.userId;
+    if (!userId || !specsLoaded) {
+      latestSpecs.current = null;
+      return;
+    }
+    const state: CalculatorSpecsState = { specs: proformaSpecs, skylightPattern, calculationShown };
+    latestSpecs.current = { userId, state };
+    const timer = setTimeout(() => {
+      latestSpecs.current = null;
+      void saveSpecsRow(userId, state).then(({ error }) => {
+        if (error) console.error("Unable to save calculator specs on the server.", error);
+      });
+    }, 500);
+    return () => clearTimeout(timer);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [portalAuth?.userId, specsLoaded, proformaSpecs, skylightPattern, calculationShown]);
+  useEffect(() => {
+    const flush = () => {
+      const latest = latestSpecs.current;
+      if (!latest) return;
+      latestSpecs.current = null;
+      void fetch("/api/db", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        credentials: "same-origin",
+        body: JSON.stringify({
+          table: "calculator_specs",
+          action: "upsert",
+          rows: [
+            {
+              id: latest.userId,
+              user_id: latest.userId,
+              specs: latest.state.specs,
+              skylight_pattern: latest.state.skylightPattern,
+              calculation_shown: latest.state.calculationShown,
+              updated_at: new Date().toISOString(),
+            },
+          ],
+          onConflict: "id",
+        }),
+        keepalive: true,
+      }).catch((cause) => console.error("Unable to flush calculator specs.", cause));
+    };
+    window.addEventListener("pagehide", flush);
+    return () => {
+      window.removeEventListener("pagehide", flush);
+      flush();
+    };
+  }, []);
 
   const [draftErrors, setDraftErrors] = useState<Partial<Record<DimensionKey, string>>>({});
   const errors = {
