@@ -4,8 +4,15 @@ export const Route = createFileRoute("/api/rpc")({
   server: {
     handlers: {
       POST: async ({ request }) => {
-        const { bindings, ensureSchema, allocateLetterNumber, currentUser, effectiveAssignee, json } =
-          await import("@/integrations/store/server");
+        const {
+          bindings,
+          ensureSchema,
+          allocateLetterNumber,
+          allocateProformaNumber,
+          currentUser,
+          effectiveAssignee,
+          json,
+        } = await import("@/integrations/store/server");
         const { DB } = await bindings();
         await ensureSchema(DB);
         const user = await currentUser(request, DB);
@@ -24,6 +31,9 @@ export const Route = createFileRoute("/api/rpc")({
             return json({ data: null, error: "سال نامه نامعتبر است." }, 400);
           }
           return json({ data: await allocateLetterNumber(kind, year, DB), error: null });
+        }
+        if (name === "allocate_proforma_number") {
+          return json({ data: await allocateProformaNumber(DB), error: null });
         }
         if (name === "workdesk_effective_assignee") {
           const requested = typeof args["p_user"] === "string" ? args["p_user"] : user.id;

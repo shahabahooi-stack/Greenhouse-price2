@@ -1,6 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { flushSync } from "react-dom";
-import { Download, Printer, LoaderCircle, Share2, CircleCheck } from "lucide-react";
+import { Download, Printer, LoaderCircle, Share2, CircleCheck, FilePlus2 } from "lucide-react";
 import { QRCodeSVG } from "qrcode.react";
 import { Button } from "@/components/ui/button";
 import { FaDateInput } from "@/components/ui/fa-date-input";
@@ -18,6 +17,15 @@ import { sentProformaDraft, type SentProformaDraft } from "@/lib/sent-proformas"
 import { formatProjectArea, type ProjectLocation } from "@/lib/site-location";
 import { createModelShareUrl } from "@/lib/model-share";
 import { formatPersianDate, todayIsoDate } from "@/lib/erp-operations";
+import { supabase } from "@/integrations/store/client";
+import { usePortalAuth } from "@/components/portal/auth-context";
+import { exportPagesToPdf } from "@/lib/pdf-export";
+import {
+  draftFromRow,
+  type ProformaDescription,
+  type ProformaDraft,
+  type ProformaSpecs,
+} from "@/lib/proforma-drafts";
 import letterhead from "@/assets/proforma/letterhead.png.asset.json";
 import footer from "@/assets/proforma/footer.png.asset.json";
 import signature from "@/assets/proforma/signature.png.asset.json";
@@ -29,71 +37,25 @@ import { SitePlan } from "./SitePlan";
 const fa = (n: number, digits = 0) =>
   new Intl.NumberFormat("fa-IR", { maximumFractionDigits: digits }).format(n);
 
-const svgPaintProperties = [
-  "alignment-baseline",
-  "background-color",
-  "clip-path",
-  "color",
-  "direction",
-  "display",
-  "dominant-baseline",
-  "fill",
-  "fill-opacity",
-  "fill-rule",
-  "font-family",
-  "font-size",
-  "font-style",
-  "font-weight",
-  "letter-spacing",
-  "marker-end",
-  "marker-mid",
-  "marker-start",
-  "opacity",
-  "paint-order",
-  "shape-rendering",
-  "stroke",
-  "stroke-dasharray",
-  "stroke-dashoffset",
-  "stroke-linecap",
-  "stroke-linejoin",
-  "stroke-miterlimit",
-  "stroke-opacity",
-  "stroke-width",
-  "text-anchor",
-  "unicode-bidi",
-  "vector-effect",
-  "visibility",
-  "word-spacing",
-] as const;
+type DraftSnapshot = {
+  customer: string;
+  number: string;
+  date: string;
+  payment: string;
+  conditions: string[];
+  descriptions: Record<string, ProformaDescription>;
+  specs: ProformaSpecs;
+};
 
-function inlineDrawingSvgStyles(source: SVGSVGElement, target: SVGSVGElement) {
-  const sourceNodes = [source, ...Array.from(source.querySelectorAll<SVGElement>("*"))];
-  const targetNodes = [target, ...Array.from(target.querySelectorAll<SVGElement>("*"))];
-  const colorCanvas = document.createElement("canvas");
-  colorCanvas.width = colorCanvas.height = 1;
-  const colorContext = colorCanvas.getContext("2d", { willReadFrequently: true });
-  const normalizedColors = new Map<string, string>();
-  const normalizeColor = (value: string) => {
-    if (!colorContext || !/^(?:oklch|oklab|color)\(/i.test(value)) return value;
-    const cached = normalizedColors.get(value);
-    if (cached) return cached;
-    colorContext.clearRect(0, 0, 1, 1);
-    colorContext.fillStyle = value;
-    colorContext.fillRect(0, 0, 1, 1);
-    const [red, green, blue, alpha] = colorContext.getImageData(0, 0, 1, 1).data;
-    const normalized = `rgba(${red}, ${green}, ${blue}, ${(alpha ?? 255) / 255})`;
-    normalizedColors.set(value, normalized);
-    return normalized;
-  };
-  sourceNodes.forEach((sourceNode, index) => {
-    const targetNode = targetNodes[index];
-    if (!targetNode) return;
-    const computed = getComputedStyle(sourceNode);
-    for (const property of svgPaintProperties) {
-      const value = computed.getPropertyValue(property);
-      if (value) targetNode.style.setProperty(property, normalizeColor(value));
-    }
-  });
+async function saveDraftSilently(id: string, snapshot: DraftSnapshot) {
+  try {
+    await supabase
+      .from("proforma_drafts")
+      .update({ ...snapshot, updated_at: new Date().toISOString() })
+      .eq("id", id);
+  } catch (cause) {
+    console.error("Unable to flush the proforma draft on unmount.", cause);
+  }
 }
 
 export function Proforma({
@@ -102,6 +64,8 @@ export function Proforma({
   gutterSlope,
   projectLocation,
   intendedCrop,
+  specs,
+  onApplySpecs,
   onMarkSent,
 }: {
   p: Inputs;
@@ -109,8 +73,11 @@ export function Proforma({
   gutterSlope: number;
   projectLocation: ProjectLocation;
   intendedCrop: string;
-  onMarkSent: (record: SentProformaDraft) => string | null;
+  specs: ProformaSpecs;
+  onApplySpecs: (specs: ProformaSpecs) => void;
+  onMarkSent: (record: SentProformaDraft) => Promise<string | null>;
 }) {
+  const auth = usePortalAuth();
   const [customer, setCustomer] = useState("");
   const [number, setNumber] = useState("");
   const [date, setDate] = useState(todayIsoDate);
@@ -124,7 +91,171 @@ export function Proforma({
   const [modelUrl, setModelUrl] = useState("");
   const [shareStatus, setShareStatus] = useState("");
   const [sentFeedback, setSentFeedback] = useState("");
+  const [drafts, setDrafts] = useState<ProformaDraft[]>([]);
+  const [draftId, setDraftId] = useState("");
+  const [draftLoading, setDraftLoading] = useState(true);
+  const [draftBusy, setDraftBusy] = useState(false);
+  const [draftStatus, setDraftStatus] = useState("");
+  const [draftError, setDraftError] = useState("");
   const pages = useRef<HTMLDivElement>(null);
+  const saveTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
+  const latestDraft = useRef<{ id: string; snapshot: DraftSnapshot } | null>(null);
+
+  const snapshot: DraftSnapshot = {
+    customer,
+    number,
+    date,
+    payment,
+    conditions,
+    descriptions,
+    specs,
+  };
+
+  const persistDraft = async (id: string, next: DraftSnapshot) => {
+    const { error: saveError } = await supabase
+      .from("proforma_drafts")
+      .update({ ...next, updated_at: new Date().toISOString() })
+      .eq("id", id);
+    if (saveError) {
+      console.error("Unable to save the proforma draft on the server.", saveError);
+      setDraftError("ذخیرهٔ خودکار پیش‌فاکتور روی سرور انجام نشد؛ اتصال را بررسی کنید.");
+      setDraftStatus("");
+      return;
+    }
+    setDraftError("");
+    setDraftStatus("روی سرور ذخیره شد");
+    setDrafts((previous) =>
+      previous.map((draft) => (draft.id === id ? { ...draft, ...next } : draft)),
+    );
+  };
+
+  const applyDraft = (draft: ProformaDraft) => {
+    setDraftId(draft.id);
+    setCustomer(draft.customer);
+    setNumber(draft.number);
+    setDate(draft.date || todayIsoDate());
+    setPayment(draft.payment || "نقد");
+    setDescriptions(draft.descriptions ?? {});
+    setConditions(draft.conditions.length ? draft.conditions : [...companyConditions]);
+    if (draft.specs) onApplySpecs(draft.specs);
+    setDraftStatus("بازیابی شد از سرور");
+  };
+
+  const createDraft = async (): Promise<ProformaDraft | null> => {
+    const userId = auth?.userId;
+    if (!userId) return null;
+    const { data: allocated, error: numberError } = await supabase.rpc(
+      "allocate_proforma_number",
+      {},
+    );
+    if (numberError || typeof allocated !== "string" || !allocated.trim()) {
+      console.error("Unable to allocate a proforma number.", numberError);
+      setDraftError("شمارهٔ خودکار پیش‌فاکتور از سرور دریافت نشد؛ چند لحظه بعد دوباره تلاش کنید.");
+      return null;
+    }
+    const id =
+      typeof crypto !== "undefined" && "randomUUID" in crypto
+        ? crypto.randomUUID()
+        : `draft-${Date.now()}-${Math.random().toString(16).slice(2)}`;
+    const now = new Date().toISOString();
+    const draft: ProformaDraft = {
+      id,
+      number: allocated.trim(),
+      customer: "",
+      date: todayIsoDate(),
+      payment: "نقد",
+      conditions: [...companyConditions],
+      descriptions: {},
+      specs,
+      user_id: userId,
+      created_at: now,
+      updated_at: now,
+    };
+    const { error: insertError } = await supabase.from("proforma_drafts").insert({
+      id: draft.id,
+      number: draft.number,
+      customer: draft.customer,
+      date: draft.date,
+      payment: draft.payment,
+      conditions: draft.conditions,
+      descriptions: draft.descriptions,
+      specs: draft.specs,
+      created_at: now,
+      updated_at: now,
+    });
+    if (insertError) {
+      console.error("Unable to create a proforma draft on the server.", insertError);
+      setDraftError("ساخت پیش‌فاکتور جدید روی سرور انجام نشد؛ دوباره تلاش کنید.");
+      return null;
+    }
+    setDraftError("");
+    setDrafts((previous) => [draft, ...previous.filter((item) => item.id !== id)]);
+    return draft;
+  };
+
+  useEffect(() => {
+    if (!auth?.userId) {
+      setDraftLoading(false);
+      setDraftError("برای ذخیرهٔ پیش‌فاکتور روی سرور باید وارد حساب خود شوید.");
+      return;
+    }
+    let active = true;
+    void (async () => {
+      setDraftLoading(true);
+      const { data, error: loadError } = await supabase
+        .from("proforma_drafts")
+        .select("*")
+        .order("updated_at", { ascending: false });
+      if (!active) return;
+      if (loadError) {
+        console.error("Unable to load proforma drafts from the server.", loadError);
+        setDraftLoading(false);
+        setDraftError("پیش‌فاکتور ذخیره‌شده از سرور خوانده نشد؛ اتصال را بررسی کنید.");
+        return;
+      }
+      const rows = (Array.isArray(data) ? data : []).map((row) =>
+        draftFromRow(row as Record<string, unknown>),
+      );
+      setDrafts(rows);
+      setDraftLoading(false);
+      const latest = rows[0];
+      if (latest) {
+        applyDraft(latest);
+        return;
+      }
+      const created = await createDraft();
+      if (active && created) applyDraft(created);
+    })();
+    return () => {
+      active = false;
+    };
+    // فقط با تغییر حساب کاربری دوباره بارگیری می‌شود.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [auth?.userId]);
+
+  useEffect(() => {
+    latestDraft.current = draftId && !draftLoading ? { id: draftId, snapshot } : null;
+  });
+
+  useEffect(
+    () => () => {
+      const latest = latestDraft.current;
+      if (latest) void saveDraftSilently(latest.id, latest.snapshot);
+    },
+    [],
+  );
+
+  useEffect(() => {
+    if (draftLoading || !draftId) return;
+    setDraftStatus("در حال ذخیره…");
+    const timer = setTimeout(() => {
+      void persistDraft(draftId, snapshot);
+    }, 500);
+    saveTimer.current = timer;
+    return () => clearTimeout(timer);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [draftLoading, draftId, customer, number, date, payment, conditions, descriptions, specs]);
+
   useEffect(() => {
     try {
       setModelUrl(createModelShareUrl(window.location.origin, p, gutterSlope));
@@ -135,6 +266,7 @@ export function Proforma({
       setShareStatus("ابعاد این پروژه خارج از محدودهٔ امن نمایش آنلاین سه‌بعدی است.");
     }
   }, [p, gutterSlope]);
+
   const amounts = useMemo(
     () => quoteProformaAmounts(quote, p.coveringMaterial),
     [quote, p.coveringMaterial],
@@ -150,6 +282,7 @@ export function Proforma({
     quote.groups.length > 0 &&
     customer.trim().length > 0 &&
     number.trim().length > 0;
+
   const shareModel = async () => {
     if (!modelUrl) return;
     setShareStatus("");
@@ -171,16 +304,46 @@ export function Proforma({
     }
   };
 
+  const startNewProforma = async () => {
+    if (draftBusy || draftLoading) return;
+    setDraftBusy(true);
+    setSentFeedback("");
+    setError("");
+    clearTimeout(saveTimer.current);
+    const created = await createDraft();
+    if (created) {
+      setDraftId(created.id);
+      setCustomer("");
+      setNumber(created.number);
+      setDate(created.date);
+      setPayment("نقد");
+      setDescriptions({});
+      setConditions([...companyConditions]);
+      setDraftStatus("پیش‌فاکتور جدید ساخته شد");
+    }
+    setDraftBusy(false);
+  };
+
+  const openDraft = async (id: string) => {
+    if (!id || id === draftId) return;
+    const next = drafts.find((item) => item.id === id);
+    if (!next) return;
+    clearTimeout(saveTimer.current);
+    if (draftId && !draftLoading) await saveDraftSilently(draftId, snapshot);
+    setSentFeedback("");
+    await applyDraft(next);
+  };
+
   const printInvoice = () => {
     if (!ready || busy) return;
     setError("");
     window.print();
   };
 
-  const markAsSent = () => {
+  const markAsSent = async () => {
     if (!ready || busy) return;
     setSentFeedback("");
-    const result = onMarkSent(
+    const result = await onMarkSent(
       sentProformaDraft(
         {
           customer: customer.trim(),
@@ -196,38 +359,26 @@ export function Proforma({
   };
 
   const exportPDF = async () => {
-    if (!pages.current || !ready) return;
+    if (!pages.current || !ready || busy) return;
     setBusy(true);
     setError("");
     try {
-      await document.fonts.ready;
-      const [{ toPng }, { jsPDF }] = await Promise.all([import("html-to-image"), import("jspdf")]);
       const elements = Array.from(pages.current.querySelectorAll<HTMLElement>(".invoice-page"));
-      const first = elements[0];
-      if (!first) throw new Error("No invoice pages");
-      const pdf = new jsPDF({ orientation: "portrait", unit: "mm", format: "a4", compress: true });
-      for (const [index, element] of elements.entries()) {
-        const page = element.cloneNode(true) as HTMLElement;
-        const drawings = Array.from(element.querySelectorAll<SVGSVGElement>("svg"));
-        const pageDrawings = Array.from(page.querySelectorAll<SVGSVGElement>("svg"));
-        for (const [drawingIndex, drawing] of drawings.entries()) {
-          const target = pageDrawings[drawingIndex];
-          if (!target) continue;
-          inlineDrawingSvgStyles(drawing, target);
-        }
-        await Promise.all(Array.from(page.querySelectorAll("img")).map((img) => img.decode()));
-        const png = await toPng(page, {
-          width: 794,
-          height: 1123,
-          pixelRatio: 2,
-          fontEmbedCSS: "",
-          style: { zoom: "1", margin: "0", boxShadow: "none" },
-        });
-        if (index > 0) pdf.addPage();
-        pdf.addImage(png, "PNG", 0, 0, 210, 297, undefined, "FAST");
+      const safe = (text: string) => text.trim().replace(/[^\p{L}\p{N}]+/gu, "-") || "بدون-نام";
+      const result = await exportPagesToPdf({
+        pages: elements,
+        orientation: "portrait",
+        pageWidthMm: 210,
+        pageHeightMm: 297,
+        pixelWidth: 794,
+        pixelHeight: 1123,
+        filename: `پیشنهاد-قیمت-${safe(customer)}-${safe(number)}.pdf`,
+      });
+      if (result.failed.length > 0) {
+        setError(
+          `صفحه‌های ${result.failed.map((index) => fa(index + 1)).join("، ")} در فایل PDF نیامد؛ دوباره تلاش کنید.`,
+        );
       }
-      const safe = (t: string) => t.trim().replace(/[^\p{L}\p{N}]+/gu, "-");
-      pdf.save(`پیشنهاد-قیمت-${safe(customer)}-${safe(number)}.pdf`);
     } catch (cause) {
       console.error("Unable to export the proforma PDF.", cause);
       setError(
@@ -300,7 +451,12 @@ export function Proforma({
               {busy ? <LoaderCircle className="animate-spin" /> : <Download />}
               {busy ? "آماده‌سازی PDF" : "دریافت PDF کامل کارفرما"}
             </Button>
-            <Button type="button" variant="outline" disabled={!ready || busy} onClick={markAsSent}>
+            <Button
+              type="button"
+              variant="outline"
+              disabled={!ready || busy}
+              onClick={() => void markAsSent()}
+            >
               <CircleCheck />
               ثبت پیش‌فاکتور ارسال‌شده
             </Button>
@@ -311,31 +467,77 @@ export function Proforma({
             {sentFeedback}
           </p>
         )}
+        <div className="flex flex-wrap items-end gap-3 rounded-xl border border-border bg-card p-3">
+          <label className="min-w-[220px] flex-1 space-y-1 text-sm">
+            <span>پیش‌فاکتورهای من (ذخیره‌شده روی سرور)</span>
+            <select
+              value={draftId}
+              disabled={draftLoading || drafts.length === 0}
+              onChange={(event) => void openDraft(event.target.value)}
+              className="w-full rounded-md border border-input bg-background px-3 py-2"
+            >
+              {drafts.map((item) => (
+                <option key={item.id} value={item.id}>
+                  {item.number} · {item.customer || "بدون کارفرما"} ·{" "}
+                  {item.date ? formatPersianDate(item.date) : "—"}
+                </option>
+              ))}
+            </select>
+          </label>
+          <Button
+            type="button"
+            variant="outline"
+            disabled={draftBusy || draftLoading}
+            onClick={() => void startNewProforma()}
+          >
+            {draftBusy ? <LoaderCircle className="animate-spin" /> : <FilePlus2 />}
+            پیش‌فاکتور جدید
+          </Button>
+          <span className="pb-2 text-xs text-muted-foreground" role="status">
+            {draftLoading ? "در حال خواندن از سرور…" : draftStatus}
+          </span>
+        </div>
+        {draftError && (
+          <p className="text-sm text-destructive" role="alert">
+            {draftError}
+          </p>
+        )}
         <div className="grid gap-3 sm:grid-cols-2">
-          {[
-            { label: "نام کارفرما", value: customer, update: setCustomer },
-            { label: "شماره پیش‌فاکتور (دستی)", value: number, update: setNumber },
-            { label: "تاریخ", value: date, update: setDate },
-            { label: "نحوه پرداخت", value: payment, update: setPayment },
-          ].map((field) => (
-            <label key={field.label} className="space-y-1 text-sm">
-              <span>{field.label}</span>
-              {field.label === "تاریخ" ? (
-                <FaDateInput value={date} onChange={setDate} ariaLabel="تاریخ پیش‌فاکتور" />
-              ) : (
-                <input
-                  className="w-full rounded-md border border-input bg-background px-3 py-2"
-                  value={field.value}
-                  dir={field.label.startsWith("شماره") ? "ltr" : undefined}
-                  placeholder={field.label.startsWith("شماره") ? "KKYT-1405-0001" : undefined}
-                  onChange={(e) => field.update(e.target.value)}
-                />
-              )}
-            </label>
-          ))}
+          <label className="space-y-1 text-sm">
+            <span>نام کارفرما</span>
+            <input
+              className="w-full rounded-md border border-input bg-background px-3 py-2"
+              value={customer}
+              onChange={(event) => setCustomer(event.target.value)}
+            />
+          </label>
+          <label className="space-y-1 text-sm">
+            <span>شماره پیش‌فاکتور (خودکار)</span>
+            <input
+              className="w-full rounded-md border border-input bg-background px-3 py-2 font-semibold"
+              value={number}
+              dir="ltr"
+              readOnly
+              placeholder="در حال دریافت شماره…"
+            />
+          </label>
+          <label className="space-y-1 text-sm">
+            <span>تاریخ</span>
+            <FaDateInput value={date} onChange={setDate} ariaLabel="تاریخ پیش‌فاکتور" />
+          </label>
+          <label className="space-y-1 text-sm">
+            <span>نحوه پرداخت</span>
+            <input
+              className="w-full rounded-md border border-input bg-background px-3 py-2"
+              value={payment}
+              onChange={(event) => setPayment(event.target.value)}
+            />
+          </label>
         </div>
         <p className="text-xs text-muted-foreground">
-          شماره را دستی وارد کنید؛ در صورت تمایل قالب KKYT-1405-0001 را به‌کار ببرید.
+          شمارهٔ پیش‌فاکتور خودکار از سرور گرفته می‌شود و بین همهٔ حساب‌ها یکتا است. تا وقتی دکمهٔ
+          «پیش‌فاکتور جدید» را نزنید، همین پیش‌فاکتور با همهٔ توضیحات و مشخصات روی سرور نگه داشته
+          می‌شود.
         </p>
         <p className="text-sm text-muted-foreground">
           واحد مبالغ فرم رسمی: ریال · مساحت: {fa(amounts.squareMetres, 1)} متر مربع
@@ -358,7 +560,9 @@ export function Proforma({
                 ? "برای تهیهٔ پیش‌نویس، دست‌کم یک گروه کالا انتخاب کنید."
                 : !customer.trim()
                   ? "نام کارفرما را وارد کنید."
-                  : "شمارهٔ پیش‌فاکتور را دستی وارد کنید."}
+                  : draftLoading
+                    ? "در حال آماده‌سازی پیش‌فاکتور…"
+                    : "شمارهٔ پیش‌فاکتور هنوز از سرور دریافت نشده است."}
           </p>
         )}
         {error && (
@@ -418,7 +622,7 @@ export function Proforma({
           <div className="mt-3 space-y-3">
             <p className="text-xs text-muted-foreground">
               نام اقلام هر گروه به‌ترتیب از متره ساخته می‌شود؛ مقدار و وزن در توضیحات درج نمی‌شود.
-              متن را می‌توانید ویرایش کنید.
+              متن را می‌توانید ویرایش کنید؛ تغییرات خودکار روی سرور برای حساب شما ذخیره می‌شود.
             </p>
             {amounts.rows.map((row) => (
               <label key={row.id} className="block space-y-1 text-sm">
@@ -443,7 +647,7 @@ export function Proforma({
           <summary className="cursor-pointer text-sm font-semibold">شرایط پیش‌فاکتور</summary>
           <div className="mt-3 space-y-3">
             <p className="text-xs text-muted-foreground">
-              این موارد در صفحهٔ شرایط پیش‌فاکتور چاپ یا ذخیره می‌شوند.
+              این موارد در صفحهٔ شرایط پیش‌فاکتور چاپ یا ذخیره می‌شوند و روی سرور نگه داشته می‌شوند.
             </p>
             {conditions.map((text, index) => (
               <label key={index} className="block space-y-1 text-sm">

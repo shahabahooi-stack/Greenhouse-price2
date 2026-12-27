@@ -34,7 +34,7 @@ export function SentProformas({
       <div>
         <h2 className="font-display text-xl font-bold">پیش‌فاکتورهای ارسال‌شده</h2>
         <p className="mt-1 text-sm text-muted-foreground">
-          این فهرست و وضعیت پیگیری در همین مرورگر ذخیره می‌شود.
+          این فهرست و وضعیت پیگیری برای حساب کاربری شما روی سرور ذخیره می‌شود.
         </p>
       </div>
       {error && (

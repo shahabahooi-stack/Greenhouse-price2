@@ -431,6 +431,8 @@ const TABLES = new Set([
   "leave_policies",
   "invoice_number_counters",
   "sales_invoices",
+  "proforma_drafts",
+  "sent_proformas",
   "ai_review_gateway_state",
 ]);
 
@@ -456,6 +458,9 @@ const POLICIES: Record<string, Policy> = {
     read: ["admin", "sales", "accountant", "procurement"],
     write: ["admin", "sales", "accountant"],
   },
+  // پیش‌نویس پیش‌فاکتور متره و پیش‌فاکتورهای ارسال‌شده: هر کاربر فقط ردیف‌های خودش را می‌بیند.
+  proforma_drafts: { read: ALL_STAFF, write: ALL_STAFF },
+  sent_proformas: { read: ALL_STAFF, write: ALL_STAFF },
   site_daily_logs: {
     read: ["admin", "sales", "engineering", "factory"],
     write: ["admin", "engineering", "factory"],
@@ -572,7 +577,12 @@ function buildWhere(table: string, filters: Filter[], userId: string, role: stri
     clauses.push("(json_extract(data, '$.conversation_key') = 'general' OR json_extract(data, '$.conversation_key') LIKE ?)");
     params.push(`%${userId}%`);
   }
-  if (table === "personal_notes" || table === "user_preferences") {
+  if (
+    table === "personal_notes" ||
+    table === "user_preferences" ||
+    table === "proforma_drafts" ||
+    table === "sent_proformas"
+  ) {
     // مالکیت ردیف‌های شخصی از سمت سرور تعیین می‌شود؛ حتی برای مدیر ارشد هم ردیف دیگری دیده نمی‌شود.
     clauses.push(`${jsonColumn("user_id")} = ?`);
     params.push(userId);
@@ -856,7 +866,12 @@ export async function runQuery(
     }
   }
 
-  if (request.table === "personal_notes" || request.table === "user_preferences") {
+  if (
+    request.table === "personal_notes" ||
+    request.table === "user_preferences" ||
+    request.table === "proforma_drafts" ||
+    request.table === "sent_proformas"
+  ) {
     // هویت کاربر هرگز از بدنهٔ درخواست خوانده نمی‌شود؛ مالک ردیف همان کاربر نشست است.
     if (Array.isArray(request.rows)) {
       const owner = request.table === "user_preferences" ? { id: user.id, user_id: user.id } : { user_id: user.id };
@@ -884,6 +899,30 @@ export async function allocateLetterNumber(kind: string, year: number, db: D1Lik
     .first<{ value: number }>();
   const sequence = Number(row?.value ?? 1);
   return `${year}-${String(sequence).padStart(4, "0")}`;
+}
+
+function persianYear(date = new Date()): number {
+  const year = Number(
+    new Intl.DateTimeFormat("en-US-u-ca-persian", { year: "numeric", timeZone: "Asia/Tehran" })
+      .formatToParts(date)
+      .find((part) => part.type === "year")?.value,
+  );
+  if (!Number.isInteger(year)) throw new Error("سال شمسی تعیین نشد.");
+  return year;
+}
+
+/** شمارهٔ خودکار پیش‌فاکتور؛ شمارنده در D1 است و بین همهٔ حساب‌ها یکتاست. */
+export async function allocateProformaNumber(db: D1Like): Promise<string> {
+  const year = persianYear();
+  const key = `proformas:${year}`;
+  const row = await db
+    .prepare(
+      "INSERT INTO counters (name, value) VALUES (?, 1) ON CONFLICT(name) DO UPDATE SET value = counters.value + 1 RETURNING value",
+    )
+    .bind(key)
+    .first<{ value: number }>();
+  const sequence = Number(row?.value ?? 1);
+  return `KKYT-${year}-${String(sequence).padStart(4, "0")}`;
 }
 
 export async function effectiveAssignee(db: D1Like, userId: string): Promise<string> {

@@ -78,11 +78,13 @@ import {
   addSentProforma,
   createSentProforma,
   parseSentProformas,
+  sentProformasSchema,
   updateSentProforma,
   type SentProforma,
   type SentProformaDraft,
   type SentProformaUpdate,
 } from "@/lib/sent-proformas";
+import type { ProformaSpecs } from "@/lib/proforma-drafts";
 import { usePortalAuth } from "@/components/portal/auth-context";
 import { AccessDenied, PortalShell } from "@/components/portal/PortalShell";
 import {
@@ -151,6 +153,21 @@ const fa = (n: number, d = 0) =>
   new Intl.NumberFormat("fa-IR", { maximumFractionDigits: d }).format(n);
 type Prices = Record<string, number> & { __profit: number; __labor: number };
 const KEY = "metrage-prices-v1";
+const initialInputs: Inputs = {
+  spans: 3,
+  width: 9,
+  length: 30,
+  columnHeight: 4,
+  structure: "spanish",
+  covering: true,
+  coveringMaterial: "plastic-roof-polycarbonate-walls",
+  plasticTube: true,
+  skylight: false,
+  skylightSpans: 1,
+  skylightButterfly: true,
+  reverseCorridor: false,
+  corridorWidth: DEFAULT_CORRIDOR_WIDTH,
+};
 
 function Index() {
   const { module: requestedModule } = Route.useSearch();
@@ -254,21 +271,7 @@ function CalculatorWorkspace({ initialTab = "calc" }: { initialTab?: "calc" | "p
   const canEditPricing = portalAuth
     ? canAccessModuleForUser(portalAuth.role, "pricing", portalAuth.permissions)
     : false;
-  const [p, setP] = useState<Inputs>({
-    spans: 3,
-    width: 9,
-    length: 30,
-    columnHeight: 4,
-    structure: "spanish",
-    covering: true,
-    coveringMaterial: "plastic-roof-polycarbonate-walls",
-    plasticTube: true,
-    skylight: false,
-    skylightSpans: 1,
-    skylightButterfly: true,
-    reverseCorridor: false,
-    corridorWidth: DEFAULT_CORRIDOR_WIDTH,
-  });
+  const [p, setP] = useState<Inputs>(initialInputs);
   const [prices, setPrices] = useState<Prices>({
     __profit: 15,
     __labor: 0,
@@ -342,13 +345,56 @@ function CalculatorWorkspace({ initialTab = "calc" }: { initialTab?: "calc" | "p
       });
   }, [canEditPricing]);
   useEffect(() => {
-    try {
-      setSentProformas(parseSentProformas(localStorage.getItem(SENT_PROFORMAS_KEY)));
-    } catch (cause) {
-      console.error("Unable to load sent proformas from browser storage.", cause);
-      setSentProformaError("خواندن فهرست ارسال‌شده‌ها انجام نشد؛ دادهٔ ذخیره‌شده را بررسی کنید.");
-    }
-  }, []);
+    if (!portalAuth?.userId) return;
+    let active = true;
+    const userId = portalAuth.userId;
+    void (async () => {
+      const { data, error } = await supabase
+        .from("sent_proformas")
+        .select("*")
+        .order("created_at", { ascending: false });
+      if (!active) return;
+      if (error) {
+        console.error("Unable to load sent proformas from the server.", error);
+        setSentProformaError("خواندن فهرست پیش‌فاکتورهای ارسال‌شده از سرور انجام نشد.");
+        return;
+      }
+      let rows = (Array.isArray(data) ? data : []) as Record<string, unknown>[];
+      if (rows.length === 0) {
+        // انتقال یک‌بارهٔ فهرست قدیمی ذخیره‌شده در مرورگر به سرور.
+        try {
+          const legacy = parseSentProformas(localStorage.getItem(SENT_PROFORMAS_KEY));
+          if (legacy.length > 0) {
+            const payload = legacy.map((record) => ({
+              ...record,
+              user_id: userId,
+              created_at: record.sentAt,
+              updated_at: record.sentAt,
+            }));
+            const { error: insertError } = await supabase.from("sent_proformas").insert(payload);
+            if (!insertError) {
+              localStorage.removeItem(SENT_PROFORMAS_KEY);
+              rows = payload as unknown as Record<string, unknown>[];
+            }
+          }
+        } catch (cause) {
+          console.error("Unable to migrate browser sent proformas to the server.", cause);
+        }
+      }
+      if (!active) return;
+      const parsed = sentProformasSchema.safeParse(rows);
+      if (!parsed.success) {
+        console.error("Stored sent proformas are invalid.", parsed.error);
+        setSentProformaError("فهرست پیش‌فاکتورهای ارسال‌شده در سرور ساختار معتبر ندارد.");
+        return;
+      }
+      setSentProformas(parsed.data);
+      setSentProformaError("");
+    })();
+    return () => {
+      active = false;
+    };
+  }, [portalAuth?.userId]);
   useEffect(() => {
     try {
       const saved = localStorage.getItem(SITE_LOCATION_KEY);
@@ -373,36 +419,64 @@ function CalculatorWorkspace({ initialTab = "calc" }: { initialTab?: "calc" | "p
       throw new Error("محدودهٔ پروژه در مرورگر ذخیره نشد.");
     }
   };
-  const persistSentProformas = (records: SentProforma[]) => {
+  const markProformaAsSent = async (draft: SentProformaDraft): Promise<string | null> => {
+    const userId = portalAuth?.userId;
+    if (!userId) return "برای ثبت پیش‌فاکتور باید وارد حساب خود شوید.";
+    let record: SentProforma;
     try {
-      localStorage.setItem(SENT_PROFORMAS_KEY, JSON.stringify(records));
-      setSentProformas(records);
-      setSentProformaError("");
-      return true;
-    } catch (cause) {
-      console.error("Unable to save sent proformas to browser storage.", cause);
-      setSentProformaError("ذخیرهٔ تغییرات انجام نشد؛ فضای ذخیره‌سازی مرورگر را بررسی کنید.");
-      return false;
-    }
-  };
-  const markProformaAsSent = (draft: SentProformaDraft) => {
-    try {
-      const records = addSentProforma(sentProformas, createSentProforma(draft));
-      return persistSentProformas(records) ? null : "ثبت پیش‌فاکتور در فهرست انجام نشد.";
+      record = createSentProforma(draft);
+      addSentProforma(sentProformas, record);
     } catch (cause) {
       const message = cause instanceof Error ? cause.message : "ثبت پیش‌فاکتور انجام نشد.";
       setSentProformaError(message);
       return message;
     }
+    const now = new Date().toISOString();
+    const { error } = await supabase.from("sent_proformas").insert({
+      ...record,
+      user_id: userId,
+      created_at: now,
+      updated_at: now,
+    });
+    if (error) {
+      console.error("Unable to save the sent proforma on the server.", error);
+      setSentProformaError("ثبت پیش‌فاکتور روی سرور انجام نشد؛ دوباره تلاش کنید.");
+      return "ثبت پیش‌فاکتور در فهرست انجام نشد.";
+    }
+    setSentProformas((previous) => [record, ...previous]);
+    setSentProformaError("");
+    return null;
   };
   const updateSentRecord = (id: string, update: Partial<SentProformaUpdate>) => {
+    let next: SentProforma[];
     try {
-      persistSentProformas(updateSentProforma(sentProformas, id, update));
+      next = updateSentProforma(sentProformas, id, update);
     } catch (cause) {
       const message = cause instanceof Error ? cause.message : "به‌روزرسانی پیگیری انجام نشد.";
       console.error("Unable to update sent proforma follow-up.", cause);
       setSentProformaError(message);
+      return;
     }
+    setSentProformas(next);
+    const record = next.find((item) => item.id === id);
+    if (!record) return;
+    void supabase
+      .from("sent_proformas")
+      .update({
+        followUpRequired: record.followUpRequired,
+        followUpResult: record.followUpResult,
+        actionStatus: record.actionStatus,
+        updated_at: new Date().toISOString(),
+      })
+      .eq("id", id)
+      .then(({ error }) => {
+        if (error) {
+          console.error("Unable to update the sent proforma on the server.", error);
+          setSentProformaError("ذخیرهٔ تغییرات پیگیری روی سرور انجام نشد.");
+        } else {
+          setSentProformaError("");
+        }
+      });
   };
   const pushTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
   const pushCloud = (patch: { prices?: Prices; timestamps?: PriceTimestamps }) => {
@@ -431,6 +505,41 @@ function CalculatorWorkspace({ initialTab = "calc" }: { initialTab?: "calc" | "p
       pushCloud({ timestamps: next });
       return next;
     });
+
+  const proformaSpecs = useMemo<ProformaSpecs>(
+    () => ({
+      p,
+      selected,
+      climate,
+      cropType,
+      customCropType,
+      metalType,
+      gutterSlope,
+      projectLocation,
+    }),
+    [p, selected, climate, cropType, customCropType, metalType, gutterSlope, projectLocation],
+  );
+  const applyProformaSpecs = (restored: ProformaSpecs) => {
+    setP({ ...initialInputs, ...restored.p });
+    setSelected({ ...defaultSelection, ...restored.selected });
+    setClimate({ ...defaultClimate, ...restored.climate });
+    setCropType(restored.cropType || "صیفی‌جات");
+    setCustomCropType(restored.customCropType ?? "");
+    setMetalType(restored.metalType === "plated" ? "plated" : "factory");
+    setGutterSlope(
+      Number.isFinite(restored.gutterSlope) ? restored.gutterSlope : DEFAULT_GUTTER_SLOPE,
+    );
+    if (restored.projectLocation) {
+      setProjectLocation(restored.projectLocation);
+      try {
+        localStorage.setItem(SITE_LOCATION_KEY, JSON.stringify(restored.projectLocation));
+      } catch {
+        /* موقعیت ذخیره نشد؛ مقدار روی سرور همراه پیش‌فاکتور می‌ماند. */
+      }
+    }
+    setDraftErrors({});
+    setCalculationShown(true);
+  };
 
   const [draftErrors, setDraftErrors] = useState<Partial<Record<DimensionKey, string>>>({});
   const errors = {
@@ -825,6 +934,8 @@ function CalculatorWorkspace({ initialTab = "calc" }: { initialTab?: "calc" | "p
                 gutterSlope={gutterSlope}
                 projectLocation={projectLocation}
                 intendedCrop={intendedCrop}
+                specs={proformaSpecs}
+                onApplySpecs={applyProformaSpecs}
                 onMarkSent={markProformaAsSent}
               />
             </>

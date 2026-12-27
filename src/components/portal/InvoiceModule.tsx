@@ -15,6 +15,7 @@ import {
   todayPersianDate,
 } from "@/lib/erp-operations";
 import { MoneyInput } from "@/components/portal/MoneyInput";
+import { exportPagesToPdf } from "@/lib/pdf-export";
 import { usePortalAuth } from "./auth-context";
 
 const LOGO_URL = "/proforma/kian-kesht-logo.png";
@@ -558,44 +559,24 @@ export function InvoiceModule({
     setPdfBusy(true);
     setError("");
     try {
-      await document.fonts.ready;
-      const [{ toPng }, { jsPDF }] = await Promise.all([import("html-to-image"), import("jspdf")]);
       const elements = Array.from(root.querySelectorAll<HTMLElement>(".invoice-page"));
       if (elements.length === 0) throw new Error("No invoice pages");
       const landscape = kind === "official";
-      const sheetWidth = landscape ? 1123 : 794;
-      const sheetHeight = landscape ? 794 : 1123;
-      const pdf = new jsPDF({
+      const safe = (text: string) => text.trim().replace(/[^\p{L}\p{N}]+/gu, "-") || "بدون-نام";
+      const result = await exportPagesToPdf({
+        pages: elements,
         orientation: landscape ? "landscape" : "portrait",
-        unit: "mm",
-        format: "a4",
-        compress: true,
+        pageWidthMm: landscape ? 297 : 210,
+        pageHeightMm: landscape ? 210 : 297,
+        pixelWidth: landscape ? 1123 : 794,
+        pixelHeight: landscape ? 794 : 1123,
+        filename: `فاکتور-${kind === "official" ? "رسمی" : "غیررسمی"}-${safe(buyer.name)}-${safe(number)}.pdf`,
       });
-      for (const [index, element] of elements.entries()) {
-        await Promise.all(Array.from(element.querySelectorAll("img")).map((img) => img.decode()));
-        const png = await toPng(element, {
-          width: sheetWidth,
-          height: sheetHeight,
-          pixelRatio: 2,
-          fontEmbedCSS: "",
-          style: { zoom: "1", margin: "0", boxShadow: "none" },
-        });
-        if (index > 0) pdf.addPage();
-        pdf.addImage(
-          png,
-          "PNG",
-          0,
-          0,
-          landscape ? 297 : 210,
-          landscape ? 210 : 297,
-          undefined,
-          "FAST",
+      if (result.failed.length > 0) {
+        setError(
+          `صفحه‌های ${result.failed.map((index) => fa(index + 1)).join("، ")} در فایل PDF نیامد؛ دوباره تلاش کنید.`,
         );
       }
-      const safe = (text: string) => text.trim().replace(/[^\p{L}\p{N}]+/gu, "-") || "بدون-نام";
-      pdf.save(
-        `فاکتور-${kind === "official" ? "رسمی" : "غیررسمی"}-${safe(buyer.name)}-${safe(number)}.pdf`,
-      );
     } catch (cause) {
       console.error("Unable to export the invoice PDF.", cause);
       setError(

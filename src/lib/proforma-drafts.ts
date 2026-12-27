@@ -1,0 +1,65 @@
+import type { Inputs } from "@/lib/metrage";
+import type { ProjectLocation } from "@/lib/site-location";
+import type { MetalType } from "@/lib/metal-material";
+import type { Climate, Selection } from "@/lib/workbook-metrage";
+
+/** مشخصاتی که همراه پیش‌فاکتور روی سرور ذخیره می‌شود. */
+export type ProformaSpecs = {
+  p: Inputs;
+  selected: Selection;
+  climate: Climate;
+  cropType: string;
+  customCropType: string;
+  metalType: MetalType;
+  gutterSlope: number;
+  projectLocation: ProjectLocation;
+};
+
+export type ProformaDescription = { source: string; value: string };
+
+export type ProformaDraft = {
+  id: string;
+  number: string;
+  customer: string;
+  date: string;
+  payment: string;
+  conditions: string[];
+  descriptions: Record<string, ProformaDescription>;
+  specs: ProformaSpecs | null;
+  created_at?: string | undefined;
+  updated_at?: string | undefined;
+  user_id?: string | undefined;
+};
+
+function descriptionMap(raw: unknown): Record<string, ProformaDescription> {
+  if (!raw || typeof raw !== "object") return {};
+  const result: Record<string, ProformaDescription> = {};
+  for (const [key, value] of Object.entries(raw as Record<string, unknown>)) {
+    if (!value || typeof value !== "object") continue;
+    const entry = value as { source?: unknown; value?: unknown };
+    result[key] = {
+      source: typeof entry.source === "string" ? entry.source : "",
+      value: typeof entry.value === "string" ? entry.value : "",
+    };
+  }
+  return result;
+}
+
+/** ردیف جدول `proforma_drafts` را به شکل امن به پیش‌فاکتور تبدیل می‌کند. */
+export function draftFromRow(raw: Record<string, unknown>): ProformaDraft {
+  return {
+    id: typeof raw.id === "string" ? raw.id : "",
+    number: typeof raw.number === "string" ? raw.number : "",
+    customer: typeof raw.customer === "string" ? raw.customer : "",
+    date: typeof raw.date === "string" ? raw.date : "",
+    payment: typeof raw.payment === "string" ? raw.payment : "نقد",
+    conditions: Array.isArray(raw.conditions)
+      ? raw.conditions.filter((value): value is string => typeof value === "string")
+      : [],
+    descriptions: descriptionMap(raw.descriptions),
+    specs: raw.specs && typeof raw.specs === "object" ? (raw.specs as ProformaSpecs) : null,
+    created_at: typeof raw.created_at === "string" ? raw.created_at : undefined,
+    updated_at: typeof raw.updated_at === "string" ? raw.updated_at : undefined,
+    user_id: typeof raw.user_id === "string" ? raw.user_id : undefined,
+  };
+}
