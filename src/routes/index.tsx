@@ -752,7 +752,7 @@ function CalculatorWorkspace({ initialTab = "calc" }: { initialTab?: "calc" | "p
   }, [quote, prices]);
   const m2 = area(p);
   const total = quote.total;
-  const invoiceAmounts = quoteProformaAmounts(quote, p.coveringMaterial);
+  const invoiceAmounts = quoteProformaAmounts(quote, p.coveringMaterial, p);
   const missing = quote.missing.length;
   const missingPriceKeys = new Set(quote.missing.map((material) => material.priceKey));
   const missingByGroup = quote.groups.reduce<Partial<Record<QuoteId, number>>>((counts, group) => {

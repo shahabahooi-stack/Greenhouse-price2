@@ -26,9 +26,16 @@ export function proformaAmounts(p: Inputs, prices: Record<string, number>, struc
   return { squareMetres, rows, unitTotal: rows.reduce((sum, row) => sum + row.rate, 0), total: rows.reduce((sum, row) => sum + row.amount, 0) };
 }
 
-function proformaMaterialLabel(material: Material) {
+function proformaMaterialLabel(material: Material, inputs?: Inputs) {
   const title = material.title.replace(/\s+—\s*(ورق فابریک|آبکاری‌شده).*$/, '').trim();
-  if (title.startsWith('پروفیل ۸۰×۸۰')) return 'پروفیل ۸۰ در ۸۰ دو میل پایه‌های گلخانه';
+  if (title.startsWith('پروفیل ۸۰×۸۰')) {
+    const base = 'پروفیل ۸۰ در ۸۰ دو میل پایه‌های گلخانه';
+    if (inputs) {
+      const height = inputs.columnHeight + 0.7;
+      return `${base} به ارتفاع ${new Intl.NumberFormat('fa-IR', { maximumFractionDigits: 1 }).format(height)} متر`;
+    }
+    return base;
+  }
   if (title.startsWith('پروفیل ۷۰×۷۰')) return 'پروفیل ۷۰ در ۷۰ دو میل پروفیل‌های نما';
   if (title.startsWith('لوله ۶۰ ضخامت ۱٫۵ میل کمان')) return 'لوله ۶۰ یک‌ونیم میل کمان گلخانه';
   if (title.startsWith('لوله ۶۰ ضخامت ۲ میل بادبند')) return 'لوله ۶۰ دو میل بادبند نما';
@@ -41,17 +48,22 @@ function proformaMaterialLabel(material: Material) {
   if (title.startsWith('پروفیل ترکیبی')) return 'پروفیل ترکیبی ۱٫۲۵ میل دیواره‌ها';
   if (title.startsWith('قفل فنر')) return 'قفل فنر زیر ناودان و نوک تاج';
   if (title.startsWith('تعداد بست سر ستون')) return 'بست سرستون یک‌طرفه و دوطرفه با ورق سه میل گالوانیزه';
+  if (title.startsWith('تعداد فلنچ سفت کن پلاستیک')) return title.replace('تعداد فلنچ سفت کن پلاستیک', 'فلنچ سفت‌کن پلاستیک‌کش');
+  if (title.startsWith('تعداد ابتدای خط ناودان')) return title.replace('تعداد ابتدای خط ناودان', 'اتصال ابتدای خط ناودان');
+  if (title.startsWith('تعداد انتهای خط ناودان')) return title.replace('تعداد انتهای خط ناودان', 'اتصال انتهای خط ناودان');
+  if (title.startsWith('تعداد شاخه میلگرد')) return 'میلگرد ۱٫۶ میل بادبند خطی';
   if (title.startsWith('ناودانی ۹ خم')) return 'ناودانی ۹ خم سطح صاف (۵۰ سانتی‌متر) ضخامت ۲ میل';
   return title;
 }
 
-function proformaGroupDescription(group: QuoteGroup) {
-  return [...new Set(group.materials.map(proformaMaterialLabel).filter(Boolean))].join(' · ');
+function proformaGroupDescription(group: QuoteGroup, inputs?: Inputs) {
+  return [...new Set(group.materials.map((material) => proformaMaterialLabel(material, inputs)).filter(Boolean))].join('، ');
 }
 
 export function quoteProformaAmounts(
   quote: QuoteResult,
   coveringMaterial: Inputs["coveringMaterial"] = "plastic-roof-polycarbonate-walls",
+  inputs?: Inputs,
 ) {
   const rows = quote.groups
     .filter(group => group.id !== 'transport')
@@ -64,7 +76,7 @@ export function quoteProformaAmounts(
         ? coveringMaterial === 'plastic-roof-and-walls'
           ? 'پوشش سقف و بدنه پلاستیک؛ متره بدنه نیازمند تعیین رابطه و تأیید است.'
           : 'پوشش سقف پلاستیک و بدنه پلی‌کربنات'
-        : proformaGroupDescription(group),
+        : proformaGroupDescription(group, inputs),
     }));
   return { squareMetres: quote.squareMetres, rows, unitTotal: rows.reduce((sum, row) => sum + row.rate, 0), total: rows.reduce((sum, row) => sum + row.amount, 0) };
 }

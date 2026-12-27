@@ -396,7 +396,7 @@ export function Proforma({
     );
   }, [p, specs.selected, specs.climate, specs.metalType, effectivePrices]);
   const amounts = useMemo(
-    () => quoteProformaAmounts(frozenQuote, p.coveringMaterial),
+    () => quoteProformaAmounts(frozenQuote, p.coveringMaterial, p),
     [frozenQuote, p.coveringMaterial],
   );
   const manualAmountRial = Math.max(
