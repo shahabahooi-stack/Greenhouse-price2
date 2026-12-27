@@ -32,6 +32,7 @@ function proformaMaterialLabel(material: Material) {
   if (title.startsWith('پروفیل ۷۰×۷۰')) return 'پروفیل ۷۰ در ۷۰ دو میل پروفیل‌های نما';
   if (title.startsWith('لوله ۶۰ ضخامت ۱٫۵ میل کمان')) return 'لوله ۶۰ یک‌ونیم میل کمان گلخانه';
   if (title.startsWith('لوله ۶۰ ضخامت ۲ میل بادبند')) return 'لوله ۶۰ دو میل بادبند نما';
+  if (title.startsWith('پروفیل ۶۰×۶۰')) return 'پروفیل ۶۰ در ۶۰ دو میل بادبند K و V';
   if (title.startsWith('لوله ۴۲ ضخامت ۲ میل ساپورت')) return 'لوله ۴۲ دو میل ساپورت';
   if (title.startsWith('لوله ۴۲ ضخامت ۲ میل سرانداز')) return 'لوله ۴۲ دو میل سرانداز راس';
   if (title.startsWith('لوله ۳۲ ضخامت ۱٫۵ میل سرانداز')) return 'لوله ۳۲ یک‌ونیم میل سرانداز میانی (دو خط)';

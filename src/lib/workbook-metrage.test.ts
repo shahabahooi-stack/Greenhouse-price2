@@ -75,6 +75,7 @@ describe('owner workbook metrage', () => {
       'پروفیل ۷۰ در ۷۰ دو میل پروفیل‌های نما',
       'لوله ۶۰ یک‌ونیم میل کمان گلخانه',
       'لوله ۶۰ دو میل بادبند نما',
+      'پروفیل ۶۰ در ۶۰ دو میل بادبند K و V',
       'لوله ۴۲ دو میل ساپورت',
       'لوله ۴۲ دو میل سرانداز راس',
       'لوله ۳۲ یک‌ونیم میل سرانداز میانی (دو خط)',
@@ -86,11 +87,11 @@ describe('owner workbook metrage', () => {
     const positions = ordered.map(item => description.indexOf(item));
     expect(positions.every(position => position >= 0)).toBe(true);
     expect(positions).toEqual([...positions].sort((a, b) => a - b));
-    expect(description).not.toContain('۶۰×۶۰');
+    expect(description).toContain('پروفیل ۶۰ در ۶۰ دو میل بادبند K و V');
     expect(description).not.toContain(' کیلو');
     expect(description).not.toContain(' متر ·');
     expect(description).not.toContain('وزن');
-    expect(q.issues.some(issue => issue.includes('۶۰×۶۰'))).toBe(false);
+    expect(q.groups[0]?.materials.some(material => material.title.startsWith('پروفیل ۶۰×۶۰ ضخامت ۲ میل بادبند K و V'))).toBe(true);
   });
   it('keeps the two 42mm uses and the three 32mm uses as separate metrage rows', () => {
     const q = calculateQuote(p, only('structure'), defaultClimate, {}, 0, 'factory');

@@ -42,6 +42,7 @@ export const workbookPrices = [
   const rawTitle = row?.[p.titleCol];
   const overrides: Record<string, string> = {
     A13: 'ناودانی ۹ خم سطح صاف (۵۰ سانتی‌متر) ضخامت ۲ میل',
+    A11: 'پروفیل ۶۰×۶۰ ضخامت ۲ میل بادبند K و V',
     E3: 'پد سلولزی', E7: 'منبع آب سرمایش', E20: 'لوله ۳۲ ضخامت ۲', E21: 'لوله ۳۲ ضخامت ۱٫۵', E22: 'پلاستیک رول آپ', E39: 'پلاستیک سقف',
   };
   const cell = `${p.col}${p.row}`;
@@ -60,6 +61,7 @@ const structureMaterialOrder = [
   /^پروفیل ۷۰×۷۰/,
   /^لوله ۶۰ ضخامت ۱٫۵ میل کمان/,
   /^لوله ۶۰ ضخامت ۲ میل بادبند/,
+  /^پروفیل ۶۰×۶۰ ضخامت ۲ میل بادبند/,
   /^لوله ۴۲ ضخامت ۲ میل ساپورت/,
   /^لوله ۴۲ ضخامت ۲ میل سرانداز/,
   /^لوله ۳۲ ضخامت ۱٫۵ میل سرانداز/,
@@ -236,7 +238,16 @@ function calculateSingleQuote(p: Inputs, selected: Selection, climate: Climate, 
       const key = priceDef?.key ?? `__excel_structure_${p.skylight ? 'window' : 'closed'}_${r}`;
       let unit = priceDef?.unit ?? 'عدد';
       if (!p.skylight) {
-        if (r === 11) continue;
+        if (r === 11) {
+          const brace = computeBOM({ ...p, covering: false }).find(item => item.id === 'k-brace');
+          if (brace && brace.qty > 0) {
+            const density = prices[sheetDensityKey] ?? defaultSheetDensity;
+            const profile60Weight = Number.isFinite(density) && density > 0 ? 4 * 0.06 * 0.002 * density : undefined;
+            pushMetal(push, 'پروفیل ۶۰×۶۰ ضخامت ۲ میل بادبند K و V', brace.qty, key,
+              `متره بادبند K و V · ${brace.detail}`, profile60Weight);
+          }
+          continue;
+        }
         if (r === 3) {
           pushMetal(push, 'لوله ۶۰ ضخامت ۱٫۵ میل کمان گلخانه', qty * 6, key, `${sheet}!B3 × ۶ متر`, pipeWeight(60, 1.5));
           continue;
