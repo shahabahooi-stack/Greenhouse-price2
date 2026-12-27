@@ -11,7 +11,8 @@ import {
   corridorDoubleWindow,
 } from "@/lib/greenhouse-layout";
 import { quoteProformaAmounts } from "@/lib/proforma";
-import type { QuoteResult } from "@/lib/workbook-metrage";
+import { calculateQuote, emptyQuote } from "@/lib/workbook-metrage";
+import { dimensionErrors } from "@/lib/dimension-validation";
 import { companyConditions } from "@/lib/proforma-content";
 import { sentProformaDraft, type SentProformaDraft } from "@/lib/sent-proformas";
 import { formatProjectArea, type ProjectLocation } from "@/lib/site-location";
@@ -45,6 +46,7 @@ type DraftSnapshot = {
   conditions: string[];
   descriptions: Record<string, ProformaDescription>;
   specs: ProformaSpecs;
+  prices: Record<string, number> | null;
 };
 
 async function saveDraftSilently(id: string, snapshot: DraftSnapshot) {
@@ -60,7 +62,8 @@ async function saveDraftSilently(id: string, snapshot: DraftSnapshot) {
 
 export function Proforma({
   p,
-  quote,
+  prices,
+  pricesReady,
   gutterSlope,
   projectLocation,
   intendedCrop,
@@ -69,7 +72,8 @@ export function Proforma({
   onMarkSent,
 }: {
   p: Inputs;
-  quote: QuoteResult;
+  prices: Record<string, number>;
+  pricesReady: boolean;
   gutterSlope: number;
   projectLocation: ProjectLocation;
   intendedCrop: string;
@@ -97,6 +101,7 @@ export function Proforma({
   const [draftBusy, setDraftBusy] = useState(false);
   const [draftStatus, setDraftStatus] = useState("");
   const [draftError, setDraftError] = useState("");
+  const [draftPrices, setDraftPrices] = useState<Record<string, number> | null>(null);
   const pages = useRef<HTMLDivElement>(null);
   const saveTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
   const latestDraft = useRef<{ id: string; snapshot: DraftSnapshot } | null>(null);
@@ -109,6 +114,7 @@ export function Proforma({
     conditions,
     descriptions,
     specs,
+    prices: draftPrices,
   };
 
   const persistDraft = async (id: string, next: DraftSnapshot) => {
@@ -137,6 +143,9 @@ export function Proforma({
     setPayment(draft.payment || "نقد");
     setDescriptions(draft.descriptions ?? {});
     setConditions(draft.conditions.length ? draft.conditions : [...companyConditions]);
+    // قیمت‌های ذخیره‌شدهٔ همین پیش‌فاکتور مبنا می‌مانند؛ فقط پیش‌فاکتورهای قدیمی
+    // که عکس قیمت ندارند، یک‌بار با قیمت‌های جاری شرکت تثبیت می‌شوند.
+    setDraftPrices(draft.prices ?? { ...prices });
     if (draft.specs) onApplySpecs(draft.specs);
     setDraftStatus("بازیابی شد از سرور");
   };
@@ -158,6 +167,7 @@ export function Proforma({
         ? crypto.randomUUID()
         : `draft-${Date.now()}-${Math.random().toString(16).slice(2)}`;
     const now = new Date().toISOString();
+    const frozenPrices: Record<string, number> = { ...prices };
     const draft: ProformaDraft = {
       id,
       number: allocated.trim(),
@@ -167,6 +177,7 @@ export function Proforma({
       conditions: [...companyConditions],
       descriptions: {},
       specs,
+      prices: frozenPrices,
       user_id: userId,
       created_at: now,
       updated_at: now,
@@ -180,6 +191,7 @@ export function Proforma({
       conditions: draft.conditions,
       descriptions: draft.descriptions,
       specs: draft.specs,
+      prices: draft.prices,
       created_at: now,
       updated_at: now,
     });
@@ -199,6 +211,8 @@ export function Proforma({
       setDraftError("برای ذخیرهٔ پیش‌فاکتور روی سرور باید وارد حساب خود شوید.");
       return;
     }
+    // صبر تا قیمت‌های شرکت بارگیری شود؛ عکس قیمت پیش‌فاکتور جدید باید کامل باشد.
+    if (!pricesReady) return;
     let active = true;
     void (async () => {
       setDraftLoading(true);
@@ -229,9 +243,9 @@ export function Proforma({
     return () => {
       active = false;
     };
-    // فقط با تغییر حساب کاربری دوباره بارگیری می‌شود.
+    // با تغییر حساب کاربری یا آماده شدن قیمت‌های شرکت دوباره بارگیری می‌شود.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [auth?.userId]);
+  }, [auth?.userId, pricesReady]);
 
   useEffect(() => {
     latestDraft.current = draftId && !draftLoading ? { id: draftId, snapshot } : null;
@@ -254,7 +268,18 @@ export function Proforma({
     saveTimer.current = timer;
     return () => clearTimeout(timer);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [draftLoading, draftId, customer, number, date, payment, conditions, descriptions, specs]);
+  }, [
+    draftLoading,
+    draftId,
+    customer,
+    number,
+    date,
+    payment,
+    conditions,
+    descriptions,
+    specs,
+    draftPrices,
+  ]);
 
   useEffect(() => {
     try {
@@ -267,19 +292,34 @@ export function Proforma({
     }
   }, [p, gutterSlope]);
 
+  // مبلغ پیش‌فاکتور از قیمت‌های تثبیت‌شدهٔ همان پیش‌فاکتور حساب می‌شود، نه قیمت‌های
+  // جاری شرکت؛ بنابراین تغییر بعدی قیمت‌ها مبلغ پیش‌فاکتورهای قبلی را عوض نمی‌کند.
+  const effectivePrices = draftPrices ?? prices;
+  const frozenQuote = useMemo(() => {
+    const dimensionIssues = Object.values(dimensionErrors(p));
+    if (dimensionIssues.length > 0) return emptyQuote(dimensionIssues, specs.metalType);
+    return calculateQuote(
+      p,
+      specs.selected,
+      specs.climate,
+      effectivePrices,
+      effectivePrices["__profit"] ?? 0,
+      specs.metalType,
+    );
+  }, [p, specs.selected, specs.climate, specs.metalType, effectivePrices]);
   const amounts = useMemo(
-    () => quoteProformaAmounts(quote, p.coveringMaterial),
-    [quote, p.coveringMaterial],
+    () => quoteProformaAmounts(frozenQuote, p.coveringMaterial),
+    [frozenQuote, p.coveringMaterial],
   );
   const descriptionFor = (row: (typeof amounts.rows)[number]) => {
     const edited = descriptions[row.id];
     return edited?.source === row.description ? edited.value : row.description;
   };
-  const incomplete = quote.missing.length > 0 || quote.issues.length > 0;
+  const incomplete = frozenQuote.missing.length > 0 || frozenQuote.issues.length > 0;
   const draft = incomplete || amounts.total <= 0;
   const ready =
     amounts.squareMetres > 0 &&
-    quote.groups.length > 0 &&
+    frozenQuote.groups.length > 0 &&
     customer.trim().length > 0 &&
     number.trim().length > 0;
 
@@ -547,16 +587,16 @@ export function Proforma({
             className="border-r-4 border-amber-500 bg-amber-50 p-3 text-sm text-amber-950"
             role="status"
           >
-            PDF و چاپ به‌صورت پیش‌نویس فعال است. این پیش‌نویس شامل {fa(quote.missing.length)} قلم
-            بدون قیمت و {fa(quote.issues.length)} مورد نیازمند بررسی متره است؛ مبلغ یا رابطهٔ نامشخص
-            حدس زده نمی‌شود.
+            PDF و چاپ به‌صورت پیش‌نویس فعال است. این پیش‌نویس شامل {fa(frozenQuote.missing.length)}{' '}
+            قلم بدون قیمت و {fa(frozenQuote.issues.length)} مورد نیازمند بررسی متره است؛ مبلغ یا
+            رابطهٔ نامشخص حدس زده نمی‌شود.
           </p>
         )}
         {!ready && (
           <p className="text-sm text-destructive" role="status">
             {amounts.squareMetres <= 0
               ? "برای تهیهٔ پیش‌نویس، ابعاد معتبر وارد کنید."
-              : quote.groups.length === 0
+              : frozenQuote.groups.length === 0
                 ? "برای تهیهٔ پیش‌نویس، دست‌کم یک گروه کالا انتخاب کنید."
                 : !customer.trim()
                   ? "نام کارفرما را وارد کنید."

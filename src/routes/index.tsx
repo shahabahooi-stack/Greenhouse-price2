@@ -277,6 +277,7 @@ function CalculatorWorkspace({ initialTab = "calc" }: { initialTab?: "calc" | "p
     __labor: 0,
     [sheetDensityKey]: defaultSheetDensity,
   } as Prices);
+  const [pricesReady, setPricesReady] = useState(false);
   const [priceUpdatedAt, setPriceUpdatedAt] = useState<PriceTimestamps>({});
   const [selected, setSelected] = useState<Selection>(defaultSelection);
   const [calculationShown, setCalculationShown] = useState(false);
@@ -342,7 +343,11 @@ function CalculatorWorkspace({ initialTab = "calc" }: { initialTab?: "calc" | "p
         }
         const parsed = priceTimestampsSchema.safeParse(data.timestamps);
         if (parsed.success && Object.keys(parsed.data).length) setPriceUpdatedAt(parsed.data);
-      });
+      })
+      .then(
+        () => setPricesReady(true),
+        () => setPricesReady(true),
+      );
   }, [canEditPricing]);
   useEffect(() => {
     if (!portalAuth?.userId) return;
@@ -930,7 +935,8 @@ function CalculatorWorkspace({ initialTab = "calc" }: { initialTab?: "calc" | "p
               </section>
               <Proforma
                 p={p}
-                quote={quote}
+                prices={prices}
+                pricesReady={pricesReady}
                 gutterSlope={gutterSlope}
                 projectLocation={projectLocation}
                 intendedCrop={intendedCrop}
