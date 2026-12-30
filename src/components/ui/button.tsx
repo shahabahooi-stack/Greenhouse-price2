@@ -12,7 +12,7 @@ const buttonVariants = cva(
         default: "btn-gradient text-primary-foreground shadow-soft hover:brightness-105",
         destructive: "bg-destructive text-destructive-foreground shadow-sm hover:bg-destructive/90",
         outline:
-          "border border-input bg-card text-foreground shadow-sm hover:border-primary/45 hover:bg-primary/[0.05] hover:text-primary",
+          "border border-input bg-card text-foreground shadow-sm hover:border-foreground/30 hover:bg-muted/60 hover:text-foreground",
         secondary: "bg-secondary text-secondary-foreground shadow-sm hover:bg-secondary/70",
         ghost: "hover:bg-secondary hover:text-foreground",
         link: "text-primary underline-offset-4 hover:underline",

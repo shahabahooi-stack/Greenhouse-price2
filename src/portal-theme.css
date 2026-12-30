@@ -1,15 +1,18 @@
 /* ==========================================================================
-   Kian Kesht — portal visual system (2026)
-   Forest-emerald + gold, layered glass, soft depth.
+   Kian Kesht — portal visual system (2026, calm gray redesign)
+   Matte gray surfaces, charcoal rail, large radii, soft shadows.
+   The emerald/gold accents of the previous redesign are removed here;
+   print document styles (.invoice-*, .off-*, .tax-*, .purchase-*) are
+   intentionally kept untouched in styles.css.
    ========================================================================== */
 
 :root {
-  --pp-grad-primary: linear-gradient(135deg, oklch(0.55 0.145 162) 0%, oklch(0.5 0.14 164) 52%, oklch(0.44 0.12 166) 100%);
-  --pp-grad-gold: linear-gradient(135deg, oklch(0.86 0.13 84) 0%, oklch(0.74 0.15 68) 100%);
-  --pp-grad-sidebar: linear-gradient(168deg, oklch(0.27 0.052 168) 0%, oklch(0.19 0.044 174) 52%, oklch(0.23 0.058 156) 100%);
-  --pp-shadow-card: 0 1px 2px oklch(0.2 0.03 160 / 0.04), 0 18px 36px -24px oklch(0.3 0.06 165 / 0.28);
-  --pp-shadow-float: 0 30px 60px -30px oklch(0.26 0.07 165 / 0.45);
-  --pp-hairline: oklch(0.92 0.012 158);
+  --pp-grad-primary: linear-gradient(135deg, oklch(0.3 0.006 250) 0%, oklch(0.24 0.006 250) 55%, oklch(0.2 0.006 250) 100%);
+  --pp-grad-gold: linear-gradient(135deg, oklch(0.42 0.004 250) 0%, oklch(0.32 0.005 250) 100%);
+  --pp-grad-sidebar: linear-gradient(180deg, oklch(0.27 0.005 250) 0%, oklch(0.21 0.005 250) 100%);
+  --pp-shadow-card: 0 1px 2px oklch(0.25 0.004 250 / 0.05), 0 16px 34px -24px oklch(0.3 0.006 250 / 0.24);
+  --pp-shadow-float: 0 28px 56px -28px oklch(0.26 0.006 250 / 0.4);
+  --pp-hairline: oklch(0.905 0.002 250);
 }
 
 html {
@@ -24,12 +27,12 @@ body {
 }
 
 ::selection {
-  background: oklch(0.86 0.055 158 / 0.45);
+  background: oklch(0.85 0.003 250 / 0.55);
 }
 
 * {
   scrollbar-width: thin;
-  scrollbar-color: oklch(0.72 0.02 160 / 0.45) transparent;
+  scrollbar-color: oklch(0.72 0.003 250 / 0.45) transparent;
 }
 ::-webkit-scrollbar {
   width: 9px;
@@ -41,11 +44,11 @@ body {
 ::-webkit-scrollbar-thumb {
   border: 2px solid transparent;
   background-clip: padding-box;
-  background-color: oklch(0.72 0.02 160 / 0.45);
+  background-color: oklch(0.72 0.003 250 / 0.45);
   border-radius: 999px;
 }
 ::-webkit-scrollbar-thumb:hover {
-  background-color: oklch(0.62 0.03 160 / 0.6);
+  background-color: oklch(0.62 0.004 250 / 0.6);
 }
 
 /* ── App canvas ─────────────────────────────────────────────────────────── */
@@ -53,23 +56,7 @@ body {
 .portal-app {
   position: relative;
   min-height: 100vh;
-  background:
-    radial-gradient(1100px 520px at 92% -10%, oklch(0.85 0.07 152 / 0.5), transparent 68%),
-    radial-gradient(900px 460px at 2% -4%, oklch(0.92 0.05 92 / 0.55), transparent 66%),
-    linear-gradient(180deg, oklch(0.985 0.007 142) 0%, oklch(0.963 0.012 152) 100%);
-}
-
-.portal-app::before {
-  content: "";
-  position: fixed;
-  inset: 0;
-  z-index: 0;
-  pointer-events: none;
-  opacity: 0.7;
-  background-image: radial-gradient(oklch(0.36 0.05 162 / 0.07) 1px, transparent 1px);
-  background-size: 24px 24px;
-  -webkit-mask-image: radial-gradient(ellipse 90% 60% at 50% 0%, #000 0%, transparent 78%);
-  mask-image: radial-gradient(ellipse 90% 60% at 50% 0%, #000 0%, transparent 78%);
+  background: var(--background);
 }
 
 /* ── Header ─────────────────────────────────────────────────────────────── */
@@ -503,23 +490,23 @@ body {
   font-variant-numeric: tabular-nums;
 }
 .portal-canvas :where(table:not(.invoice-table, .invoice-specs, .tax-items, .tax-totals, .off-items, .purchase-table) thead th) {
-  background: color-mix(in oklch, var(--primary) 7%, white);
-  color: color-mix(in oklch, var(--primary) 72%, black);
+  background: oklch(0.945 0.002 250);
+  color: oklch(0.34 0.005 250);
   font-weight: 700;
-  border-bottom-color: color-mix(in oklch, var(--primary) 22%, var(--border));
+  border-bottom-color: var(--border);
 }
 .portal-canvas :where(table:not(.invoice-table, .invoice-specs, .tax-items, .tax-totals, .off-items, .purchase-table) tbody tr:hover) {
-  background: color-mix(in oklch, var(--primary) 4%, white);
+  background: oklch(0.965 0.001 250);
 }
 
 /* Primary gradient button helper */
 .btn-gradient {
   background-image: var(--pp-grad-primary);
-  box-shadow: 0 16px 30px -18px oklch(0.5 0.14 162 / 0.85), inset 0 1px 0 oklch(1 0 0 / 0.18);
+  box-shadow: 0 14px 28px -16px oklch(0.25 0.006 250 / 0.7), inset 0 1px 0 oklch(1 0 0 / 0.16);
 }
 .btn-gradient:hover {
-  filter: saturate(1.05) brightness(1.05);
-  box-shadow: 0 22px 38px -18px oklch(0.5 0.14 162 / 0.95), inset 0 1px 0 oklch(1 0 0 / 0.2);
+  filter: brightness(1.08);
+  box-shadow: 0 18px 32px -16px oklch(0.25 0.006 250 / 0.75), inset 0 1px 0 oklch(1 0 0 / 0.18);
 }
 
 /* ── Work desk ──────────────────────────────────────────────────────────── */
@@ -528,16 +515,13 @@ body {
   position: relative;
   isolation: isolate;
   overflow: hidden;
-  border-radius: 30px;
+  border-radius: 28px;
   padding: 1.6rem;
-  color: oklch(0.98 0.01 150);
-  background-color: oklch(0.24 0.05 168);
-  background-image:
-    radial-gradient(120% 150% at 100% 0%, oklch(0.5 0.12 152 / 0.85) 0%, transparent 58%),
-    radial-gradient(95% 120% at 0% 110%, oklch(0.66 0.13 88 / 0.32) 0%, transparent 62%),
-    var(--pp-grad-sidebar);
+  color: oklch(0.98 0.001 250);
+  background-color: oklch(0.24 0.005 250);
+  background-image: var(--pp-grad-sidebar);
   box-shadow:
-    0 44px 80px -48px oklch(0.24 0.06 170 / 0.9),
+    0 36px 70px -44px oklch(0.25 0.006 250 / 0.8),
     inset 0 1px 0 oklch(1 0 0 / 0.1);
 }
 .desk-hero::before {

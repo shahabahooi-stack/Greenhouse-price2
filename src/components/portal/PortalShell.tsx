@@ -11,7 +11,8 @@ import {
   LogOut,
   Mail,
   Rotate3D,
-  Sparkles,
+  Search,
+  Settings,
   Store,
   Tags,
   Truck,
@@ -29,6 +30,7 @@ import {
 import type { PortalAuth } from "./auth-context";
 import { FloatingStaffChat, saveProfilePhoto } from "./PortalModules";
 import { isDemoModeEnabled } from "@/lib/demo-mode";
+import { cn } from "@/lib/utils";
 import "../../portal-mobile-groups.css";
 
 const navigation: { id: PortalModule; label: string; icon: typeof Calculator }[] = [
@@ -76,6 +78,7 @@ export function PortalShell({
   const [profilePhoto, setProfilePhoto] = useState(auth.profilePhoto ?? "");
   const [profilePhotoBusy, setProfilePhotoBusy] = useState(false);
   const [profilePhotoError, setProfilePhotoError] = useState("");
+  const [searchQuery, setSearchQuery] = useState("");
   const visibleNavigation = useMemo(
     () => navigation.filter((item) => canAccessModuleForUser(auth.role, item.id, auth.permissions)),
     [auth.role, auth.permissions],
@@ -86,6 +89,7 @@ export function PortalShell({
     module === "account"
       ? "حساب کاربری"
       : (navGroups.find((group) => group.items.includes(module))?.label ?? "پورتال");
+  const activeGroupDef = navGroups.find((group) => group.label === activeGroup);
   const todayLabel = useMemo(
     () =>
       new Intl.DateTimeFormat("fa-IR-u-ca-persian", {
@@ -95,6 +99,25 @@ export function PortalShell({
       }).format(new Date()),
     [],
   );
+
+  const visibleGroups = useMemo(
+    () =>
+      navGroups
+        .map((group) => ({
+          ...group,
+          items: group.items
+            .map((id) => visibleNavigation.find((item) => item.id === id))
+            .filter((item): item is (typeof navigation)[number] => Boolean(item)),
+        }))
+        .filter((group) => group.items.length > 0 || group.showModel),
+    [visibleNavigation],
+  );
+
+  const searchResults = useMemo(() => {
+    const query = searchQuery.trim();
+    if (!query) return [];
+    return visibleNavigation.filter((item) => item.label.includes(query));
+  }, [searchQuery, visibleNavigation]);
 
   useEffect(() => {
     setProfilePhoto(auth.profilePhoto ?? "");
@@ -176,202 +199,247 @@ export function PortalShell({
     </label>
   );
 
+  const groupTarget = (group: (typeof visibleGroups)[number]) =>
+    group.items.find((item) => item.id === module)?.id ?? group.items[0]?.id;
+
   return (
     <div className="portal-app min-h-screen text-foreground" dir="rtl">
-      <header className="portal-header sticky top-0 z-40 print:hidden">
-        <div className="mx-auto flex h-16 max-w-[1680px] items-center justify-between gap-3 px-3 sm:px-5">
+      {/* ریل آیکونی تیره و شناور — لبه راست در چیدمان راست‌چین */}
+      <nav aria-label="گروه‌های اصلی سامانه" className="portal-rail print:hidden">
+        <Link
+          to="/"
+          search={{ module: "workdesk" }}
+          className="portal-rail-brand"
+          aria-label="کیان کشت یاران توس — میز کار"
+        >
+          <img src="/icons/kk-emblem-192.png" alt="" className="size-6 object-contain" />
+        </Link>
+        <div className="portal-rail-items">
+          {visibleGroups.map((group) => {
+            const GroupIcon = group.icon;
+            const target = groupTarget(group);
+            const active = activeGroup === group.label;
+            const className = cn("portal-rail-item", active && "is-active");
+            const content = (
+              <>
+                <GroupIcon className="size-5" aria-hidden="true" />
+                <span className="portal-rail-label">{group.label}</span>
+              </>
+            );
+            return target ? (
+              <Link key={group.label} to="/" search={{ module: target }} className={className} aria-current={active ? "page" : undefined}>
+                {content}
+              </Link>
+            ) : (
+              <Link key={group.label} to="/model" className={className} aria-current={active ? "page" : undefined}>
+                {content}
+              </Link>
+            );
+          })}
+        </div>
+        <div className="portal-rail-foot">
           <Link
             to="/"
-            search={{ module: "workdesk" }}
-            className="portal-brand flex min-w-0 items-center gap-2.5"
+            search={{ module: "account" }}
+            className={cn("portal-rail-item", module === "account" && "is-active")}
+            aria-label="تنظیمات حساب کاربری"
+            aria-current={module === "account" ? "page" : undefined}
           >
-            <span className="portal-brand-mark">
-              <img
-                src="/icons/kk-emblem-192.png"
-                alt="کیان کشت یاران توس"
-                className="h-8 w-16 object-contain"
-              />
-            </span>
-            <span className="hidden min-w-0 sm:block">
-              <span className="portal-brand-eyebrow">MANAGEMENT PORTAL</span>
-              <span className="portal-brand-name truncate">کیان کشت یاران توس</span>
-            </span>
+            <Settings className="size-5" aria-hidden="true" />
+            <span className="portal-rail-label">تنظیمات</span>
           </Link>
-
-          <div className="flex min-w-0 items-center gap-2.5 sm:gap-3">
-            <span className="portal-status hidden md:inline-flex">
-              <span className="portal-status-dot" />
-              سامانهٔ فعال
-            </span>
-            {avatarInput}
-            <Link
-              to="/"
-              search={{ module: "account" }}
-              aria-label="حساب کاربری من"
-              className="flex min-w-0 flex-col rounded-xl px-1.5 py-0.5 text-right leading-tight transition-colors hover:bg-secondary/60"
-            >
-              <p className="max-w-24 truncate text-[13px] font-bold leading-5 sm:max-w-44">
-                {displayName}
-              </p>
-              <p className="text-[11px] text-muted-foreground">{roleLabels[auth.role]}</p>
-            </Link>
-            <button type="button" onClick={() => void logout()} className="portal-logout">
-              <LogOut className="size-3.5" />
-              <span className="hidden sm:inline">خروج</span>
-            </button>
-          </div>
+          <button type="button" onClick={() => void logout()} className="portal-rail-item" aria-label="خروج از سامانه">
+            <LogOut className="size-5" aria-hidden="true" />
+            <span className="portal-rail-label">خروج</span>
+          </button>
         </div>
-        <nav
-          aria-label="بخش‌های پورتال"
-          className="portal-mobile-nav portal-mobile-groups lg:hidden"
-        >
-          <div className="portal-mobile-tools">
-            <Link
-              to="/"
-              search={{ module: "account" }}
-              aria-current={module === "account" ? "page" : undefined}
-              className="portal-mobile-tool"
-              data-active={module === "account"}
-            >
-              <UserRound className="size-4 shrink-0" />
-              <span>حساب کاربری من</span>
-            </Link>
-          </div>
-          <div className="portal-mobile-group-grid">
-            {navGroups.map((group) => {
-              const items = group.items
-                .map((id) => visibleNavigation.find((item) => item.id === id))
-                .filter((item): item is (typeof navigation)[number] => Boolean(item));
-              if (items.length === 0 && !group.showModel) return null;
-              const GroupIcon = group.icon;
-              return (
-                <details
-                  key={group.label}
-                  className="portal-mobile-group"
-                  open={activeGroup === group.label}
-                >
-                  <summary className="portal-mobile-group-heading">
-                    <GroupIcon className="size-4 shrink-0" aria-hidden="true" />
-                    <span>{group.label}</span>
-                    <span className="portal-mobile-group-count" aria-label={`${items.length + (group.showModel ? 1 : 0)} بخش`}>
-                      {items.length + (group.showModel ? 1 : 0)}
-                    </span>
-                  </summary>
-                  <div className="portal-mobile-group-links">
-                    {group.showModel && (
-                      <Link to="/model" className="portal-mobile-link">
-                        <Rotate3D className="size-4 shrink-0" />
-                        <span>مدل سه‌بعدی سازه</span>
-                      </Link>
-                    )}
-                    {items.map(({ id, label, icon: Icon }) => (
-                      <Link
-                        key={id}
-                        to="/"
-                        search={{ module: id }}
-                        aria-current={module === id ? "page" : undefined}
-                        className="portal-mobile-link"
-                        data-active={module === id}
-                      >
-                        <Icon className="size-4 shrink-0" />
-                        <span>{label}</span>
-                      </Link>
-                    ))}
-                  </div>
-                </details>
-              );
-            })}
-          </div>
-        </nav>
-      </header>
+      </nav>
 
-      <div className="relative z-10 mx-auto flex max-w-[1680px] gap-5 lg:px-5 lg:pt-5">
-        <aside className="portal-sidebar sticky top-[84px] mb-5 hidden max-h-[calc(100vh-104px)] w-[276px] shrink-0 flex-col p-2.5 lg:flex print:hidden">
-          <div className="portal-sidebar-user">
-            <span className="portal-sidebar-avatar">
-              {profilePhoto ? (
-                <img src={profilePhoto} alt="" className="size-full object-cover" />
-              ) : (
-                displayName.slice(0, 1) || "؟"
-              )}
-            </span>
-            <div className="min-w-0">
-              <p className="truncate text-[12.5px] font-bold text-white">{displayName}</p>
-              <p className="truncate text-[10.5px] text-white/75">{roleLabels[auth.role]}</p>
-            </div>
-            <Sparkles className="portal-sidebar-badge size-4" />
+      {/* پنل ناوبری روشن */}
+      <aside className="portal-navpanel print:hidden">
+        <div className="portal-navpanel-user">
+          {avatarInput}
+          <div className="min-w-0 flex-1">
+            <p className="truncate text-[13px] font-extrabold leading-5">{displayName}</p>
+            <p className="truncate text-[11px] text-muted-foreground">{roleLabels[auth.role]}</p>
           </div>
-
-          <nav
-            aria-label="ناوبری اصلی"
-            className="portal-nav-scroll mt-1 flex flex-1 flex-col overflow-y-auto pb-0.5"
+          <Link
+            to="/"
+            search={{ module: "account" }}
+            className="portal-navpanel-account"
+            aria-label="حساب کاربری من"
           >
-            {navGroups.map((group) => {
-              const items = group.items
-                .map((id) => visibleNavigation.find((item) => item.id === id))
-                .filter((item): item is (typeof navigation)[number] => Boolean(item));
-              if (items.length === 0 && !group.showModel) return null;
-              return (
-                <div key={group.label} className="flex flex-col gap-0.5">
-                  <p className="portal-nav-section">{group.label}</p>
-                  {group.showModel && (
-                    <Link to="/model" className="portal-nav-item">
-                      <span className="portal-nav-icon">
-                        <Rotate3D className="size-4" />
-                      </span>
-                      <span className="truncate">مدل سه‌بعدی سازه</span>
-                    </Link>
-                  )}
-                  {items.map(({ id, label, icon: Icon }) => (
+            حساب من
+          </Link>
+        </div>
+
+        <label className="portal-navpanel-search">
+          <Search className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
+          <input
+            type="search"
+            value={searchQuery}
+            onChange={(event) => setSearchQuery(event.target.value)}
+            placeholder="جست‌وجو در بخش‌های سامانه…"
+            aria-label="جست‌وجو در بخش‌های سامانه"
+          />
+        </label>
+
+        {searchQuery.trim() ? (
+          <nav aria-label="نتایج جست‌وجو" className="portal-navpanel-scroll">
+            <p className="portal-navpanel-section">نتایج جست‌وجو</p>
+            {searchResults.length === 0 ? (
+              <p className="px-2 py-1 text-xs text-muted-foreground">بخشی با این جست‌وجو پیدا نشد.</p>
+            ) : (
+              searchResults.map(({ id, label, icon: Icon }) => (
+                <Link
+                  key={id}
+                  to="/"
+                  search={{ module: id }}
+                  className="portal-navpanel-item"
+                  data-active={module === id}
+                  aria-current={module === id ? "page" : undefined}
+                  onClick={() => setSearchQuery("")}
+                >
+                  <span className="portal-navpanel-item-icon">
+                    <Icon className="size-4" />
+                  </span>
+                  <span className="truncate">{label}</span>
+                </Link>
+              ))
+            )}
+          </nav>
+        ) : (
+          <nav aria-label="ناوبری اصلی" className="portal-navpanel-scroll">
+            {activeGroupDef && (
+              <div>
+                <p className="portal-navpanel-section">{activeGroupDef.label}</p>
+                {activeGroupDef.showModel && (
+                  <Link to="/model" className="portal-navpanel-item">
+                    <span className="portal-navpanel-item-icon">
+                      <Rotate3D className="size-4" />
+                    </span>
+                    <span className="truncate">مدل سه‌بعدی سازه</span>
+                  </Link>
+                )}
+                {activeGroupDef.items
+                  .map((id) => visibleNavigation.find((item) => item.id === id))
+                  .filter((item): item is (typeof navigation)[number] => Boolean(item))
+                  .map(({ id, label, icon: Icon }) => (
                     <Link
                       key={id}
                       to="/"
                       search={{ module: id }}
-                      aria-current={module === id ? "page" : undefined}
-                      className="portal-nav-item"
+                      className="portal-navpanel-item"
                       data-active={module === id}
+                      aria-current={module === id ? "page" : undefined}
                     >
-                      <span className="portal-nav-icon">
+                      <span className="portal-navpanel-item-icon">
                         <Icon className="size-4" />
                       </span>
                       <span className="truncate">{label}</span>
                     </Link>
                   ))}
-                </div>
+              </div>
+            )}
+
+            <p className="portal-navpanel-section portal-navpanel-section-spaced">همهٔ بخش‌ها</p>
+            {visibleGroups.map((group) => {
+              const GroupIcon = group.icon;
+              const target = groupTarget(group);
+              const content = (
+                <>
+                  <span className="portal-navpanel-item-icon">
+                    <GroupIcon className="size-4" />
+                  </span>
+                  <span className="truncate flex-1">{group.label}</span>
+                  <span className="portal-navpanel-count">
+                    {group.items.length + (group.showModel ? 1 : 0)}
+                  </span>
+                </>
+              );
+              return target ? (
+                <Link
+                  key={group.label}
+                  to="/"
+                  search={{ module: target }}
+                  className="portal-navpanel-item"
+                  data-active={activeGroup === group.label}
+                  aria-current={activeGroup === group.label ? "page" : undefined}
+                >
+                  {content}
+                </Link>
+              ) : (
+                <Link key={group.label} to="/model" className="portal-navpanel-item">
+                  {content}
+                </Link>
               );
             })}
+
+            <div className="portal-navpanel-foot">
+              <p>سامانهٔ یکپارچهٔ مدیریت و برآورد گلخانه</p>
+              <span className="portal-navpanel-version">v2.0</span>
+            </div>
           </nav>
+        )}
+      </aside>
 
-          <div className="portal-sidebar-foot">
-            <p className="text-[9.5px] leading-4 text-white/60">
-              سامانهٔ یکپارچهٔ مدیریت و برآورد گلخانه
-            </p>
-            <span className="portal-version">v2.0</span>
-          </div>
-        </aside>
+      {/* هدر موبایل */}
+      <header className="portal-mobile-header print:hidden">
+        <Link to="/" search={{ module: "workdesk" }} className="flex min-w-0 items-center gap-2">
+          <img src="/icons/kk-emblem-192.png" alt="" className="h-8 w-14 object-contain" />
+          <span className="truncate text-[13px] font-extrabold">کیان کشت یاران توس</span>
+        </Link>
+        <div className="flex items-center gap-2">
+          {avatarInput}
+          <button type="button" onClick={() => void logout()} className="portal-logout" aria-label="خروج">
+            <LogOut className="size-4" />
+            <span className="hidden sm:inline">خروج</span>
+          </button>
+        </div>
+      </header>
 
-        <main className="portal-canvas min-w-0 flex-1 px-3 pb-10 pt-4 sm:px-5 lg:px-0 lg:pt-0">
+      {/* نوار پایینی شناور موبایل */}
+      <nav aria-label="گروه‌های اصلی سامانه" className="portal-bottombar print:hidden">
+        {visibleGroups.map((group) => {
+          const GroupIcon = group.icon;
+          const target = groupTarget(group);
+          const active = activeGroup === group.label;
+          const className = cn("portal-bottombar-item", active && "is-active");
+          return target ? (
+            <Link key={group.label} to="/" search={{ module: target }} className={className} aria-current={active ? "page" : undefined}>
+              <GroupIcon className="size-5" aria-hidden="true" />
+              <span>{group.label}</span>
+            </Link>
+          ) : (
+            <Link key={group.label} to="/model" className={className} aria-current={active ? "page" : undefined}>
+              <GroupIcon className="size-5" aria-hidden="true" />
+              <span>{group.label}</span>
+            </Link>
+          );
+        })}
+      </nav>
+
+      <div className="portal-layout">
+        <main className="portal-canvas min-w-0 flex-1">
           {isDemoModeEnabled && (
-            <div role="status" className="mb-3 rounded-xl border border-amber-400 bg-amber-50 px-4 py-2 text-sm font-semibold text-amber-900 print:hidden">
+            <div role="status" className="portal-demo-banner print:hidden">
               پیش‌نمایش دمو: اطلاعات نمایشی و خالی هستند؛ ثبت و ذخیره‌سازی غیرفعال است.
             </div>
           )}
           <div className="portal-canvas-head">
-            <div className="flex min-w-0 items-center gap-2.5">
+            <div className="flex min-w-0 items-center gap-3">
               <span className="portal-canvas-icon">
-                <ActiveIcon className="size-4" />
+                <ActiveIcon className="size-5" />
               </span>
               <div className="min-w-0">
                 <p className="portal-eyebrow">پورتال مدیریت · {activeGroup}</p>
                 <p className="portal-crumb truncate">{activeItem.label}</p>
               </div>
             </div>
-            <div className="flex flex-wrap items-center gap-2">
-              <span className="portal-chip">
-                <CalendarDays className="size-3.5" />
-                {todayLabel}
-              </span>
-            </div>
+            <span className="portal-chip">
+              <CalendarDays className="size-3.5" />
+              {todayLabel}
+            </span>
           </div>
           {children}
         </main>
@@ -381,7 +449,7 @@ export function PortalShell({
       {(logoutError || profilePhotoError) && (
         <p
           role="alert"
-          className="fixed bottom-4 left-4 z-50 rounded-2xl bg-destructive px-4 py-3 text-sm text-destructive-foreground shadow-float"
+          className="fixed bottom-24 left-4 z-50 rounded-2xl bg-destructive px-4 py-3 text-sm text-destructive-foreground shadow-float lg:bottom-4"
         >
           {logoutError || profilePhotoError}
         </p>

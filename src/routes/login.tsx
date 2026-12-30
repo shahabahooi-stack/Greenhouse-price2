@@ -232,18 +232,18 @@ function Login() {
     >
       <div
         aria-hidden="true"
-        className="pointer-events-none absolute inset-0 -z-10 bg-[#07130f]"
+        className="pointer-events-none absolute inset-0 -z-10 bg-[#e8e8ea]"
       />
       <div
         aria-hidden="true"
-        className="pointer-events-none absolute inset-0 -z-10 opacity-70"
+        className="pointer-events-none absolute inset-0 -z-10 opacity-60"
         style={{
           backgroundImage:
-            "radial-gradient(60rem 34rem at 85% -10%, rgba(16,185,129,0.22), transparent 62%), radial-gradient(48rem 28rem at 5% 108%, rgba(232,179,75,0.16), transparent 62%), linear-gradient(to left, rgba(16,185,129,0.07) 1px, transparent 1px), linear-gradient(to bottom, rgba(16,185,129,0.07) 1px, transparent 1px)",
+            "radial-gradient(60rem 34rem at 85% -10%, rgba(255,255,255,0.8), transparent 62%), radial-gradient(48rem 28rem at 5% 108%, rgba(35,35,38,0.1), transparent 62%), linear-gradient(to left, rgba(35,35,38,0.045) 1px, transparent 1px), linear-gradient(to bottom, rgba(35,35,38,0.045) 1px, transparent 1px)",
           backgroundSize: "auto, auto, 58px 58px, 58px 58px",
         }}
       />
-      <section className="relative z-10 w-full max-w-sm space-y-5 rounded-[28px] border border-white/60 bg-white/95 p-5 text-foreground shadow-[0_40px_90px_-40px_rgba(0,0,0,0.65)] sm:p-6">
+      <section className="relative z-10 w-full max-w-sm space-y-5 rounded-[28px] border border-white/70 bg-white/95 p-5 text-foreground shadow-[0_36px_80px_-44px_rgba(35,35,38,0.45)] sm:p-6">
         <div className="space-y-4 text-center">
           <img
             src="/icons/kk-emblem-192.png"
@@ -251,7 +251,7 @@ function Login() {
             className="mx-auto h-14 w-28 rounded-md object-contain"
           />
           <div>
-            <p className="text-sm font-semibold text-primary">پورتال سازمانی</p>
+            <p className="text-sm font-semibold text-muted-foreground">پورتال سازمانی</p>
             <h1 className="mt-1 font-display text-2xl font-bold">ورود به کیان کشت یاران توس</h1>
           </div>
           <p className="text-sm leading-6 text-muted-foreground">
@@ -260,7 +260,7 @@ function Login() {
         </div>
         {isDemoModeEnabled && (
           <p
-            className="rounded-lg border border-primary/25 bg-primary/5 p-3 text-center text-sm leading-6 text-primary"
+            className="rounded-2xl border border-border bg-muted/70 p-3 text-center text-sm leading-6 text-foreground"
             role="status"
           >
             ورود نمایشی پیش‌نمایش: نام کاربری <bdi dir="ltr">{DEMO_USERNAME}</bdi> و رمز{" "}
@@ -269,7 +269,7 @@ function Login() {
         )}
         {reason === "role" && (
           <p
-            className="rounded-lg border border-amber-500/30 bg-amber-500/10 p-3 text-sm leading-6 text-amber-900"
+            className="rounded-2xl border border-border bg-muted/70 p-3 text-sm leading-6 text-foreground"
             role="status"
           >
             حساب شما در انتظار تأیید مدیر سامانه است.
@@ -313,7 +313,7 @@ function Login() {
         </div>}
         {pendingApproval && mode === "login" && (
           <p
-            className="rounded-lg border border-amber-500/30 bg-amber-500/10 p-3 text-sm leading-6 text-amber-900"
+            className="rounded-2xl border border-border bg-muted/70 p-3 text-sm leading-6 text-foreground"
             role="status"
           >
             حساب شما در انتظار تأیید مدیر سامانه است.
@@ -321,7 +321,7 @@ function Login() {
         )}
         {success && (
           <p
-            className="rounded-lg border border-emerald-500/30 bg-emerald-500/10 p-3 text-sm leading-6 text-emerald-800"
+            className="rounded-2xl border border-border bg-muted/70 p-3 text-sm leading-6 text-foreground"
             role="status"
           >
             {success}
@@ -400,7 +400,7 @@ function Login() {
             </Button>
             {!isDemoModeEnabled && <button
               type="button"
-              className="mx-auto block text-xs font-semibold text-primary hover:underline"
+              className="mx-auto block text-xs font-semibold text-foreground underline-offset-4 hover:underline"
               onClick={() => {
                 setMode("reset");
                 setError("");
@@ -448,7 +448,7 @@ function Login() {
             <label className="block space-y-2 text-sm font-medium">
               واحد سازمانی درخواستی
               <select
-                className="h-10 w-full rounded-xl border border-input bg-card px-3.5 shadow-sm transition-all hover:border-primary/40 focus:border-primary focus:outline-none focus:ring-4 focus:ring-primary/15"
+                className="h-10 w-full rounded-xl border border-input bg-card px-3.5 shadow-sm transition-all hover:border-foreground/25 focus:border-foreground focus:bg-card focus:outline-none focus:ring-4 focus:ring-foreground/15"
                 value={requestedRole}
                 onChange={(event) => setRequestedRole(event.target.value as AppRole)}
               >
@@ -510,7 +510,7 @@ function Login() {
             </Button>
             <button
               type="button"
-              className="mx-auto block text-xs font-semibold text-primary hover:underline"
+              className="mx-auto block text-xs font-semibold text-foreground underline-offset-4 hover:underline"
               onClick={() => {
                 setMode("login");
                 setError("");

@@ -1,173 +1,459 @@
-/* Misty executive overlay: high-key botanical canvas, frosted glass surfaces,
-   charcoal pills and soft sage accents. Scoped to .portal-app */
+/* Calm gray overlay (model-2 language): matte gray canvas, floating charcoal
+   rail, light navigation panel, very light cards with large radii and soft
+   shadows. Accent is neutral charcoal only. Scoped to .portal-app.
+   Print document styles live in styles.css and are untouched here. */
 .portal-app {
-  --lux-gold: oklch(0.83 0.12 82);
-  --lux-gold-soft: oklch(0.92 0.06 85);
-  --lux-navy: oklch(0.44 0.11 165);
-  --lux-navy-soft: oklch(0.55 0.1 164);
-  --lux-navy-icon: oklch(0.5 0.11 164);
-  --lux-forest: oklch(0.5 0.12 162);
-  --lux-forest-deep: oklch(0.36 0.09 166);
-  --lux-mist: oklch(0.97 0.012 155);
-  --lux-hairline: oklch(0.9 0.02 160);
-  --background: oklch(0.97 0.012 155);
-  --card: oklch(1 0 0 / 0.92);
-  --border: oklch(0.9 0.02 160);
-  --input: oklch(0.9 0.02 160);
-  --ring: oklch(0.6 0.13 162);
-  --primary: oklch(0.5 0.14 162);
-  --primary-foreground: oklch(0.99 0.01 150);
-  --foreground: oklch(0.24 0.04 165);
-  --muted-foreground: oklch(0.5 0.03 162);
-  --secondary: oklch(0.95 0.02 158);
-  --secondary-foreground: oklch(0.3 0.06 165);
-  --muted: oklch(0.95 0.015 158);
-  --accent: oklch(0.93 0.04 158);
-  --accent-foreground: oklch(0.3 0.07 165);
+  --lux-ink: oklch(0.26 0.006 250);
+  --lux-ink-soft: oklch(0.36 0.005 250);
+  --lux-muted: oklch(0.52 0.004 250);
+  --lux-hairline: oklch(0.905 0.002 250);
+  --lux-panel: oklch(0.975 0.001 250);
+  --lux-card: oklch(1 0 0);
+  --lux-rail: oklch(0.24 0.006 250);
+  --lux-rail-item: oklch(0.88 0.002 250 / 0.72);
+  --background: oklch(0.945 0.002 250);
+  --card: oklch(1 0 0);
+  --border: oklch(0.905 0.002 250);
+  --input: oklch(0.9 0.002 250);
+  --ring: oklch(0.45 0.005 250);
+  --primary: oklch(0.26 0.006 250);
+  --primary-foreground: oklch(0.985 0.001 250);
+  --foreground: oklch(0.27 0.005 250);
+  --muted-foreground: oklch(0.52 0.004 250);
+  --secondary: oklch(0.935 0.002 250);
+  --secondary-foreground: oklch(0.32 0.005 250);
+  --muted: oklch(0.935 0.002 250);
+  --accent: oklch(0.92 0.002 250);
+  --accent-foreground: oklch(0.3 0.005 250);
   background-color: var(--background);
-  background-image:
-    radial-gradient(62rem 32rem at 100% -8%, oklch(0.78 0.1 165 / 0.16), transparent 62%),
-    radial-gradient(54rem 30rem at -8% 108%, oklch(0.88 0.08 84 / 0.14), transparent 60%),
-    linear-gradient(180deg, oklch(0.985 0.008 155) 0%, oklch(0.965 0.014 160) 100%);
+  background-image: none;
 }
-/* Soft emerald wash behind every page (no photo). */
-.portal-app::before {
-  inset: 0;
-  opacity: 0.55;
-  background-image:
-    radial-gradient(48rem 26rem at 85% -10%, oklch(0.72 0.12 165 / 0.18), transparent 65%),
-    radial-gradient(40rem 22rem at 8% 0%, oklch(0.86 0.09 84 / 0.14), transparent 65%);
-  filter: none;
-  -webkit-mask-image: linear-gradient(180deg, #000 0%, #000 62%, transparent 100%);
-  mask-image: linear-gradient(180deg, #000 0%, #000 62%, transparent 100%);
-}
-/* Header uses the same pine panel colour as the right-hand rail. */
-.portal-app .portal-header {
-  background: linear-gradient(168deg, oklch(0.3 0.07 170), oklch(0.24 0.06 176));
-  backdrop-filter: blur(18px) saturate(1.05);
-  -webkit-backdrop-filter: blur(18px) saturate(1.05);
-  border-bottom: 1px solid oklch(0.85 0.1 82 / 0.35);
-  box-shadow: 0 18px 40px -34px oklch(0.18 0.05 176 / 0.7);
-}
-.portal-app .portal-header p {
-  color: oklch(1 0 0);
-}
-.portal-app .portal-header p + p {
-  color: oklch(0.92 0.018 152 / 0.7);
-}
-.portal-app .portal-header a:hover {
-  background: oklch(1 0 0 / 0.1);
-}
-.portal-app .portal-brand-name {
-  color: oklch(1 0 0);
-}
-.portal-app .portal-brand-eyebrow {
-  color: oklch(0.88 0.08 88 / 0.9);
-}
-.portal-app .portal-status {
-  background: oklch(1 0 0 / 0.14);
-  border-color: oklch(1 0 0 / 0.22);
-  color: oklch(0.95 0.03 150);
-}
-.portal-app .portal-logout {
-  background: oklch(1 0 0 / 0.14);
-  border-color: oklch(1 0 0 / 0.24);
-  color: oklch(0.97 0.01 150);
-}
-.portal-app .portal-logout:hover {
-  background: oklch(0.97 0.02 25 / 0.95);
-  border-color: oklch(1 0 0 / 0.4);
-  color: oklch(0.48 0.18 25);
-}
-/* The right-hand navigation rail is a deep pine panel, so it stands apart from
-   the pale page and every label on it is light-on-dark. */
-.portal-app .portal-sidebar {
-  background: linear-gradient(168deg, oklch(0.3 0.07 170) 0%, oklch(0.22 0.055 178) 58%, oklch(0.26 0.06 164) 100%);
-  backdrop-filter: blur(20px) saturate(1.05);
-  -webkit-backdrop-filter: blur(20px) saturate(1.05);
-  border: 1px solid oklch(0.85 0.1 82 / 0.28);
-  border-radius: 1.75rem;
+.portal-app::before { content: none; }
+
+/* ── Floating charcoal icon rail (right edge in RTL) ─────────────────────── */
+.portal-app .portal-rail {
+  position: fixed;
+  inset-block: 0.75rem;
+  inset-inline-start: 0.75rem;
+  z-index: 40;
+  display: none;
+  flex-direction: column;
+  align-items: center;
+  width: 4.25rem;
+  padding: 0.7rem 0.45rem;
+  border-radius: 2rem;
+  background: var(--lux-rail);
+  color: oklch(0.985 0.001 250);
   box-shadow:
-    0 34px 70px -44px oklch(0.18 0.05 176 / 0.6),
+    0 24px 48px -24px oklch(0.2 0.006 250 / 0.55),
     inset 0 1px 0 oklch(1 0 0 / 0.12);
 }
-.portal-app .portal-sidebar::before {
-  background: radial-gradient(ellipse at 50% 100%, oklch(0.8 0.12 88 / 0.2), transparent 70%);
+.portal-app .portal-rail-brand {
+  display: grid;
+  place-items: center;
+  width: 2.6rem;
+  height: 2.6rem;
+  border-radius: 999px;
+  background: oklch(1 0 0 / 0.08);
+  box-shadow: inset 0 0 0 1px oklch(1 0 0 / 0.12);
 }
-.portal-app .portal-nav-item {
-  color: oklch(0.93 0.014 152 / 0.8);
+.portal-app .portal-rail-items {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.35rem;
+  margin-top: 1rem;
 }
-.portal-app .portal-nav-item:hover {
+.portal-app .portal-rail-item {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 2.85rem;
+  height: 2.85rem;
+  border-radius: 999px;
+  color: var(--lux-rail-item);
+  transition: background-color 160ms ease, color 160ms ease, transform 160ms ease;
+}
+.portal-app .portal-rail-item:hover {
   background: oklch(1 0 0 / 0.1);
-  color: oklch(0.995 0.004 140);
-  transform: translateX(-2px);
+  color: oklch(0.985 0.001 250);
 }
-.portal-app .portal-nav-item[aria-current="page"],
-.portal-app .portal-nav-item[data-active="true"] {
-  background: linear-gradient(100deg, oklch(1 0 0 / 0.2), oklch(1 0 0 / 0.08));
-  box-shadow: inset 0 0 0 1px oklch(1 0 0 / 0.14), 0 14px 26px -20px oklch(0.12 0.03 180 / 0.8);
-  color: oklch(1 0 0);
+.portal-app .portal-rail-item.is-active {
+  background: oklch(1 0 0);
+  color: var(--lux-ink);
+  box-shadow: 0 12px 24px -14px oklch(0 0 0 / 0.5);
 }
-.portal-app .portal-nav-item[data-active="true"]::after {
-  background-image: linear-gradient(180deg, oklch(0.9 0.09 88), oklch(0.8 0.1 80));
-  box-shadow: 0 0 14px oklch(0.88 0.1 84 / 0.65);
+.portal-app .portal-rail-label {
+  position: absolute;
+  inset-inline-start: calc(100% + 0.6rem);
+  top: 50%;
+  transform: translateY(-50%) translateX(4px);
+  padding: 0.3rem 0.6rem;
+  border-radius: 0.6rem;
+  background: var(--lux-ink);
+  color: oklch(0.985 0.001 250);
+  font-size: 0.68rem;
+  font-weight: 700;
+  white-space: nowrap;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 160ms ease, transform 160ms ease;
 }
-.portal-app .portal-nav-icon {
-  background: oklch(1 0 0 / 0.12);
-  color: oklch(0.95 0.02 150);
-  box-shadow: inset 0 0 0 1px oklch(1 0 0 / 0.08);
+.portal-app .portal-rail-item:hover .portal-rail-label,
+.portal-app .portal-rail-item:focus-visible .portal-rail-label {
+  opacity: 1;
+  transform: translateY(-50%) translateX(0);
 }
-.portal-app .portal-nav-item:hover .portal-nav-icon {
-  background: oklch(1 0 0 / 0.2);
-  color: oklch(1 0 0);
+.portal-app .portal-rail-foot {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.35rem;
+  margin-top: auto;
+  padding-top: 0.6rem;
+  border-top: 1px solid oklch(1 0 0 / 0.12);
 }
-.portal-app .portal-nav-item[data-active="true"] .portal-nav-icon {
-  background-image: linear-gradient(135deg, oklch(0.9 0.1 88), oklch(0.79 0.11 80));
-  color: oklch(0.26 0.045 70);
-  box-shadow: 0 8px 18px -10px oklch(0.2 0.03 80 / 0.6);
+.portal-app .portal-rail-item:focus-visible,
+.portal-app .portal-rail-brand:focus-visible {
+  outline: 3px solid oklch(0.75 0.004 250);
+  outline-offset: 2px;
 }
-.portal-app .portal-nav-section {
-  color: oklch(0.9 0.03 152 / 0.55);
+
+/* ── Light navigation panel ──────────────────────────────────────────────── */
+.portal-app .portal-navpanel {
+  position: fixed;
+  inset-block: 0.75rem;
+  inset-inline-start: 5.75rem;
+  z-index: 30;
+  display: none;
+  flex-direction: column;
+  width: 16.5rem;
+  padding: 1rem 0.85rem;
+  border-radius: 1.75rem;
+  background: var(--lux-panel);
+  border: 1px solid var(--lux-hairline);
+  box-shadow: 0 20px 44px -32px oklch(0.25 0.005 250 / 0.35);
 }
-.portal-app .portal-canvas-head,
+.portal-app .portal-navpanel-user {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  padding: 0.25rem 0.3rem 0.8rem;
+}
+.portal-app .portal-avatar {
+  position: relative;
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 2.5rem;
+  height: 2.5rem;
+  overflow: hidden;
+  border-radius: 999px;
+  background: var(--lux-ink);
+  color: oklch(0.985 0.001 250);
+  font-size: 0.95rem;
+  font-weight: 800;
+  cursor: pointer;
+  box-shadow: inset 0 1px 0 oklch(1 0 0 / 0.18);
+}
+.portal-app .portal-avatar:hover { filter: brightness(1.12); }
+.portal-app .portal-navpanel-account {
+  flex: none;
+  padding: 0.35rem 0.65rem;
+  border-radius: 999px;
+  background: oklch(0.935 0.002 250);
+  color: var(--lux-ink-soft);
+  font-size: 0.68rem;
+  font-weight: 800;
+  text-decoration: none;
+}
+.portal-app .portal-navpanel-account:hover { background: oklch(0.92 0.002 250); }
+.portal-app .portal-navpanel-search {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  min-height: 2.6rem;
+  padding-inline: 0.8rem;
+  border-radius: 999px;
+  background: oklch(0.94 0.002 250);
+  border: 1px solid transparent;
+  transition: border-color 160ms ease, background-color 160ms ease, box-shadow 160ms ease;
+}
+.portal-app .portal-navpanel-search:focus-within {
+  background: #fff;
+  border-color: var(--lux-ink);
+  box-shadow: 0 0 0 4px oklch(0.45 0.005 250 / 0.16);
+}
+.portal-app .portal-navpanel-search input {
+  min-width: 0;
+  flex: 1;
+  border: 0;
+  background: transparent;
+  font-size: 0.78rem;
+  color: var(--foreground);
+  outline: none;
+}
+.portal-app .portal-navpanel-scroll {
+  margin-top: 0.9rem;
+  overflow-y: auto;
+  scrollbar-width: thin;
+}
+.portal-app .portal-navpanel-section {
+  padding: 0.2rem 0.55rem 0.45rem;
+  font-size: 0.66rem;
+  font-weight: 800;
+  letter-spacing: 0.02em;
+  color: var(--lux-muted);
+}
+.portal-app .portal-navpanel-section-spaced { margin-top: 1rem; }
+.portal-app .portal-navpanel-item {
+  display: flex;
+  align-items: center;
+  gap: 0.55rem;
+  min-height: 2.6rem;
+  padding: 0.45rem 0.55rem;
+  border-radius: 0.95rem;
+  color: oklch(0.38 0.005 250);
+  font-size: 0.8rem;
+  font-weight: 650;
+  line-height: 1.5;
+  text-decoration: none;
+  transition: background-color 160ms ease, color 160ms ease;
+}
+.portal-app .portal-navpanel-item:hover { background: oklch(0.94 0.002 250); color: var(--lux-ink); }
+.portal-app .portal-navpanel-item[data-active="true"] {
+  background: #fff;
+  color: var(--lux-ink);
+  font-weight: 800;
+  box-shadow: 0 10px 22px -18px oklch(0.25 0.005 250 / 0.45);
+}
+.portal-app .portal-navpanel-item-icon {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 2rem;
+  height: 2rem;
+  border-radius: 0.7rem;
+  background: oklch(0.94 0.002 250);
+  color: oklch(0.45 0.004 250);
+}
+.portal-app .portal-navpanel-item[data-active="true"] .portal-navpanel-item-icon {
+  background: var(--lux-ink);
+  color: oklch(0.985 0.001 250);
+}
+.portal-app .portal-navpanel-count {
+  display: inline-flex;
+  min-width: 1.45rem;
+  height: 1.45rem;
+  align-items: center;
+  justify-content: center;
+  padding-inline: 0.35rem;
+  border-radius: 999px;
+  background: oklch(0.94 0.002 250);
+  color: var(--lux-muted);
+  font-size: 0.68rem;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+}
+.portal-app .portal-navpanel-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  margin-top: 1.1rem;
+  padding: 0.7rem 0.55rem 0.1rem;
+  border-top: 1px solid var(--lux-hairline);
+  color: var(--lux-muted);
+  font-size: 0.68rem;
+  line-height: 1.6;
+}
+.portal-app .portal-navpanel-version {
+  flex: none;
+  padding: 0.08rem 0.45rem;
+  border-radius: 999px;
+  border: 1px solid var(--lux-hairline);
+  background: #fff;
+  font-variant-numeric: tabular-nums;
+}
+
+/* ── Layout offsets (desktop only) ───────────────────────────────────────── */
+@media (min-width: 1024px) {
+  .portal-app .portal-rail,
+  .portal-app .portal-navpanel { display: flex; }
+  .portal-app .portal-layout {
+    padding-inline-start: 23.75rem;
+    padding-top: 0.75rem;
+    padding-bottom: 0.75rem;
+    padding-inline-end: 0.75rem;
+  }
+  .portal-app .portal-canvas {
+    min-height: calc(100vh - 1.5rem);
+    padding: 1.4rem 1.6rem 2rem;
+    border-radius: 1.75rem;
+    background: var(--lux-panel);
+    border: 1px solid var(--lux-hairline);
+    box-shadow: 0 24px 52px -40px oklch(0.25 0.005 250 / 0.4);
+  }
+  .portal-app .portal-mobile-header,
+  .portal-app .portal-bottombar { display: none; }
+}
+@media (max-width: 1023px) {
+  .portal-app .portal-layout { padding: 0; }
+  .portal-app .portal-canvas { padding: 1rem 1rem 7.5rem; }
+  .portal-app .portal-mobile-header {
+    position: sticky;
+    top: 0;
+    z-index: 40;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.75rem;
+    min-height: 3.6rem;
+    padding: 0.5rem 0.9rem;
+    background: oklch(0.975 0.001 250 / 0.92);
+    backdrop-filter: blur(14px);
+    -webkit-backdrop-filter: blur(14px);
+    border-bottom: 1px solid var(--lux-hairline);
+  }
+  .portal-app .portal-logout {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.35rem;
+    min-height: 2.3rem;
+    padding: 0.4rem 0.7rem;
+    border-radius: 999px;
+    background: oklch(0.935 0.002 250);
+    color: var(--lux-ink-soft);
+    font-size: 0.75rem;
+    font-weight: 800;
+  }
+  .portal-app .portal-bottombar {
+    position: fixed;
+    inset-inline: 0.75rem;
+    bottom: 0.75rem;
+    z-index: 40;
+    display: flex;
+    gap: 0.2rem;
+    padding: 0.5rem;
+    border-radius: 1.6rem;
+    background: var(--lux-rail);
+    box-shadow: 0 24px 48px -24px oklch(0.2 0.006 250 / 0.55), inset 0 1px 0 oklch(1 0 0 / 0.12);
+  }
+  .portal-app .portal-bottombar-item {
+    display: flex;
+    flex: 1 1 0;
+    min-width: 0;
+    flex-direction: column;
+    align-items: center;
+    gap: 0.18rem;
+    padding: 0.45rem 0.15rem 0.35rem;
+    border-radius: 1.1rem;
+    color: var(--lux-rail-item);
+    font-size: 0.6rem;
+    font-weight: 700;
+    line-height: 1.35;
+    text-align: center;
+    text-decoration: none;
+  }
+  .portal-app .portal-bottombar-item span {
+    max-width: 100%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .portal-app .portal-bottombar-item.is-active {
+    background: #fff;
+    color: var(--lux-ink);
+  }
+  .portal-app .portal-bottombar-item:focus-visible {
+    outline: 3px solid oklch(0.75 0.004 250);
+    outline-offset: 2px;
+  }
+}
+@media (min-width: 1024px) {
+  .portal-app .portal-mobile-header,
+  .portal-app .portal-bottombar { display: none !important; }
+}
+
+/* ── Canvas surfaces: very light cards, large radii, soft shadows ────────── */
+.portal-app .portal-canvas-head { margin-bottom: 1.35rem; }
+.portal-app .portal-canvas-icon {
+  width: 2.7rem;
+  height: 2.7rem;
+  border-radius: 1rem;
+  background-image: var(--pp-grad-primary);
+  color: oklch(0.985 0.001 250);
+  box-shadow: 0 14px 26px -18px oklch(0.25 0.006 250 / 0.6), inset 0 1px 0 oklch(1 0 0 / 0.18);
+}
+.portal-app .portal-eyebrow { color: var(--lux-muted); }
+.portal-app .portal-crumb {
+  font-size: 1.45rem;
+  font-weight: 800;
+  line-height: 1.45;
+  color: var(--lux-ink);
+}
+.portal-app .portal-chip {
+  background: #fff;
+  border-color: var(--lux-hairline);
+  color: var(--lux-muted);
+  box-shadow: 0 10px 22px -20px oklch(0.25 0.005 250 / 0.4);
+}
+.portal-app .portal-demo-banner {
+  margin-bottom: 1rem;
+  padding: 0.7rem 1rem;
+  border-radius: 1rem;
+  border: 1px solid var(--lux-hairline);
+  background: oklch(0.94 0.002 250);
+  color: var(--lux-ink-soft);
+  font-size: 0.8rem;
+  font-weight: 700;
+  text-align: center;
+}
 .portal-app main section.rounded-3xl,
 .portal-app main .bg-card {
-  background: oklch(1 0 0 / 0.78);
-  backdrop-filter: blur(14px);
-  -webkit-backdrop-filter: blur(14px);
-  border-color: oklch(0.89 0.012 138);
-  box-shadow:
-    inset 0 1px 0 oklch(1 0 0 / 0.85),
-    0 26px 50px -36px oklch(0.32 0.02 150 / 0.28);
+  background: #fff;
+  border-color: var(--lux-hairline);
+  box-shadow: 0 18px 38px -30px oklch(0.25 0.005 250 / 0.32);
 }
-.portal-app .portal-crumb {
-  color: oklch(0.24 0.04 165);
+.portal-app .portal-canvas h1,
+.portal-app .portal-canvas h2,
+.portal-app .portal-canvas h3 { color: var(--lux-ink); }
+.portal-app .portal-canvas .desk-hero h1,
+.portal-app .portal-canvas .desk-hero h2,
+.portal-app .portal-canvas .desk-hero h3,
+.portal-app .portal-canvas .calc-intro h1,
+.portal-app .portal-canvas .calc-intro h2,
+.portal-app .portal-canvas .calc-intro h3,
+.portal-app .portal-canvas .calc-total h1,
+.portal-app .portal-canvas .calc-total h2,
+.portal-app .portal-canvas .calc-total h3 { color: oklch(0.99 0.001 250); }
+.portal-app .font-display { letter-spacing: -0.01em; }
+.portal-app .letter-page {
+  box-shadow: 0 2px 4px oklch(0.25 0.004 250 / 0.08), 0 12px 28px -14px oklch(0.25 0.004 250 / 0.16);
 }
-.portal-app .portal-eyebrow {
-  color: oklch(0.52 0.03 162);
-}
+
+/* ── Inputs: soft light-gray fields, faint border, clear focus ───────────── */
 .portal-app main input:not([type=checkbox]):not([type=radio]):not([type=file]),
 .portal-app main textarea,
 .portal-app main select {
-  background: oklch(1 0 0 / 0.92);
-  border-color: oklch(0.88 0.02 160);
+  background: oklch(0.965 0.001 250);
+  border-color: oklch(0.9 0.002 250);
   border-radius: 0.9rem;
-  color: oklch(0.24 0.04 165);
-  box-shadow: 0 1px 2px oklch(0.24 0.04 165 / 0.05), inset 0 0 0 1px oklch(0.94 0.015 160);
+  color: var(--foreground);
+  caret-color: var(--lux-ink);
+  box-shadow: inset 0 1px 2px oklch(0.25 0.004 250 / 0.05);
   transition: border-color .2s, box-shadow .2s, background-color .2s;
 }
 .portal-app main input:not([type=checkbox]):not([type=radio]):not([type=file]):hover,
 .portal-app main textarea:hover,
-.portal-app main select:hover {
-  border-color: oklch(0.72 0.08 162);
-}
+.portal-app main select:hover { border-color: oklch(0.8 0.003 250); }
 .portal-app main input:focus,
 .portal-app main textarea:focus,
 .portal-app main select:focus {
   outline: none;
-  border-color: var(--primary);
-  background: oklch(1 0 0);
-  box-shadow: 0 0 0 4px color-mix(in oklch, var(--primary) 18%, transparent), 0 1px 2px oklch(0.24 0.04 165 / 0.05);
+  border-color: var(--lux-ink);
+  background: #fff;
+  box-shadow: 0 0 0 4px oklch(0.45 0.005 250 / 0.16);
 }
 .portal-app main input[aria-invalid="true"],
 .portal-app main textarea[aria-invalid="true"],
@@ -178,73 +464,52 @@
 .portal-app main input:disabled,
 .portal-app main textarea:disabled,
 .portal-app main select:disabled {
-  background: oklch(0.955 0.012 158);
+  background: oklch(0.94 0.002 250);
   color: var(--muted-foreground);
   cursor: not-allowed;
   box-shadow: none;
 }
+
+/* ── Primary actions and tabs: charcoal only ─────────────────────────────── */
 .portal-app main button.bg-primary,
 .portal-app main a.bg-primary {
-  background: linear-gradient(135deg, oklch(0.55 0.145 162), oklch(0.44 0.12 166));
-  border: 1px solid oklch(0.5 0.14 162 / 0.45);
-  color: oklch(0.985 0.004 120);
-  box-shadow: 0 14px 26px -16px oklch(0.5 0.14 162 / 0.55), inset 0 1px 0 oklch(1 0 0 / 0.14);
-  transition: transform .2s, box-shadow .2s;
+  background-image: var(--pp-grad-primary);
+  border: 1px solid oklch(0.26 0.006 250 / 0.5);
+  color: oklch(0.985 0.001 250);
+  box-shadow: 0 14px 26px -18px oklch(0.25 0.006 250 / 0.55), inset 0 1px 0 oklch(1 0 0 / 0.16);
+  transition: transform .2s, box-shadow .2s, filter .2s;
 }
-.portal-app main button.bg-primary:hover { transform: translateY(-1px); }
-.portal-app .portal-chip {
-  background: oklch(1 0 0 / 0.8);
-  border-color: oklch(0.89 0.012 138);
-  color: oklch(0.45 0.04 162);
-}
+.portal-app main button.bg-primary:hover,
+.portal-app main a.bg-primary:hover { transform: translateY(-1px); filter: brightness(1.1); }
 .portal-app .portal-pill {
-  background: oklch(1 0 0 / 0.8);
-  border-color: oklch(0.89 0.012 138);
-  color: oklch(0.45 0.04 162);
+  background: #fff;
+  border-color: var(--lux-hairline);
+  color: oklch(0.42 0.004 250);
 }
 .portal-app .portal-pill[data-active="true"] {
-  background-image: linear-gradient(135deg, oklch(0.55 0.145 162), oklch(0.44 0.12 166));
-  color: oklch(0.985 0.004 120);
-  box-shadow: 0 12px 24px -16px oklch(0.5 0.14 162 / 0.6);
+  background-image: var(--pp-grad-primary);
+  color: oklch(0.985 0.001 250);
+  box-shadow: 0 12px 24px -18px oklch(0.25 0.006 250 / 0.55);
 }
-.portal-app .portal-canvas-icon {
-  background-image: linear-gradient(135deg, oklch(0.55 0.145 162), oklch(0.45 0.12 166));
-  color: oklch(0.985 0.005 120);
-  box-shadow: 0 14px 26px -16px oklch(0.5 0.14 162 / 0.45), inset 0 1px 0 oklch(1 0 0 / 0.22);
-}
-.portal-app .desk-hero-tab {
-  color: oklch(0.98 0.005 120 / 0.85);
-}
-.portal-app .desk-hero-tab[data-active="true"] {
-  background-image: linear-gradient(135deg, oklch(0.55 0.145 162), oklch(0.44 0.12 166));
-  color: oklch(0.985 0.004 120);
-}
-/* tabs = charcoal pills */
+.portal-app [role="tab"] { color: oklch(0.42 0.004 250); }
+.portal-app [role="tab"]:hover { color: var(--lux-ink); }
 .portal-app [role="tab"][data-state="active"],
 .portal-app [role="tab"][aria-selected="true"] {
-  background: linear-gradient(135deg, oklch(0.55 0.145 162), oklch(0.44 0.12 166));
-  color: oklch(0.985 0.004 120);
+  background-image: var(--pp-grad-primary);
+  color: oklch(0.985 0.001 250);
   border-color: transparent;
 }
-.portal-app [role="tab"] {
-  color: oklch(0.4 0.04 162);
-}
-.portal-app [role="tab"]:hover {
-  color: oklch(0.3 0.08 162);
-}
-.portal-app .desk-hero [role="tab"],
-.portal-app .desk-hero [role="tab"]:hover {
-  color: oklch(0.98 0.005 120 / 0.92);
-}
 .portal-app [role="tab"][data-state="active"]:hover,
-.portal-app [role="tab"][aria-selected="true"]:hover {
-  color: oklch(0.985 0.004 120);
+.portal-app [role="tab"][aria-selected="true"]:hover { color: oklch(0.985 0.001 250); }
+.portal-app .desk-hero [role="tab"],
+.portal-app .desk-hero [role="tab"]:hover { color: oklch(0.98 0.001 250 / 0.92); }
+.portal-app .desk-hero-tab { color: oklch(0.98 0.001 250 / 0.85); }
+.portal-app .desk-hero-tab[data-active="true"] {
+  background-image: var(--pp-grad-primary);
+  color: oklch(0.985 0.001 250);
 }
-.portal-app .letter-page {
-  box-shadow: 0 2px 4px oklch(0.3 0.02 150 / 0.08), 0 12px 28px -14px oklch(0.3 0.02 150 / 0.16);
-}
-.portal-app .font-display { letter-spacing: -0.01em; }
-/* surfaces */
+
+/* ── Work-desk surfaces ──────────────────────────────────────────────────── */
 .portal-app .desk-stat,
 .portal-app .desk-panel,
 .portal-app .desk-shortcut,
@@ -254,25 +519,18 @@
 .portal-app .desk-focus,
 .portal-app .desk-note,
 .portal-app .desk-clock {
-  background: oklch(1 0 0 / 0.78);
-  backdrop-filter: blur(12px);
-  -webkit-backdrop-filter: blur(12px);
-  border-color: oklch(0.89 0.012 138);
-  color: oklch(0.24 0.04 165);
-  box-shadow: 0 26px 50px -38px oklch(0.32 0.02 150 / 0.3);
+  background: #fff;
+  border-color: var(--lux-hairline);
+  color: var(--foreground);
+  box-shadow: 0 18px 38px -32px oklch(0.25 0.005 250 / 0.3);
 }
 .portal-app .desk-stat-value,
 .portal-app .desk-panel-head,
 .portal-app .desk-letter,
-.portal-app .desk-task {
-  color: oklch(0.24 0.04 165);
-}
+.portal-app .desk-task { color: var(--lux-ink); }
 .portal-app .desk-stat-label,
-.portal-app .desk-stat-arrow {
-  color: oklch(0.36 0.04 162);
-}
-/* Icon chips: full colour of the unit with a white glyph, so every icon reads
-   clearly on the pale glass cards and each desk keeps a separate colour. */
+.portal-app .desk-stat-arrow { color: oklch(0.42 0.004 250); }
+/* Desk icon chips stay in their unit tone (helps scanning), glyphs white. */
 .portal-app .desk-stat-icon,
 .portal-app .desk-panel-icon,
 .portal-app .desk-shortcut-icon {
@@ -282,163 +540,58 @@
     color-mix(in oklch, var(--tone, var(--desk-steel)) 82%, white),
     color-mix(in oklch, var(--tone, var(--desk-steel)) 70%, black)
   );
-  color: oklch(0.995 0.003 120);
+  color: oklch(0.995 0.001 250);
   box-shadow:
     0 12px 22px -16px color-mix(in oklch, var(--tone, var(--desk-steel)) 85%, transparent),
     inset 0 1px 0 oklch(1 0 0 / 0.3);
 }
 .portal-app .desk-stat-icon svg,
 .portal-app .desk-panel-icon svg,
-.portal-app .desk-shortcut-icon svg {
-  color: currentColor;
-  stroke-width: 2.2;
-}
+.portal-app .desk-shortcut-icon svg { color: currentColor; stroke-width: 2.2; }
 .portal-app .desk-count {
-  background: oklch(0.94 0.008 136);
-  color: oklch(0.3 0.05 162);
+  background: oklch(0.94 0.002 250);
+  color: oklch(0.38 0.004 250);
 }
-.portal-app .desk-chip {
-  color: oklch(0.41 0.04 162);
-}
-/* Active filter pill: dark fill with white text. Without this fill the white
-   text sat on the pale glass and disappeared. */
+.portal-app .desk-chip { color: oklch(0.42 0.004 250); }
 .portal-app .desk-chip[data-active="true"] {
-  background: linear-gradient(135deg, oklch(0.55 0.145 162), oklch(0.44 0.12 166));
+  background-image: var(--pp-grad-primary);
   border-color: transparent;
-  color: oklch(0.995 0.004 120);
-  box-shadow: 0 10px 20px -14px oklch(0.5 0.14 162 / 0.7);
+  color: oklch(0.985 0.001 250);
+  box-shadow: 0 10px 20px -16px oklch(0.25 0.006 250 / 0.6);
 }
 .portal-app .desk-chip:hover:not([data-active="true"]) {
-  color: oklch(0.3 0.08 162);
-  border-color: oklch(0.72 0.06 162);
+  color: var(--lux-ink);
+  border-color: oklch(0.8 0.003 250);
 }
 .portal-app .desk-shortcut {
-  background: color-mix(in oklch, var(--tone, var(--desk-steel)) 9%, oklch(1 0 0 / 0.86));
-  border-color: color-mix(in oklch, var(--tone, var(--desk-steel)) 38%, oklch(0.9 0.012 138));
-  color: color-mix(in oklch, var(--tone, var(--desk-steel)) 34%, oklch(0.17 0.04 165));
+  background: #fff;
+  border-color: var(--lux-hairline);
+  color: var(--lux-ink);
 }
-.portal-app .desk-shortcut:hover {
-  background: color-mix(in oklch, var(--tone, var(--desk-steel)) 17%, white);
-  border-color: color-mix(in oklch, var(--tone, var(--desk-steel)) 58%, white);
-}
+.portal-app .desk-shortcut:hover { background: oklch(0.97 0.001 250); }
 .portal-app .desk-priority {
-  background: color-mix(in oklch, var(--tone, var(--desk-steel)) 16%, white);
-  color: color-mix(in oklch, var(--tone, var(--desk-steel)) 62%, black);
-  box-shadow: inset 0 0 0 1px color-mix(in oklch, var(--tone, var(--desk-steel)) 52%, transparent);
+  background: oklch(0.94 0.002 250);
+  color: var(--lux-ink-soft);
+  box-shadow: inset 0 0 0 1px var(--lux-hairline);
 }
-.portal-app .desk-note {
-  color: color-mix(in oklch, var(--tone, var(--desk-steel)) 20%, oklch(0.18 0.04 165));
+.portal-app .desk-note { color: oklch(0.36 0.004 250); }
+.portal-app .desk-clock-time { color: var(--lux-ink); }
+.portal-app .desk-clock-date { color: var(--lux-muted); }
+.portal-app .desk-hero {
+  background-color: oklch(0.24 0.005 250);
+  background-image: var(--pp-grad-sidebar);
 }
-.portal-app .desk-focus {
-  background: oklch(1 0 0 / 0.7);
-  border-color: oklch(0.89 0.012 138);
+.portal-app .desk-hero-tab[data-active="true"] {
+  background-image: var(--pp-grad-primary);
+  color: oklch(0.985 0.001 250);
+  box-shadow: 0 12px 24px -18px oklch(0 0 0 / 0.5);
 }
-.portal-app .desk-note {
-  background: oklch(1 0 0 / 0.7);
-  border-color: oklch(0.89 0.012 138);
-  color: oklch(0.3 0.05 162);
-}
-.portal-app .desk-clock {
-  background: oklch(1 0 0 / 0.72);
-  border-color: oklch(0.89 0.012 138);
-}
-.portal-app .desk-clock-time {
-  color: oklch(0.24 0.04 165);
-}
-.portal-app .desk-clock-date {
-  color: oklch(0.52 0.03 162);
-}
-.portal-app .portal-sidebar-user {
-  background: oklch(1 0 0 / 0.1);
-  border-color: oklch(1 0 0 / 0.14);
-  box-shadow: inset 0 1px 0 oklch(1 0 0 / 0.1);
-}
-.portal-app .portal-sidebar-user p:first-of-type {
-  color: oklch(1 0 0);
-}
-.portal-app .portal-sidebar-user p + p {
-  color: oklch(0.92 0.018 152 / 0.66);
-}
-.portal-app .portal-sidebar-badge {
-  color: oklch(0.9 0.1 88 / 0.9);
-}
-.portal-app .portal-sidebar-foot {
-  border-top-color: oklch(1 0 0 / 0.14);
-}
-.portal-app .portal-sidebar-foot p {
-  color: oklch(0.9 0.016 152 / 0.6);
-}
-.portal-app .portal-version {
-  border-color: oklch(1 0 0 / 0.2);
-  color: oklch(0.92 0.016 152 / 0.72);
-}
-.portal-app .portal-mobile-nav {
-  border-top-color: oklch(1 0 0 / 0.16);
-  background: oklch(1 0 0 / 0.06);
-  backdrop-filter: blur(14px);
-  -webkit-backdrop-filter: blur(14px);
-}
-.portal-app .portal-mobile-nav .portal-pill {
-  background: oklch(1 0 0 / 0.14);
-  border-color: oklch(1 0 0 / 0.22);
-  color: oklch(0.96 0.012 150);
-}
-.portal-app .portal-mobile-nav .portal-pill[data-active="true"] {
-  background-image: linear-gradient(135deg, oklch(0.9 0.1 88), oklch(0.8 0.11 80));
-  border-color: transparent;
-  color: oklch(0.27 0.05 70);
-}
-.portal-app .portal-canvas h1,
-.portal-app .portal-canvas h2,
-.portal-app .portal-canvas h3 {
-  color: oklch(0.24 0.04 165);
-}
-.portal-app .portal-canvas .desk-hero h1,
-.portal-app .portal-canvas .desk-hero h2,
-.portal-app .portal-canvas .desk-hero h3,
-.portal-app .portal-canvas .calc-intro h1,
-.portal-app .portal-canvas .calc-intro h2,
-.portal-app .portal-canvas .calc-intro h3,
-.portal-app .portal-canvas .calc-total h1,
-.portal-app .portal-canvas .calc-total h2,
-.portal-app .portal-canvas .calc-total h3 {
-  color: oklch(0.99 0.008 150);
-}
+.portal-app .desk-hero-tab[data-active="true"],
+.portal-app .desk-hero-tab:hover { border-color: oklch(1 0 0 / 0.22); }
+
 @media (prefers-reduced-motion: reduce) {
   .portal-app * { transition: none !important; }
 }
 @media print {
   .portal-app { background: none !important; }
-}
-
-/* ── Per-desk palette ──────────────────────────────────────────────────────
-   Every work desk sets its own --tone; the hero surface and its active unit
-   tab follow that tone so each desk is visually distinct while icons stay navy. */
-.portal-app .desk-hero {
-  /* Fallback for browsers without relative colors, then the desk's own hue. */
-  background-color: color-mix(in oklch, var(--tone, oklch(0.46 0.055 158)) 38%, oklch(0.2 0.04 168));
-  background-color: oklch(from var(--tone, oklch(0.46 0.055 158)) 0.3 calc(c * 0.95) h);
-  background-image: radial-gradient(120% 150% at 100% 0%, oklch(0.4 0.06 195 / 0.5) 0%, transparent 58%), radial-gradient(95% 120% at 0% 110%, oklch(0.7 0.09 86 / 0.22) 0%, transparent 62%);
-  background-image:
-    radial-gradient(120% 150% at 100% 0%, oklch(from var(--tone, oklch(0.46 0.055 158)) 0.38 calc(c * 1.02) h) 0%, transparent 58%),
-    radial-gradient(95% 120% at 0% 110%, oklch(0.7 0.09 86 / 0.22) 0%, transparent 62%);
-}
-.portal-app .desk-hero-tab[data-active="true"] {
-  background-image: linear-gradient(135deg, oklch(from var(--tone, oklch(0.46 0.055 158)) 0.45 calc(c * 1.05) h), oklch(from var(--tone, oklch(0.46 0.055 158)) 0.33 calc(c * 0.9) h));
-  color: oklch(0.99 0.005 120);
-  box-shadow: 0 12px 24px -16px oklch(from var(--tone, oklch(0.46 0.055 158)) 0.38 calc(c * 1.1) h / 0.6);
-}
-.portal-app .desk-hero-tab[data-active="true"],
-.portal-app .desk-hero-tab:hover {
-  border-color: oklch(1 0 0 / 0.22);
-}
-/* Typing surfaces: frosted white with a faint warm hairline all round. */
-.portal-app main input:not([type=checkbox]):not([type=radio]):not([type=file]),
-.portal-app main textarea,
-.portal-app main select {
-  caret-color: var(--primary);
-}
-.portal-app .portal-chip,
-.portal-app .portal-pill {
-  border-color: oklch(0.89 0.012 138);
 }
