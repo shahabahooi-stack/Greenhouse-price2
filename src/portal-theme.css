@@ -502,13 +502,13 @@ body {
 .portal-canvas :where(table) {
   font-variant-numeric: tabular-nums;
 }
-.portal-canvas :where(table thead th) {
+.portal-canvas :where(table:not(.invoice-table, .invoice-specs, .tax-items, .tax-totals, .off-items, .purchase-table) thead th) {
   background: color-mix(in oklch, var(--primary) 7%, white);
   color: color-mix(in oklch, var(--primary) 72%, black);
   font-weight: 700;
   border-bottom-color: color-mix(in oklch, var(--primary) 22%, var(--border));
 }
-.portal-canvas :where(table tbody tr:hover) {
+.portal-canvas :where(table:not(.invoice-table, .invoice-specs, .tax-items, .tax-totals, .off-items, .purchase-table) tbody tr:hover) {
   background: color-mix(in oklch, var(--primary) 4%, white);
 }
 
