@@ -221,6 +221,11 @@ export function QuoteControls({
                           ))}
                         </select>
                       </label>
+                      <p className="text-[11px] leading-4 text-muted-foreground">
+                        در حالت محاسبه استاندارد، تعداد و ظرفیت مشعل و کوره از روی بار حرارتی و
+                        ظرفیت‌های استاندارد بازار پیشنهاد می‌شود. این توان فقط در حالت معمولی به کار
+                        می‌رود.
+                      </p>
                     </div>
                   )}
                   {item.id === "irrigation" && (

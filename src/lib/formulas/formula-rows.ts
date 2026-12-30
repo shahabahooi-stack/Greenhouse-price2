@@ -23,6 +23,7 @@ export const formulaRows: FormulaRow[] = [
   { id: "base!K21", name: "عرض کل", input: "totalWidth" },
   { id: "base!L21", name: "طول گلخانه", input: "length" },
   { id: "base!M21", name: "عرض دهانه", input: "spanWidth" },
+  { id: "base!coveringMaterial", name: "نوع پوشش", input: "coveringMaterial" },
   // ── سازه بدون پنجره ──
   // ── سازه با پنجره یک‌طرفه ──
   // ── سازه با پنجره دوطرفه ──

@@ -885,8 +885,10 @@ export function Proforma({
               متن را می‌توانید ویرایش کنید؛ تغییرات خودکار روی سرور برای حساب شما ذخیره می‌شود.
             </p>
             {amounts.rows.map((row) => (
-              <label key={row.id} className="block space-y-1 text-sm">
-                <span>{row.title}</span>
+              <div key={row.id} className="space-y-1">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-sm font-semibold">{row.title}</span>
+                </div>
                 <textarea
                   rows={3}
                   className="w-full rounded-md border border-input bg-background p-3"
@@ -899,7 +901,7 @@ export function Proforma({
                     }))
                   }
                 />
-              </label>
+              </div>
             ))}
           </div>
         </details>

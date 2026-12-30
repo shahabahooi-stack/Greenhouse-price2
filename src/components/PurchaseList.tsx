@@ -2,7 +2,7 @@ import { useMemo, useState } from 'react';
 import { ClipboardCheck, Download, Printer, Share2 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
-import { purchaseCsv, purchaseItems, purchaseText } from '@/lib/purchase-list';
+import { padBlockSummary, pieceSummary, purchaseCsv, purchaseItems, purchaseText, sheetSummary } from '@/lib/purchase-list';
 import type { QuoteResult } from '@/lib/workbook-metrage';
 import type { Inputs } from '@/lib/metrage';
 import { totalLength } from '@/lib/greenhouse-layout';
@@ -39,7 +39,7 @@ export function PurchaseList({ p, quote }: { p: Inputs; quote: QuoteResult }) {
     description: 'Read the aggregated goods and their uses currently shown in the purchase list, including unresolved metrage warnings; does not send or export anything.',
     annotations: { readOnlyHint: true, untrustedContentHint: true },
     execute: () => runWebMCPTool('read_purchase_list', () => [summary,
-      ...items.map(item => `${item.id}: ${item.title} — ${item.qty} ${item.unit}؛ محل مصرف: ${item.uses.join('؛ ')}`),
+      ...items.map(item => `${item.id}: ${item.title} — ${item.qty} ${item.unit}${item.pieces.length ? `؛ ${pieceSummary(item.pieces)}` : ''}${item.sheets ? `؛ ${sheetSummary(item.sheets)}` : ''}${padBlockSummary(item.padRollHeight, item.qty) ? `؛ ${padBlockSummary(item.padRollHeight, item.qty)}` : ''}؛ محل مصرف: ${item.uses.join('؛ ')}`),
       ...quote.issues.map(issue => `هشدار: ${issue}`), 'مقادیر خالص و بدون پرت؛ مجوز خرید نهایی نیست.'].join('\n')),
   });
   const share = async () => {
@@ -80,7 +80,7 @@ export function PurchaseList({ p, quote }: { p: Inputs; quote: QuoteResult }) {
       </div>
       <div className="flex flex-wrap gap-x-6 gap-y-2 text-sm"><span>تعداد اقلام خرید: <strong>{fa(items.length)}</strong></span><span>تاریخ تهیه: {new Intl.DateTimeFormat('fa-IR-u-ca-persian', { timeZone: 'Asia/Tehran', dateStyle: 'medium' }).format(new Date())}</span><span className={quote.issues.length ? 'font-bold text-destructive' : 'text-muted-foreground'}>{quote.issues.length ? 'پیش‌نویس — نیازمند بازبینی متره' : 'بر اساس متره فعلی'}</span></div>
       {quote.issues.length > 0 && <div role="alert" className="border-r-4 border-destructive bg-card p-4 text-sm"><h4 className="font-bold text-destructive">این فهرست هنوز مبنای خرید نهایی نیست</h4><ul className="mt-2 list-inside list-disc space-y-1">{quote.issues.map(issue => <li key={issue}>{issue}</li>)}</ul></div>}
-      <p className="text-sm text-muted-foreground">مقادیر خالص متره، بدون سود و هزینه نصب و حمل؛ ورق اتصالات قبل از پانچ و بدون پرت برش است. تعداد شاخه و ورق کامل و گردکردن مقدار خرید لحاظ نشده است.</p>
+      <p className="text-sm text-muted-foreground">مقادیر خالص متره، بدون سود و هزینه نصب و حمل؛ ورق اتصالات با حدود ۱۰٪ پرت تولید لحاظ شده است. تعداد قطعه‌ها بر اساس اندازهٔ هر المان در محاسبات است. تعداد شیت ورق بر اساس شیت ۱×۲ متر است. مقدار اقلام شمارشی (عدد، قطعه، دستگاه و شاخه) و مقادیر کیلویی به عدد کامل و به سمت بالا گرد شده‌اند تا خرید کم نیاید؛ مقادیر متری و متر مربعی دست‌نخورده مانده‌اند. پد سلولزی در بلوک‌های ۶۰ سانتی نیز شمارش شده است.</p>
       {!items.length && <p className="py-12 text-center text-muted-foreground">مصالحی برای خرید انتخاب نشده است.</p>}
       {sections.map(section => {
         const rows = items.filter(item => item.section === section);
@@ -88,7 +88,7 @@ export function PurchaseList({ p, quote }: { p: Inputs; quote: QuoteResult }) {
           <h4 className="border-b border-border bg-secondary px-3 py-3 font-bold">{rows[0]?.sectionTitle}</h4>
           <table className="purchase-table w-full table-fixed border-collapse text-sm">
             <thead><tr className="border-b border-border text-muted-foreground"><th className="w-10 px-2 py-3 text-right">ردیف</th><th className="px-3 py-3 text-right">شرح کالا</th><th className="w-24 px-2 py-3 text-center sm:w-32">مقدار</th><th className="w-16 px-2 py-3 text-center sm:w-24">واحد</th></tr></thead>
-            <tbody>{rows.map(item => <tr key={item.id} className="border-b border-border align-top"><td className="px-2 py-3 tabular-nums">{fa(items.indexOf(item) + 1)}</td><td className="break-words px-3 py-3"><p className="font-semibold">{item.title}</p><p className="mt-1 text-xs text-muted-foreground">محل مصرف: {item.uses.join('؛ ')}</p><details className="mt-1 text-xs text-muted-foreground print:hidden"><summary className="cursor-pointer">مراجع مقدار</summary>{item.sources.map(source => <p key={source} className="mt-1 break-words">{source}</p>)}</details></td><td dir="auto" className="break-words px-2 py-3 text-center font-bold tabular-nums">{fa(item.qty)}</td><td className="break-words px-2 py-3 text-center">{item.unit}{auth && <button type="button" onClick={() => setQuoteItem({ key: item.title, title: item.title, unit: item.unit, section: item.section, qty: item.qty })} className="mt-2 block w-full rounded-md border border-primary/40 px-1 py-1 text-xs font-semibold text-primary hover:bg-primary/10 print:hidden">استعلام</button>}</td></tr>)}</tbody>
+            <tbody>{rows.map(item => <tr key={item.id} className="border-b border-border align-top"><td className="px-2 py-3 tabular-nums">{fa(items.indexOf(item) + 1)}</td><td className="break-words px-3 py-3"><p className="font-semibold">{item.title}</p><p className="mt-1 text-xs text-muted-foreground">محل مصرف: {item.uses.join('؛ ')}</p><details className="mt-1 text-xs text-muted-foreground print:hidden"><summary className="cursor-pointer">مراجع مقدار</summary>{item.sources.map(source => <p key={source} className="mt-1 break-words">{source}</p>)}</details></td><td dir="auto" className="break-words px-2 py-3 text-center font-bold tabular-nums">{fa(item.qty)}{(() => { const parts = [item.pieces.length > 0 ? pieceSummary(item.pieces) : '', item.sheets ? sheetSummary(item.sheets) : '', padBlockSummary(item.padRollHeight, item.qty)].filter(Boolean); return parts.length ? <p className="mt-1 text-xs font-normal text-muted-foreground text-right">{parts.join(' / ')}</p> : null; })()}</td><td className="break-words px-2 py-3 text-center">{item.unit}{auth && <button type="button" onClick={() => setQuoteItem({ key: item.title, title: item.title, unit: item.unit, section: item.section, qty: item.qty })} className="mt-2 block w-full rounded-md border border-primary/40 px-1 py-1 text-xs font-semibold text-primary hover:bg-primary/10 print:hidden">استعلام</button>}</td></tr>)}</tbody>
           </table>
         </section>;
       })}

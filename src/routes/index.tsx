@@ -18,7 +18,6 @@ import {
 } from "@/lib/workbook-metrage";
 import { QuoteControls } from "@/components/QuoteControls";
 import { CalculationNumber } from "@/components/CalculationNumber";
-import { AiReview } from "@/components/AiReview";
 import {
   metalLabels,
   metalWeightKey,
@@ -40,6 +39,7 @@ import {
 import { area, type Inputs, type SpanWidth } from "@/lib/metrage";
 import { toThousandToman } from "@/lib/price-presentation";
 import { quoteProformaAmounts } from "@/lib/proforma";
+import { equipmentRecommendations } from "@/lib/equipment-sizing";
 import { MaterialPrices } from "@/components/MaterialPrices";
 import { sheetDensityKey, defaultSheetDensity, sheetRateKey } from "@/lib/sheet-connectors";
 import {
@@ -753,6 +753,10 @@ function CalculatorWorkspace({ initialTab = "calc" }: { initialTab?: "calc" | "p
   const m2 = area(p);
   const total = quote.total;
   const invoiceAmounts = quoteProformaAmounts(quote, p.coveringMaterial, p);
+  const recommendations = useMemo(
+    () => (invalidDimensions ? [] : equipmentRecommendations(p, climate)),
+    [p, climate, invalidDimensions],
+  );
   const missing = quote.missing.length;
   const missingPriceKeys = new Set(quote.missing.map((material) => material.priceKey));
   const missingByGroup = quote.groups.reduce<Partial<Record<QuoteId, number>>>((counts, group) => {
@@ -918,6 +922,7 @@ function CalculatorWorkspace({ initialTab = "calc" }: { initialTab?: "calc" | "p
             (g) => `${g.id}: ${g.title} — ${toThousandToman(g.amount)} هزار تومان`,
           ),
           ...quote.issues.map((issue) => `هشدار: ${issue}`),
+          ...recommendations.map((rec) => `پیشنهاد: ${rec.title} — ${rec.detail}`),
           "این نتیجه مجوز صدور یا تأیید نهایی مهندسی نیست.",
         ].join("\n");
       }),
@@ -1002,7 +1007,7 @@ function CalculatorWorkspace({ initialTab = "calc" }: { initialTab?: "calc" | "p
                               ? "لیست خرید"
                               : t === "suppliers"
                                 ? "تأمین‌کنندگان"
-                              : "قیمت"}
+                                : "قیمت"}
                 </span>
               </Button>
             ))}
@@ -1050,7 +1055,6 @@ function CalculatorWorkspace({ initialTab = "calc" }: { initialTab?: "calc" | "p
                       : "—"
                   }
                 />
-                <AiReview p={p} prices={prices} quote={quote} />
               </section>
               <Proforma
                 p={p}
@@ -1339,6 +1343,23 @@ function CalculatorWorkspace({ initialTab = "calc" }: { initialTab?: "calc" | "p
                       ))}
                     </ul>
                   </div>
+                )}
+                {recommendations.length > 0 && (
+                  <section
+                    aria-label="پیشنهاد هوشمند تجهیزات"
+                    className="rounded-lg border border-border bg-card p-4 shadow-soft"
+                  >
+                    <h3 className="font-display font-bold">
+                      پیشنهاد هوشمند تجهیزات برای متراژ {fa(quote.squareMetres, 1)} متر مربع
+                    </h3>
+                    <ul className="mt-2 list-inside list-disc space-y-1 text-sm">
+                      {recommendations.map((rec) => (
+                        <li key={rec.id}>
+                          <span className="font-semibold">{rec.title}:</span> {rec.detail}
+                        </li>
+                      ))}
+                    </ul>
+                  </section>
                 )}
                 {quote.groups.length === 0 && (
                   <p className="py-8 text-center text-muted-foreground">

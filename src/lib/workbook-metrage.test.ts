@@ -2,10 +2,36 @@ import { describe, expect, it } from 'vitest';
 import { calculateQuote, defaultClimate, defaultSelection, type Selection, workbookPrices } from './workbook-metrage';
 import { quoteProformaAmounts } from './proforma';
 import type { Inputs } from './metrage';
+import { heatingModel } from './formulas/heating-model';
 
 const p: Inputs = { spans: 6, width: 9, length: 35, columnHeight: 4, structure: 'spanish', covering: true, plasticTube: true, skylight: false, skylightSpans: 6, skylightButterfly: true };
 const only = (...ids: (keyof Selection)[]): Selection => Object.fromEntries(Object.keys(defaultSelection).map(id => [id, ids.includes(id as keyof Selection)])) as Selection;
 describe('owner workbook metrage', () => {
+  it('prices gutter by kg and shows two 50 cm rolls for the total gutter length', () => {
+    const q = calculateQuote(p, only('structure'), defaultClimate, {}, 0, 'factory');
+    const gutter = q.groups.find(g => g.id === 'structure')?.materials.find(m => m.priceKey === '__excel_A13');
+    const piecesPerRun = Math.ceil(p.length / 5);
+    const effectiveLength = piecesPerRun * 5.1 * (p.spans + 1);
+    expect(gutter?.unit).toBe('کیلو');
+    expect(gutter?.qty).toBeCloseTo(effectiveLength * 0.02 * 0.785 * 500, 6);
+    expect(gutter?.pieces).toEqual([{ length: effectiveLength, count: 2 }]);
+    expect(gutter?.sheet).toBeUndefined();
+  });
+  it('marks connector sheets with their thickness and density for 1x2 m sheet counting', () => {
+    const q = calculateQuote(p, only('structure'), defaultClimate, { __sheet_density: 7850 }, 0, 'factory');
+    const sheetMaterials = q.groups[0]?.materials.filter(material => /^__sheet_[236]mm$/.test(material.priceKey)) ?? [];
+    expect(sheetMaterials.length).toBeGreaterThan(0);
+    expect(sheetMaterials.every(material => material.sheet?.density === 7850)).toBe(true);
+    expect(sheetMaterials.some(material => material.sheet?.thicknessMm === 2)).toBe(true);
+    expect(sheetMaterials.some(material => material.sheet?.thicknessMm === 3)).toBe(true);
+  });
+  it('reports column piece count with the element length used in calculations', () => {
+    for (const type of ['factory', 'plated'] as const) {
+      const q = calculateQuote(p, only('structure'), defaultClimate, {}, 0, type);
+      const column = q.groups[0]?.materials.find(material => material.title.startsWith('پروفیل ۸۰×۸۰'));
+      expect(column?.pieces).toEqual([{ length: 4.7, count: 70 }]);
+    }
+  });
   it('keeps irrigation unpriced and unresolved until owner formulas arrive', () => {
     const q = calculateQuote(p, only('irrigation'), defaultClimate, {}, 15, 'factory');
     expect(defaultSelection.irrigation).toBe(false);
@@ -59,10 +85,10 @@ describe('owner workbook metrage', () => {
     expect(q.groups.map(g => g.id)).toEqual(['mist']);
     const invoiceRows = quoteProformaAmounts(q).rows;
     expect(invoiceRows.map(r => r.id)).toEqual(['mist']);
-    expect(invoiceRows[0]?.description).toContain('تعداد نازل');
-    expect(invoiceRows[0]?.description).toContain('متراژ شلنگ');
-    expect(invoiceRows[0]?.description).not.toContain('۴۲۰');
-    expect(invoiceRows[0]?.description).not.toContain('۴۷۸');
+    expect(invoiceRows[0]?.description).toContain('نازل');
+    expect(invoiceRows[0]?.description).toContain('شلنگ');
+    expect(invoiceRows[0]?.description).toContain('۴۲۰');
+    expect(invoiceRows[0]?.description).toContain('۴۷۸');
     expect(q.groups[0]?.materials.find(m => m.title === 'تعداد نازل')?.qty).toBe(420);
     expect(q.groups[0]?.materials.find(m => m.title === 'متراژ شلنگ')?.qty).toBe(478);
     expect(calculateQuote(p, only(), defaultClimate, {}, 0).total).toBe(0);
@@ -136,7 +162,7 @@ describe('owner workbook metrage', () => {
       '__excel_E43',
     ]));
   });
-  it('offers plastic walls without treating the unverified wall-cover quantity as final', () => {
+  it('computes plastic from the arch roof plus perimeter walls only for all-plastic covering', () => {
     const hybrid = calculateQuote(p, only('cover'), defaultClimate, {}, 0, 'factory');
     const plasticWalls = calculateQuote(
       { ...p, coveringMaterial: 'plastic-roof-and-walls' },
@@ -148,21 +174,45 @@ describe('owner workbook metrage', () => {
     );
     const hybridMaterials = hybrid.groups.find(group => group.id === 'cover')?.materials ?? [];
     const plasticWallMaterials = plasticWalls.groups.find(group => group.id === 'cover')?.materials ?? [];
+    const plasticKg = (quote: typeof hybrid) => quote.groups.find(group => group.id === 'cover')?.materials.find(material => material.title === 'وزن پلاستیک کل')?.qty;
+    const roofArea = 10 * p.length * p.spans;
+    const perimeter = 2 * (p.length + p.spans * p.width);
     expect(hybridMaterials.some(material => material.title.includes('پلی کربنات'))).toBe(true);
+    expect(plasticKg(hybrid)).toBeCloseTo(roofArea * 0.24 * 1.1, 6);
     expect(plasticWallMaterials.some(material => material.title.includes('پلی کربنات'))).toBe(false);
-    expect(plasticWalls.issues.some(issue => issue.includes('متره پوشش پلاستیکی بدنه'))).toBe(true);
-    expect(quoteProformaAmounts(plasticWalls, 'plastic-roof-and-walls').rows[0]?.description)
-      .toContain('متره بدنه نیازمند تعیین رابطه');
+    expect(plasticKg(plasticWalls)).toBeCloseTo((roofArea + perimeter * p.columnHeight) * 0.24 * 1.1, 6);
+    expect(plasticWalls.issues.some(issue => issue.includes('متره پوشش پلاستیکی بدنه'))).toBe(false);
+    const description = quoteProformaAmounts(plasticWalls, 'plastic-roof-and-walls').rows[0]?.description ?? '';
+    expect(description).toContain('پلاستیک سقف و بدنه');
+    expect(description).not.toContain('نیازمند تعیین رابطه');
+    expect(quoteProformaAmounts(hybrid, 'plastic-roof-polycarbonate-walls').rows[0]?.description)
+      .toContain('پلاستیک سقف');
   });
-  it('uses exact workbook heating energy and burner count', () => {
+  it('keeps plastic quantity unchanged whether or not cooling, ventilation and roll-up are selected', () => {
+    const plastic = (...ids: (keyof Selection)[]) => calculateQuote(p, only('cover', ...ids), defaultClimate, {}, 0, 'factory')
+      .groups.find(group => group.id === 'cover')?.materials.find(material => material.title === 'وزن پلاستیک کل')?.qty;
+    const base = plastic();
+    expect(base).toBeGreaterThan(0);
+    expect(plastic('cooling')).toBe(base);
+    expect(plastic('fan')).toBe(base);
+    expect(plastic('rollup')).toBe(base);
+    expect(plastic('cooling', 'fan', 'rollup')).toBe(base);
+    for (const selection of [only('cover'), only('cover', 'cooling', 'fan', 'rollup')]) {
+      const q = calculateQuote(p, selection, defaultClimate, {}, 0, 'factory');
+      expect(q.issues.some(issue => issue.includes('محل پد و فن'))).toBe(false);
+    }
+  });
+  it('rounds heating energy up to whole standard burners and furnaces', () => {
     const q = calculateQuote(p, only('heating'), defaultClimate, {}, 0);
-    expect(q.groups[0]?.materials[0]?.qty).toBeCloseTo(3.631186944, 8);
+    expect(q.groups[0]?.materials[0]?.qty).toBe(3);
+    expect(q.groups[0]?.materials[0]?.title).toContain('۴۰۰٬۰۰۰');
     const ordinary = calculateQuote(p, only('heating'), { ...defaultClimate, heatingMode: 'ordinary' }, {}, 0);
-    expect(ordinary.groups[0]?.materials[0]?.qty).toBe(2.3625);
+    expect(ordinary.groups[0]?.materials[0]?.qty).toBe(3);
+    expect(ordinary.groups[0]?.materials[0]?.title).toContain('۳۰۰٬۰۰۰');
   });
-  it('keeps workbook fractional fan and pad quantities', () => {
+  it('keeps workbook fractional pad quantities and rounds fans to whole devices', () => {
     const q = calculateQuote(p, only('fan', 'cooling'), defaultClimate, {}, 0);
-    expect(q.groups.find(g => g.id === 'cooling')?.materials.find(m => m.title === 'فن اگزاست ۱۴۰×۱۴۰')?.qty).toBeCloseTo(8.1, 8);
+    expect(q.groups.find(g => g.id === 'cooling')?.materials.find(m => m.title === 'فن اگزاست ۱۴۰×۱۴۰')?.qty).toBe(9);
     expect(q.diagnostics.padArea).toBe(81);
     expect(q.diagnostics.tankLitres).toBe(2470.5);
   });
@@ -181,11 +231,11 @@ describe('owner workbook metrage', () => {
       expect(qty, `length ${length}, light ${light}, rise ${temperatureRise}`).toBeGreaterThan(0);
     }
   });
-  it('treats outside temperature continuously from -12 to -20 for heating', () => {
-    const burners = (outsideTemperature: number) => calculateQuote(p, only('heating'), { ...defaultClimate, outsideTemperature }, {}, 0).groups[0]?.materials[0]?.qty ?? 0;
-    const q = [-12, -13, -14, -15, -16, -17, -18, -19, -20].map(burners);
+  it('treats outside temperature continuously from -12 to -20 in heating energy', () => {
+    const energy = (outsideTemperature: number) => heatingModel({ length: p.length, totalWidth: p.spans * p.width, coverType: 'پلاستیک', outsideTemperature, burnerPower: 300000 }).requiredEnergy;
+    const q = [-12, -13, -14, -15, -16, -17, -18, -19, -20].map(energy);
     for (let i = 1; i < q.length; i++) expect(q[i]!).toBeGreaterThan(q[i - 1]!);
-    expect(burners(-14)).toBeCloseTo(3.631186944, 8);
+    expect(energy(-14)).toBeCloseTo(1089356.0832, 6);
   });
   it('includes installation but excludes transport from the invoice while retaining both in metrage', () => {
     const prices = { __excel_I17: 100, __excel_I18: 200 };

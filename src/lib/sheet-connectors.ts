@@ -36,7 +36,7 @@ export function connectorWeights(title: string, quantity: number, density = defa
   if (!part) return [];
   return ([2, 3, 6] as const).flatMap(thickness => {
     const blanks = part.blanks.filter(item => item.thickness === thickness);
-    return blanks.length ? [{ thickness, qty: quantity * blanks.reduce((sum, item) => sum + blankWeight(item, density), 0), source: blanks.map(item => `${item.count} × ${item.length} × ${item.width} سانتی‌متر (${item.cell})`).join(' + ') }] : [];
+    return blanks.length ? [{ thickness, qty: quantity * blanks.reduce((sum, item) => sum + blankWeight(item, density), 0) * 1.1, source: blanks.map(item => `${item.count} × ${item.length} × ${item.width} سانتی‌متر (${item.cell})`).join(' + ') }] : [];
   });
 }
 export function connectorPriceFields(fields: PriceField[]) {

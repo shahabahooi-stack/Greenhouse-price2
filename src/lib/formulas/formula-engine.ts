@@ -17,6 +17,7 @@ export interface FormulaInputs {
   columnHeight: number; totalWidth: number; length: number; spanWidth: number;
   effectiveHeight: number; altitude: number; light: number; temperatureRise: number;
   heatingCover: string; outsideTemperature: number; burnerPower: number;
+  coveringMaterial: string;
 }
 
 const num = (x: Cell) => typeof x === 'number' ? (Number.isFinite(x) ? x : 0) : typeof x === 'boolean' ? (x ? 1 : 0) : 0;

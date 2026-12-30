@@ -46,6 +46,36 @@ it('sums 42mm 2mm pipe for supports and headers across rate keys', () => {
   expect(purchaseText(items, '', [])).toContain('ساپورت');
   expect(purchaseText(items, '', [])).toContain('سر انداز');
 });
+it('shows how many pieces of each element length make up a length item', () => {
+  const make = (qty: number, count: number): QuoteGroup => ({ ...group('structure', []), materials: [{ id: 'a', title: 'پروفیل ۸۰×۸۰ ضخامت ۲ میل پایه‌های گلخانه — ورق فابریک', priceKey: 'k', qty, unit: 'متر', source: 'B9', rate: 0, amount: 0, pieces: [{ length: 4.7, count }] }] });
+  const items = purchaseItems(quote(make(329, 70), make(100, 20)));
+  expect(items).toHaveLength(1);
+  expect(items[0]?.pieces).toEqual([{ length: 4.7, count: 90 }]);
+  expect(purchaseText(items, '', [])).toContain('۹۰ قطعه ۴٫۷ متری');
+  expect(purchaseCsv(items, '', [])).toContain('تعداد و اندازه قطعه');
+});
+it('rounds countable purchase units up to whole numbers and keeps measured units exact', () => {
+  const items = purchaseItems(quote(group('structure', [
+    ['پیچ ۸ در ۳', 'bolt', 120.2, 'عدد'],
+    ['بست لامپی', 'clamp', 3.01, 'قطعه'],
+    ['فن اگزاست', 'fan', 2.3, 'دستگاه'],
+    ['لوله ۴۲', 'pipe', 30.75, 'متر'],
+    ['ورق', '__sheet_2mm', 100.4, 'کیلو'],
+  ])));
+  expect(items.find(item => item.unit === 'عدد')?.qty).toBe(121);
+  expect(items.find(item => item.unit === 'قطعه')?.qty).toBe(4);
+  expect(items.find(item => item.unit === 'دستگاه')?.qty).toBe(3);
+  expect(items.find(item => item.unit === 'متر')?.qty).toBe(30.75);
+  expect(items.find(item => item.title.startsWith('ورق گالوانیزه'))?.qty).toBe(101);
+});
+it('counts 1x2 m market sheets from the pooled sheet weight', () => {
+  const make = (qty: number): QuoteGroup => ({ ...group('structure', []), materials: [{ id: 'a', title: 'بست لامپی', priceKey: '__sheet_2mm', qty, unit: 'کیلو', source: 'M9', rate: 0, amount: 0, sheet: { thicknessMm: 2, density: 7850 } }] });
+  const items = purchaseItems(quote(make(50), make(50)));
+  expect(items).toHaveLength(1);
+  expect(items[0]?.sheets).toEqual({ count: 4, thicknessMm: 2 });
+  expect(purchaseText(items, '', [])).toContain('۴ شیت ۱×۲ متر');
+  expect(purchaseCsv(items, '', [])).toContain('تعداد شیت ۱×۲ متر');
+});
 it('keeps different diameters, thicknesses, finishes and units distinct', () => {
   expect(purchaseItems(quote(group('structure', [
     ['لوله 42*2 — ورق فابریک', 'same', 1, 'متر'],

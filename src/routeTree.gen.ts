@@ -12,7 +12,6 @@ import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as LoginRouteImport } from './routes/login'
 import { Route as ModelRouteImport } from './routes/model'
-import { Route as ApiAiReviewRouteImport } from './routes/api.ai-review'
 import { Route as ApiDbRouteImport } from './routes/api.db'
 import { Route as ApiFilesRouteImport } from './routes/api.files'
 import { Route as ApiLoginRouteImport } from './routes/api.login'
@@ -38,11 +37,6 @@ const LoginRoute = LoginRouteImport.update({
 const ModelRoute = ModelRouteImport.update({
   id: '/model',
   path: '/model',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const ApiAiReviewRoute = ApiAiReviewRouteImport.update({
-  id: '/api/ai-review',
-  path: '/api/ai-review',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ApiDbRoute = ApiDbRouteImport.update({
@@ -105,7 +99,6 @@ export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/login': typeof LoginRoute
   '/model': typeof ModelRoute
-  '/api/ai-review': typeof ApiAiReviewRoute
   '/api/db': typeof ApiDbRoute
   '/api/files': typeof ApiFilesRoute
   '/api/login': typeof ApiLoginRoute
@@ -122,7 +115,6 @@ export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/login': typeof LoginRoute
   '/model': typeof ModelRoute
-  '/api/ai-review': typeof ApiAiReviewRoute
   '/api/db': typeof ApiDbRoute
   '/api/files': typeof ApiFilesRoute
   '/api/login': typeof ApiLoginRoute
@@ -140,7 +132,6 @@ export interface FileRoutesById {
   '/': typeof IndexRoute
   '/login': typeof LoginRoute
   '/model': typeof ModelRoute
-  '/api/ai-review': typeof ApiAiReviewRoute
   '/api/db': typeof ApiDbRoute
   '/api/files': typeof ApiFilesRoute
   '/api/login': typeof ApiLoginRoute
@@ -159,7 +150,6 @@ export interface FileRouteTypes {
     | '/'
     | '/login'
     | '/model'
-    | '/api/ai-review'
     | '/api/db'
     | '/api/files'
     | '/api/login'
@@ -176,7 +166,6 @@ export interface FileRouteTypes {
     | '/'
     | '/login'
     | '/model'
-    | '/api/ai-review'
     | '/api/db'
     | '/api/files'
     | '/api/login'
@@ -193,7 +182,6 @@ export interface FileRouteTypes {
     | '/'
     | '/login'
     | '/model'
-    | '/api/ai-review'
     | '/api/db'
     | '/api/files'
     | '/api/login'
@@ -211,7 +199,6 @@ export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   LoginRoute: typeof LoginRoute
   ModelRoute: typeof ModelRoute
-  ApiAiReviewRoute: typeof ApiAiReviewRoute
   ApiDbRoute: typeof ApiDbRoute
   ApiFilesRoute: typeof ApiFilesRoute
   ApiLoginRoute: typeof ApiLoginRoute
@@ -246,13 +233,6 @@ declare module '@tanstack/react-router' {
       path: '/model'
       fullPath: '/model'
       preLoaderRoute: typeof ModelRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/api/ai-review': {
-      id: '/api/ai-review'
-      path: '/api/ai-review'
-      fullPath: '/api/ai-review'
-      preLoaderRoute: typeof ApiAiReviewRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/api/db': {
@@ -339,7 +319,6 @@ const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   LoginRoute: LoginRoute,
   ModelRoute: ModelRoute,
-  ApiAiReviewRoute: ApiAiReviewRoute,
   ApiDbRoute: ApiDbRoute,
   ApiFilesRoute: ApiFilesRoute,
   ApiLoginRoute: ApiLoginRoute,

@@ -434,7 +434,6 @@ const TABLES = new Set([
   "proforma_drafts",
   "sent_proformas",
   "calculator_specs",
-  "ai_review_gateway_state",
 ]);
 
 const ALL_STAFF = null;
@@ -483,7 +482,6 @@ const POLICIES: Record<string, Policy> = {
   user_preferences: { read: ALL_STAFF, write: ALL_STAFF },
   user_substitutes: { read: ALL_STAFF, write: ["admin"] },
   org_units: { read: ALL_STAFF, write: ["admin"] },
-  ai_review_gateway_state: { read: [], write: [] },
   attendance_records: { read: ALL_STAFF, write: ALL_STAFF },
   attendance_logs: { read: ALL_STAFF, write: ALL_STAFF },
   employee_attendance_settings: { read: ALL_STAFF, write: ["admin", "accountant"] },

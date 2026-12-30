@@ -20,6 +20,8 @@ export const ARCH_LENGTH = 12;           // طول لولهٔ هر کمان (م�
 export const BRACE_LENGTH = 8.5;         // طول دستک کمان اصلی (متر)
 export const BRACE_TO_COLUMN_LENGTH = 2.09;
 export const GUTTER_WEIGHT_FACTOR = 500;
+export const GUTTER_PIECE_LENGTH = 5;   // طول قطعهٔ کارگاهی ناودانی (متر)
+export const GUTTER_OVERLAP = 0.1;     // اورلب هر قطعهٔ ۵ متری (متر)
 export const PI_ROUGH = 3.14;
 
 export function closedModel({ columnHeight: H, totalWidth: W, length: L, spanWidth: w }: ClosedInputs) {
@@ -86,7 +88,10 @@ export function closedModel({ columnHeight: H, totalWidth: W, length: L, spanWid
   const rebarArmClamps = rebarSticks * 4;
 
   // ── ناودان ──
-  const gutterWeight = L * gutterRuns * SHEET_THICKNESS * STEEL_DENSITY * GUTTER_WEIGHT_FACTOR;
+  // هر قطعهٔ ۵ متری ناودانی ۱۰ سانت اورلب دارد؛ طول مؤثر هر قطعه ۵٫۱ متر است.
+  const gutterPiecesPerRun = Math.ceil(L / GUTTER_PIECE_LENGTH);
+  const gutterLength = gutterPiecesPerRun * (GUTTER_PIECE_LENGTH + GUTTER_OVERLAP) * gutterRuns;
+  const gutterWeight = gutterLength * SHEET_THICKNESS * STEEL_DENSITY * GUTTER_WEIGHT_FACTOR;
 
   // ── بست‌ها و پیچ‌های سرستون ──
   const headClamps = gutterRuns * columnsPerLine;
@@ -114,7 +119,7 @@ export function closedModel({ columnHeight: H, totalWidth: W, length: L, spanWid
     lampClamp6x3, lampClamp4x3, doubleArmClamp80, singleArmClamp80, archDoubleScrews8x3,
     facadeMetres70, facadeSticks70, facadePosts, facadeBraceSticks, armClamp80, armClamp70, lampClamp4, facadeDoubleScrews8x3,
     wallLines, uArch, uWall, uFacadeWall, uMetres, uSticks, uClamp70, uClamp80, uClampScrews8x3,
-    rebarSticks, rebarArmClamps, gutterWeight,
+    rebarSticks, rebarArmClamps, gutterPiecesPerRun, gutterLength, gutterWeight,
     headClamps, headClampsSingle, headClampsDouble, headScrews8x2, headScrews10x9, headScrews10x10, headScrews8x3ToGutter,
     pullerMetres, pullerSticks, pullerClamps, pullerFlanges, sealWashers,
   };

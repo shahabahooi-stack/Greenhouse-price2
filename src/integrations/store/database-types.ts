@@ -48,31 +48,6 @@ export type Database = {
         }
         Relationships: []
       }
-      ai_review_gateway_state: {
-        Row: {
-          blocked: boolean
-          id: string
-          message: string
-          status: number
-          updated_at: string
-        }
-        ComputedFields: never
-        Insert: {
-          blocked?: boolean
-          id: string
-          message: string
-          status: number
-          updated_at?: string
-        }
-        Update: {
-          blocked?: boolean
-          id?: string
-          message?: string
-          status?: number
-          updated_at?: string
-        }
-        Relationships: []
-      }
       attendance_logs: {
         Row: {
           clock_in: string | null

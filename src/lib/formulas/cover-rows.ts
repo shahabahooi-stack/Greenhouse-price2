@@ -7,6 +7,7 @@ const modelOf = (c: FormulaContext, _sheet: 'cover'): CoverModel => {
   let m = memo.get(c);
   if (!m) memo.set(c, (m = coverModel({
     spans: c.n(c.v('closed!L2')), length: c.n(c.v('closed!P2')), totalWidth: c.n(c.v('closed!O2')), columnHeight: c.n(c.v('closed!N2')),
+    coveringMaterial: String(c.v('base!coveringMaterial') ?? ''),
     uMetres: c.n(c.v('closed!F15')), pullerMetres: c.n(c.v('closed!O26')),
     padArea: c.n(c.v('cooling!I2')), fans: c.n(c.v('cooling!I8')), exhaustFans: c.n(c.v('cooling!I9')), padRollHeight: c.n(c.v('cooling!K20')),
   })));
@@ -31,7 +32,7 @@ const build = (sheet: 'cover'): FormulaRow[] => {
   q("C4", "مساحت کل", "(پلی کربنات دیواره ها+پلی کربنات نمای جلو و عقب)-مساحت پد مورد استفاده", "polyArea"),
   q("C5", "تعداد برگ پلی کربنات", "مساحت کل÷12", "polySheets"),
   q("C6", "تعداد برگ پلی کربنات نهایی", "(تعداد برگ پلی کربنات×0.1)+تعداد برگ پلی کربنات", "polySheetsFinal"),
-  q("C8", "مساحت پلاستیک مورد نیاز", "10×طول گلخانه×تعداد اسپان", "plasticArea"),
+  q("C8", "مساحت پلاستیک مورد نیاز", "(سقف: طول کمان×طول گلخانه×تعداد اسپان + بدنه: محیط پیرامونی×ارتفاع در حالت بدنه پلاستیک)×۱٫۱ (۱۰٪ پرت)", "plasticArea"),
   q("C9", "مقدار پلاستیک کل", "مساحت پلاستیک مورد نیاز×0.24", "plasticKg"),
   q("H3", "وزن پلاستیک کل", "مقدار پلاستیک کل", "plasticKg"),
   q("H4", "وزن کل آلومینیوم", "B20", "aluminumKg"),

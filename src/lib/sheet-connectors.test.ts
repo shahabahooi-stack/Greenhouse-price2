@@ -6,18 +6,21 @@ import type { Inputs } from './metrage';
 describe('owner connector blanks', () => {
   it('uses the corrected 22 by 3.5 cm blank', () => {
     expect(findConnector('بست لامپی 4به بادبند نما')?.blanks[0]).toMatchObject({ length: 22, width: 3.5, thickness: 2 });
-    expect(connectorWeights('بست لامپی 4به بادبند نما', 10)[0]?.qty).toBeCloseTo(1.2089);
+    expect(connectorWeights('بست لامپی 4به بادبند نما', 10)[0]?.qty).toBeCloseTo(1.32979);
   });
   it('counts both pairs of 6-to-4 saddle blanks exactly once', () => {
-    expect(connectorWeights('کرپی یاتاقانی 6به4 اتصال سر اندازها', 1)[0]?.qty).toBeCloseTo(0.35796);
+    expect(connectorWeights('کرپی یاتاقانی 6به4 اتصال سر اندازها', 1)[0]?.qty).toBeCloseTo(0.393756);
     expect(findConnector('کرپی یاتاقانی 6به4')).toBeUndefined();
   });
   it('keeps mixed gutter sheet thicknesses separate', () => {
-    expect(connectorWeights('تعداد ابتدای خط ناودان', 2).map(row => [row.thickness, row.qty])).toEqual([[2, 6.28], [6, 8.478]]);
+    const gutterRows = connectorWeights('تعداد ابتدای خط ناودان', 2);
+    expect(gutterRows.map(row => row.thickness)).toEqual([2, 6]);
+    expect(gutterRows[0]?.qty).toBeCloseTo(6.908, 6);
+    expect(gutterRows[1]?.qty).toBeCloseTo(9.3258, 6);
   });
   it('retains two versus four column pipe-grip blanks', () => {
-    expect(connectorWeights('تعداد بست سر ستون یک طرفه', 1)[0]?.qty).toBeCloseTo(2.209);
-    expect(connectorWeights('تعداد بست سر ستون دوطرفه', 1)[0]?.qty).toBeCloseTo(3.00499);
+    expect(connectorWeights('تعداد بست سر ستون یک طرفه', 1)[0]?.qty).toBeCloseTo(2.4299);
+    expect(connectorWeights('تعداد بست سر ستون دوطرفه', 1)[0]?.qty).toBeCloseTo(3.305489);
   });
   it('removes individual sheet part rates without hiding unrelated 5-to-3 clamps', () => {
     expect(connectorPriceFields([{ key: 'part', title: 'بست جارویی', unit: 'عدد' }, { key: 'other', title: 'بست لامپی 5به3', unit: 'عدد' }]).map(row => row.key)).toEqual(['__sheet_2mm', '__sheet_3mm', '__sheet_6mm', '__sheet_density', 'other']);
