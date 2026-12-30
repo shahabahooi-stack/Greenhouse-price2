@@ -1,0 +1,315 @@
+/* لندینگ صفحهٔ اول سامانه: هدر سفید، هیروی عکس گلخانه با لبهٔ موج‌دار
+   و کارت‌های شیشه‌ای سبز بسیار روشن. فارسی، راست‌چین، موبایل بدون اسکرول افقی. */
+
+.welcome-landing {
+  min-height: 100svh;
+  background: linear-gradient(180deg, #eef4ef 0%, #e6efe7 55%, #dfe9e1 100%);
+  color: #1d2b21;
+  overflow-x: clip;
+}
+
+/* ---------- هدر ---------- */
+.welcome-header {
+  position: sticky;
+  top: 0;
+  z-index: 40;
+  background: rgba(255, 255, 255, 0.92);
+  backdrop-filter: blur(10px);
+  border-bottom: 1px solid rgba(29, 43, 33, 0.08);
+}
+.welcome-header-inner {
+  max-width: 76rem;
+  margin-inline: auto;
+  padding: 0.7rem 1.25rem;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+}
+.welcome-brand {
+  display: flex;
+  align-items: center;
+  gap: 0.65rem;
+  min-width: 0;
+}
+.welcome-brand img {
+  height: 2.6rem;
+  width: auto;
+  object-fit: contain;
+}
+.welcome-brand-name {
+  font-weight: 800;
+  font-size: 1.02rem;
+  line-height: 1.3;
+  white-space: nowrap;
+}
+.welcome-nav {
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
+}
+.welcome-nav a {
+  padding: 0.5rem 0.85rem;
+  border-radius: 999px;
+  font-size: 0.92rem;
+  font-weight: 600;
+  color: #33463a;
+  text-decoration: none;
+  transition: background-color 0.18s ease, color 0.18s ease;
+}
+.welcome-nav a:hover {
+  background: #eef4ef;
+  color: #1d2b21;
+}
+.welcome-nav a.welcome-nav-login {
+  background: #1d2b21;
+  color: #fff;
+  padding-inline: 1.15rem;
+}
+.welcome-nav a.welcome-nav-login:hover {
+  background: #2c4233;
+  color: #fff;
+}
+
+/* ---------- هیرو ---------- */
+.welcome-hero {
+  position: relative;
+  isolation: isolate;
+}
+.welcome-hero-media {
+  position: relative;
+  min-height: min(78svh, 44rem);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+}
+.welcome-hero-media img.welcome-hero-img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: center;
+}
+.welcome-hero-shade {
+  position: absolute;
+  inset: 0;
+  background:
+    linear-gradient(180deg, rgba(13, 26, 17, 0.42) 0%, rgba(13, 26, 17, 0.34) 38%, rgba(13, 26, 17, 0.55) 100%),
+    radial-gradient(ellipse 72% 58% at 50% 45%, rgba(13, 26, 17, 0.42), transparent 74%);
+}
+.welcome-hero-content {
+  position: relative;
+  z-index: 2;
+  text-align: center;
+  color: #fff;
+  padding: 4.5rem 1.25rem 8.5rem;
+  max-width: 56rem;
+  margin-inline: auto;
+}
+.welcome-hero-title {
+  font-family: var(--font-display);
+  font-size: clamp(1.9rem, 5.2vw, 3.4rem);
+  font-weight: 800;
+  line-height: 1.5;
+  text-wrap: balance;
+  text-shadow: 0 2px 18px rgba(8, 18, 11, 0.55);
+}
+.welcome-hero-quote {
+  margin-top: 1.1rem;
+  font-size: clamp(1rem, 2.4vw, 1.25rem);
+  line-height: 2;
+  color: rgba(255, 255, 255, 0.94);
+  text-shadow: 0 1px 10px rgba(8, 18, 11, 0.6);
+}
+.welcome-hero-meta {
+  margin-top: 1.4rem;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 0.55rem 1.4rem;
+  font-size: 0.95rem;
+  color: rgba(255, 255, 255, 0.92);
+}
+.welcome-hero-meta .welcome-clock {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+.welcome-hero-meta svg {
+  width: 1.05rem;
+  height: 1.05rem;
+  opacity: 0.9;
+}
+.welcome-hero-cta {
+  margin-top: 2rem;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.55rem;
+  background: #ffffff;
+  color: #1d2b21;
+  font-weight: 800;
+  font-size: 1.05rem;
+  padding: 0.85rem 2.1rem;
+  border-radius: 0.7rem;
+  text-decoration: none;
+  box-shadow: 0 18px 38px -14px rgba(8, 18, 11, 0.65);
+  transition: transform 0.18s ease, box-shadow 0.18s ease, background-color 0.18s ease;
+}
+.welcome-hero-cta:hover {
+  background: #f2f7f2;
+  transform: translateY(-2px);
+  box-shadow: 0 24px 44px -14px rgba(8, 18, 11, 0.7);
+}
+.welcome-hero-cta:focus-visible,
+.welcome-nav a:focus-visible {
+  outline: 3px solid #7fb069;
+  outline-offset: 3px;
+}
+
+/* لبهٔ موج‌دار پایین هیرو (SVG inline در کامپوننت) */
+.welcome-hero-wave {
+  position: absolute;
+  right: 0;
+  left: 0;
+  bottom: -1px;
+  z-index: 3;
+  line-height: 0;
+  pointer-events: none;
+}
+.welcome-hero-wave svg {
+  display: block;
+  width: 100%;
+  height: clamp(44px, 8vw, 96px);
+}
+
+/* ---------- کارت‌ها ---------- */
+.welcome-cards {
+  position: relative;
+  max-width: 76rem;
+  margin-inline: auto;
+  padding: 0.5rem 1.25rem 4rem;
+}
+.welcome-cards-title {
+  text-align: center;
+  font-family: var(--font-display);
+  font-size: clamp(1.35rem, 3vw, 1.8rem);
+  font-weight: 800;
+  color: #1d2b21;
+}
+.welcome-cards-sub {
+  text-align: center;
+  margin-top: 0.5rem;
+  color: #52655a;
+  font-size: 0.98rem;
+  line-height: 1.9;
+}
+.welcome-cards-grid {
+  margin-top: 1.8rem;
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 1.1rem;
+}
+.welcome-card {
+  background: linear-gradient(160deg, rgba(255, 255, 255, 0.82), rgba(214, 232, 219, 0.55));
+  border: 1px solid rgba(255, 255, 255, 0.75);
+  border-radius: 1.15rem;
+  padding: 1.6rem 1.3rem 1.4rem;
+  text-align: center;
+  box-shadow: 0 16px 36px -20px rgba(29, 43, 33, 0.35);
+  backdrop-filter: blur(6px);
+  transition: transform 0.2s ease, box-shadow 0.2s ease;
+}
+.welcome-card:hover {
+  transform: translateY(-4px);
+  box-shadow: 0 24px 44px -20px rgba(29, 43, 33, 0.45);
+}
+.welcome-card-icon {
+  width: 3.4rem;
+  height: 3.4rem;
+  margin-inline: auto;
+  display: grid;
+  place-items: center;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.85);
+  color: #2e5b3e;
+  box-shadow: inset 0 0 0 1px rgba(46, 91, 62, 0.14);
+}
+.welcome-card-icon svg {
+  width: 1.55rem;
+  height: 1.55rem;
+}
+.welcome-card h3 {
+  margin-top: 0.95rem;
+  font-size: 1.06rem;
+  font-weight: 800;
+  color: #1d2b21;
+}
+.welcome-card p {
+  margin-top: 0.5rem;
+  font-size: 0.9rem;
+  line-height: 1.95;
+  color: #4c5f53;
+}
+
+.welcome-footer {
+  padding: 0 1.25rem 2.2rem;
+  text-align: center;
+  color: #6b7d70;
+  font-size: 0.85rem;
+}
+
+/* ---------- واکنش‌گرا ---------- */
+@media (max-width: 62rem) {
+  .welcome-cards-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+@media (max-width: 40rem) {
+  .welcome-header-inner {
+    padding: 0.55rem 0.9rem;
+  }
+  .welcome-brand img {
+    height: 2.1rem;
+  }
+  .welcome-brand-name {
+    font-size: 0.9rem;
+  }
+  .welcome-nav a {
+    padding: 0.45rem 0.6rem;
+    font-size: 0.85rem;
+    white-space: nowrap;
+  }
+  .welcome-nav a.welcome-nav-login {
+    padding-inline: 0.85rem;
+  }
+  .welcome-nav {
+    gap: 0.1rem;
+    flex-shrink: 0;
+  }
+  .welcome-header-inner {
+    gap: 0.5rem;
+  }
+  .welcome-hero-media {
+    min-height: 72svh;
+  }
+  .welcome-hero-content {
+    padding: 3.2rem 1rem 7rem;
+  }
+  .welcome-cards-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .welcome-cards {
+    padding-inline: 1rem;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .welcome-card,
+  .welcome-hero-cta {
+    transition: none;
+  }
+}

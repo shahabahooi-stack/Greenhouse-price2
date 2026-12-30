@@ -1,13 +1,47 @@
 import { useEffect, useState } from "react";
 import { Link } from "@tanstack/react-router";
-import { LogIn } from "lucide-react";
+import {
+  ArrowLeft,
+  CalendarDays,
+  Clock,
+  DraftingCompass,
+  Layers,
+  LogIn,
+  Ruler,
+  ThermometerSun,
+} from "lucide-react";
 import { dailyQuote } from "@/lib/daily-quote";
 
 /**
- * صفحهٔ اول سامانه (قبل از ورود): تیتر اصلی سامانه، جملهٔ روزانه،
- * تاریخ و ساعت زندهٔ ایران و دکمهٔ ورود. سامانه فعلاً عمومی نیست.
- * زبان بصری: خاکستری مات مینیمال، کارت بسیار روشن و لهجه ذغالی.
+ * صفحهٔ اول سامانه (قبل از ورود): لندینگ گلخانه با هدر سفید، هیروی عکس
+ * گلخانه (تیتر اصلی سامانه، جملهٔ روزانه، تاریخ و ساعت زندهٔ ایران و
+ * دکمهٔ ورود به سامانه) و کارت‌های توانمندی شرکت. سامانه فعلاً عمومی
+ * نیست؛ همهٔ مسیرها به /login می‌روند و ثبت‌نام عمومی ندارد.
  */
+
+const CAPABILITIES = [
+  {
+    icon: DraftingCompass,
+    title: "طراحی و ساخت گلخانه",
+    text: "طراحی سازه متناسب با محصول و اقلیم هر منطقه؛ از نقشهٔ پایه تا اجرای کامل اسکلت و پوشش.",
+  },
+  {
+    icon: Ruler,
+    title: "متره و برآورد دقیق",
+    text: "محاسبهٔ شفاف متراژ و قیمت هر قلم، از اسکلت و پوشش تا تجهیزات، پیش از شروع ساخت.",
+  },
+  {
+    icon: ThermometerSun,
+    title: "سرمایش و گرمایش",
+    text: "پد و فن، فوگر و کوره‌های هوای گرم متناسب با اقلیم گرم و خشک یا گرم و مرطوب منطقهٔ شما.",
+  },
+  {
+    icon: Layers,
+    title: "پوشش و تجهیزات",
+    text: "پوشش پلاستیکی و پلی‌کربنات، آبیاری و مه‌پاش با مشخصات دقیق و قابل استعلام در پیش‌فاکتور.",
+  },
+] as const;
+
 export function WelcomeGate() {
   const [now, setNow] = useState(() => new Date());
 
@@ -31,53 +65,87 @@ export function WelcomeGate() {
   }).format(now);
 
   return (
-    <main
-      dir="rtl"
-      lang="fa"
-      className="relative flex min-h-screen items-center justify-center overflow-hidden bg-[#e8e8ea] px-4 py-10 text-[#232326]"
-    >
-      <div aria-hidden="true" className="pointer-events-none absolute inset-0">
-        <div
-          className="absolute inset-0 opacity-60"
-          style={{
-            backgroundImage:
-              "linear-gradient(to left, rgba(35,35,38,0.045) 1px, transparent 1px), linear-gradient(to bottom, rgba(35,35,38,0.045) 1px, transparent 1px)",
-            backgroundSize: "58px 58px",
-            WebkitMaskImage:
-              "radial-gradient(ellipse 62% 55% at 50% 0%, #000 30%, transparent 100%)",
-            maskImage:
-              "radial-gradient(ellipse 62% 55% at 50% 0%, #000 30%, transparent 100%)",
-          }}
-        />
-        <div className="absolute -top-40 right-1/4 size-[34rem] rounded-full bg-[radial-gradient(circle,rgba(255,255,255,0.85),transparent_68%)] opacity-60 blur-[90px]" />
-        <div className="absolute -left-32 top-48 size-[22rem] rounded-full bg-[radial-gradient(circle,rgba(35,35,38,0.12),transparent_70%)] opacity-50 blur-[90px]" />
-      </div>
-
-      <div className="relative z-10 w-full max-w-2xl rounded-[2rem] border border-white/70 bg-white/80 px-6 py-10 text-center shadow-[0_36px_80px_-44px_rgba(35,35,38,0.45)] backdrop-blur-md sm:px-10">
-        <h1 className="text-balance font-display text-3xl font-extrabold leading-[1.45] tracking-tight text-[#232326] sm:text-4xl">
-          قیمت گلخانه را دقیق و شفاف برآورد کنید
-        </h1>
-
-        <p className="mx-auto mt-6 max-w-xl text-pretty text-base leading-8 text-[#55555a] sm:text-lg">
-          {dailyQuote(now)}
-        </p>
-
-        <div className="mt-8 flex flex-col items-center justify-center gap-1.5 text-sm text-[#6b6b70]">
-          <p>{dateLabel}</p>
-          <p className="tabular-nums font-semibold text-[#232326]">{timeLabel}</p>
+    <div dir="rtl" lang="fa" className="welcome-landing">
+      <header className="welcome-header">
+        <div className="welcome-header-inner">
+          <div className="welcome-brand">
+            <img src="/icons/kk-emblem-192.png" alt="نشان کیان کشت یاران توس" />
+            <span className="welcome-brand-name">کیان کشت یاران توس</span>
+          </div>
+          <nav className="welcome-nav" aria-label="پیمایش صفحهٔ اول">
+            <a href="#top">خانه</a>
+            <a href="#services">توانمندی‌ها</a>
+            <Link to="/login" search={{ next: "/" }} className="welcome-nav-login">
+              ورود به سامانه
+            </Link>
+          </nav>
         </div>
+      </header>
 
-        <div className="mt-10">
-          <Link
-            to="/login"
-            search={{ next: "/" }}
-            className="inline-flex items-center gap-2 rounded-full bg-[#232326] px-8 py-3.5 text-base font-bold text-white shadow-[0_18px_36px_-18px_rgba(35,35,38,0.7)] transition hover:bg-[#343438] hover:shadow-[0_20px_40px_-18px_rgba(35,35,38,0.75)]"
-          >
-            <LogIn className="size-5" aria-hidden="true" />
-            ورود به سامانه
-          </Link>
-        </div>
-      </div>
-    </main>
+      <main id="top">
+        <section className="welcome-hero" aria-label="معرفی سامانهٔ گلخانه">
+          <div className="welcome-hero-media">
+            <img
+              className="welcome-hero-img"
+              src="/images/hero-greenhouse.jpg"
+              alt="راهروی مرکزی یک گلخانهٔ سرسبز با پوشش شیشه‌ای"
+            />
+            <div className="welcome-hero-shade" aria-hidden="true" />
+            <div className="welcome-hero-content">
+              <h1 className="welcome-hero-title">قیمت گلخانه را دقیق و شفاف برآورد کنید</h1>
+              <p className="welcome-hero-quote">{dailyQuote(now)}</p>
+              <div className="welcome-hero-meta">
+                <span className="inline-flex items-center gap-2">
+                  <CalendarDays aria-hidden="true" />
+                  {dateLabel}
+                </span>
+                <span className="welcome-clock">
+                  <Clock aria-hidden="true" />
+                  {timeLabel}
+                </span>
+              </div>
+              <Link to="/login" search={{ next: "/" }} className="welcome-hero-cta">
+                <LogIn className="size-5" aria-hidden="true" />
+                ورود به سامانه
+                <ArrowLeft className="size-5" aria-hidden="true" />
+              </Link>
+            </div>
+            <div className="welcome-hero-wave" aria-hidden="true">
+              <svg viewBox="0 0 1440 96" preserveAspectRatio="none" focusable="false">
+                <path
+                  d="M0,0 L1440,0 L1440,26 C1100,72 900,96 720,96 C540,96 340,72 0,26 Z"
+                  fill="#eef4ef"
+                />
+              </svg>
+            </div>
+          </div>
+        </section>
+
+        <section className="welcome-cards" id="services" aria-label="توانمندی‌های شرکت">
+          <h2 className="welcome-cards-title">توانمندی‌های کیان کشت</h2>
+          <p className="welcome-cards-sub">
+            از طراحی و ساخت سازه تا مترهٔ دقیق و انتخاب تجهیزات؛ همه در یک سامانهٔ یکپارچه.
+          </p>
+          <div className="welcome-cards-grid">
+            {CAPABILITIES.map((item) => {
+              const Icon = item.icon;
+              return (
+                <article key={item.title} className="welcome-card">
+                  <div className="welcome-card-icon">
+                    <Icon aria-hidden="true" />
+                  </div>
+                  <h3>{item.title}</h3>
+                  <p>{item.text}</p>
+                </article>
+              );
+            })}
+          </div>
+        </section>
+      </main>
+
+      <footer className="welcome-footer">
+        سامانهٔ داخلی کیان کشت یاران توس؛ ورود فقط با حساب کاربری سازمانی انجام می‌شود.
+      </footer>
+    </div>
   );
 }
