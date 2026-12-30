@@ -17,6 +17,7 @@ import {
   Crown,
   Factory,
   FolderKanban,
+  FileText,
   Mail,
   Megaphone,
   MessageCircle,
@@ -35,6 +36,11 @@ import { Button } from "@/components/ui/button";
 import { FaDateInput } from "@/components/ui/fa-date-input";
 import { Input } from "@/components/ui/input";
 import { supabase, selectBatch } from "@/integrations/store/client";
+import {
+  parseSentProformas,
+  SENT_PROFORMAS_KEY,
+  type SentProforma,
+} from "@/lib/sent-proformas";
 import {
   appRoles,
   canAccessModuleForUser,
@@ -191,6 +197,14 @@ type DeskTask = {
 };
 type Person = { user_id: string; display_name: string };
 type DeskLetter = { id: string; letter_number: string; subject: string; letter_date: string };
+type RecentProject = {
+  id: string;
+  name: string;
+  customer_name: string;
+  status: string;
+  area_sqm: number | null;
+  updated_at: string;
+};
 type TaskFilter = "all" | "open" | "urgent" | "done";
 
 const taskFilters: { id: TaskFilter; label: string }[] = [
@@ -214,6 +228,8 @@ type OverviewCache = {
   tasks: DeskTask[];
   people: Person[];
   projectCount: number | null;
+  recentProjects: RecentProject[];
+  recentProformas: SentProforma[];
   letters: DeskLetter[];
   time: number;
 };
@@ -250,6 +266,12 @@ export function WorkDesk({ auth, onNavigate }: { auth: PortalAuth; onNavigate: (
   const [projectCount, setProjectCount] = useState<number | null>(
     cachedOverview?.projectCount ?? null,
   );
+  const [recentProjects, setRecentProjects] = useState<RecentProject[]>(
+    cachedOverview?.recentProjects ?? [],
+  );
+  const [recentProformas, setRecentProformas] = useState<SentProforma[]>(
+    cachedOverview?.recentProformas ?? [],
+  );
   const [letters, setLetters] = useState<DeskLetter[]>(cachedOverview?.letters ?? []);
   const [taskFilter, setTaskFilter] = useState<TaskFilter>("all");
   const [error, setError] = useState("");
@@ -260,11 +282,21 @@ export function WorkDesk({ auth, onNavigate }: { auth: PortalAuth; onNavigate: (
   const [busy, setBusy] = useState(false);
 
   const load = useCallback(async () => {
-    const [t, p, pr, l] = await selectBatch([
+    const [t, p, pr, l, rp, sp] = await selectBatch([
       supabase.from("desk_tasks").select("id,title,priority,due_date,done,assignee_id,created_by").order("done").order("created_at", { ascending: false }),
       supabase.from("profiles").select("user_id,display_name").eq("status", "active"),
       supabase.from("projects").select("id", { count: "exact", head: true }),
       supabase.from("official_letters").select("id,letter_number,subject,letter_date").order("created_at", { ascending: false }).limit(4),
+      supabase
+        .from("projects")
+        .select("id,name,customer_name,status,area_sqm,updated_at")
+        .order("updated_at", { ascending: false })
+        .limit(5),
+      supabase
+        .from("sent_proformas")
+        .select("id,customer,number,date,sentAt,totalRial,squareMetres,dimensions,followUpRequired,followUpResult,actionStatus")
+        .order("sentAt", { ascending: false })
+        .limit(5),
     ]);
     if (t.error) {
       console.error("Unable to load desk tasks.", t.error);
@@ -273,12 +305,37 @@ export function WorkDesk({ auth, onNavigate }: { auth: PortalAuth; onNavigate: (
     if (!p.error) setPeople(p.data ?? []);
     if (!pr.error) setProjectCount(pr.count ?? 0);
     if (!l.error) setLetters(l.data ?? []);
+    let projects5: RecentProject[] = [];
+    if (!rp.error) {
+      projects5 = (rp.data ?? []) as RecentProject[];
+      setRecentProjects(projects5);
+    }
+    let proformas5: SentProforma[] = [];
+    if (!sp.error && sp.data) {
+      try {
+        proformas5 = parseSentProformas(JSON.stringify(sp.data)).slice(0, 5);
+      } catch {
+        proformas5 = [];
+      }
+    }
+    if (proformas5.length === 0) {
+      try {
+        proformas5 = parseSentProformas(window.localStorage.getItem(SENT_PROFORMAS_KEY))
+          .sort((a, b) => b.sentAt.localeCompare(a.sentAt))
+          .slice(0, 5);
+      } catch {
+        proformas5 = [];
+      }
+    }
+    setRecentProformas(proformas5);
     if (!t.error && !p.error && !pr.error && !l.error) {
       overviewCache = {
         key: auth.userId,
         tasks: t.data ?? [],
         people: p.data ?? [],
         projectCount: pr.count ?? 0,
+        recentProjects: projects5,
+        recentProformas: proformas5,
         letters: l.data ?? [],
         time: Date.now(),
       };
@@ -590,6 +647,81 @@ export function WorkDesk({ auth, onNavigate }: { auth: PortalAuth; onNavigate: (
               </ul>
             )}
           </section>
+
+          {canAccessModuleForUser(auth.role, "projects", auth.permissions) && (
+            <section className="desk-panel">
+              <div className="mb-3 flex items-center justify-between gap-2">
+                <h2 className="desk-panel-head mb-0">
+                  <span className="desk-panel-icon" style={toneVar("olive")}>
+                    <FolderKanban className="size-4" />
+                  </span>
+                  پروژه‌های اخیر
+                </h2>
+                <Button type="button" variant="ghost" size="sm" onClick={() => onNavigate("projects")}>
+                  همهٔ پروژه‌ها
+                </Button>
+              </div>
+              {recentProjects.length === 0 ? (
+                <p className="text-sm text-muted-foreground">هنوز پروژه‌ای ثبت نشده است.</p>
+              ) : (
+                <ul className="space-y-2">
+                  {recentProjects.map((project) => (
+                    <li key={project.id}>
+                      <button type="button" onClick={() => onNavigate("projects")} className="desk-letter">
+                        <span className="min-w-0">
+                          <span className="block truncate font-semibold">{project.name || "بدون عنوان"}</span>
+                          <span className="block truncate text-[10.5px] text-muted-foreground">
+                            {project.customer_name || "—"}
+                            {project.area_sqm ? ` · ${Number(project.area_sqm).toLocaleString("fa-IR")} متر مربع` : ""}
+                          </span>
+                        </span>
+                        <span className="shrink-0 text-[10.5px] text-muted-foreground">
+                          {new Intl.DateTimeFormat("fa-IR-u-ca-persian", { day: "numeric", month: "short" }).format(new Date(project.updated_at))}
+                        </span>
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </section>
+          )}
+
+          {canAccessModuleForUser(auth.role, "calculator", auth.permissions) && (
+            <section className="desk-panel">
+              <div className="mb-3 flex items-center justify-between gap-2">
+                <h2 className="desk-panel-head mb-0">
+                  <span className="desk-panel-icon" style={toneVar("amber")}>
+                    <FileText className="size-4" />
+                  </span>
+                  پیش‌فاکتورهای اخیر
+                </h2>
+                <Button type="button" variant="ghost" size="sm" onClick={() => onNavigate("calculator")}>
+                  متره و پیش‌فاکتور
+                </Button>
+              </div>
+              {recentProformas.length === 0 ? (
+                <p className="text-sm text-muted-foreground">هنوز پیش‌فاکتور ارسالی ثبت نشده است.</p>
+              ) : (
+                <ul className="space-y-2">
+                  {recentProformas.map((proforma) => (
+                    <li key={proforma.id}>
+                      <button type="button" onClick={() => onNavigate("calculator")} className="desk-letter">
+                        <span className="min-w-0">
+                          <span className="block truncate font-semibold">{proforma.customer}</span>
+                          <span className="block truncate text-[10.5px] text-muted-foreground">
+                            شماره {proforma.number} · {Number(proforma.totalRial).toLocaleString("fa-IR")} ریال
+                          </span>
+                        </span>
+                        <span className="shrink-0 text-[10.5px] text-muted-foreground">
+                          {new Intl.DateTimeFormat("fa-IR-u-ca-persian", { day: "numeric", month: "short" }).format(new Date(proforma.sentAt))}
+                        </span>
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </section>
+          )}
         </div>
       </div>
 

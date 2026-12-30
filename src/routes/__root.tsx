@@ -85,7 +85,7 @@ export const Route = createRootRouteWithContext<{
 }>()({
   ssr: false,
   beforeLoad: async ({ location }) => {
-    const publicPaths = ["/login", "/model"];
+    const publicPaths = ["/login", "/model", "/welcome"];
     if (publicPaths.includes(location.pathname) || location.pathname.startsWith("/api/")) {
       return { portalAuth: null };
     }
@@ -96,6 +96,8 @@ export const Route = createRootRouteWithContext<{
       throw new Error("وضعیت ورود بررسی نشد؛ صفحه را تازه‌سازی کنید.");
     }
     if (!sessionData.session) {
+      // صفحهٔ اصلی بدون ورود، لندینگ عمومی را نشان می‌دهد؛ بقیهٔ مسیرها به ورود می‌روند.
+      if (location.pathname === "/") return { portalAuth: null };
       throw redirect({ to: "/login", search: { next: location.href } });
     }
 

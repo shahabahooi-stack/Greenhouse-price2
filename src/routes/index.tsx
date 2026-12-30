@@ -99,6 +99,7 @@ import { LogisticsModule } from "@/components/portal/LogisticsModule";
 import { SiteDailyLogsModule } from "@/components/portal/SiteDailyLogsModule";
 import { ProjectLedgerModule } from "@/components/portal/ProjectLedgerModule";
 import { WorkDeskCenter } from "@/components/workdesk/WorkDeskCenter";
+import { KianKeshtLanding } from "@/components/landing/KianKeshtLanding";
 import { OfficialLettersModule } from "@/components/portal/OfficialLettersModule";
 import { SuppliersModule } from "@/components/suppliers/SuppliersModule";
 import { AttendanceModule } from "@/components/portal/AttendanceModule";
@@ -218,8 +219,8 @@ function Index() {
     };
   }, [auth, module, navigate, requestedModule]);
 
-  if (!auth)
-    return <p className="p-8 text-center text-sm text-muted-foreground">در حال بررسی دسترسی…</p>;
+  // بدون سشن، صفحهٔ اصلی لندینگ عمومی است و ورود از همان‌جا انجام می‌شود.
+  if (!auth) return <KianKeshtLanding />;
 
   return (
     <PortalShell module={module} auth={auth}>

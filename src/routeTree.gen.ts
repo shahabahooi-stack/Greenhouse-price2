@@ -12,6 +12,7 @@ import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as LoginRouteImport } from './routes/login'
 import { Route as ModelRouteImport } from './routes/model'
+import { Route as WelcomeRouteImport } from './routes/welcome'
 import { Route as ApiDbRouteImport } from './routes/api.db'
 import { Route as ApiFilesRouteImport } from './routes/api.files'
 import { Route as ApiLoginRouteImport } from './routes/api.login'
@@ -37,6 +38,11 @@ const LoginRoute = LoginRouteImport.update({
 const ModelRoute = ModelRouteImport.update({
   id: '/model',
   path: '/model',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const WelcomeRoute = WelcomeRouteImport.update({
+  id: '/welcome',
+  path: '/welcome',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ApiDbRoute = ApiDbRouteImport.update({
@@ -99,6 +105,7 @@ export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/login': typeof LoginRoute
   '/model': typeof ModelRoute
+  '/welcome': typeof WelcomeRoute
   '/api/db': typeof ApiDbRoute
   '/api/files': typeof ApiFilesRoute
   '/api/login': typeof ApiLoginRoute
@@ -115,6 +122,7 @@ export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/login': typeof LoginRoute
   '/model': typeof ModelRoute
+  '/welcome': typeof WelcomeRoute
   '/api/db': typeof ApiDbRoute
   '/api/files': typeof ApiFilesRoute
   '/api/login': typeof ApiLoginRoute
@@ -132,6 +140,7 @@ export interface FileRoutesById {
   '/': typeof IndexRoute
   '/login': typeof LoginRoute
   '/model': typeof ModelRoute
+  '/welcome': typeof WelcomeRoute
   '/api/db': typeof ApiDbRoute
   '/api/files': typeof ApiFilesRoute
   '/api/login': typeof ApiLoginRoute
@@ -150,6 +159,7 @@ export interface FileRouteTypes {
     | '/'
     | '/login'
     | '/model'
+    | '/welcome'
     | '/api/db'
     | '/api/files'
     | '/api/login'
@@ -166,6 +176,7 @@ export interface FileRouteTypes {
     | '/'
     | '/login'
     | '/model'
+    | '/welcome'
     | '/api/db'
     | '/api/files'
     | '/api/login'
@@ -182,6 +193,7 @@ export interface FileRouteTypes {
     | '/'
     | '/login'
     | '/model'
+    | '/welcome'
     | '/api/db'
     | '/api/files'
     | '/api/login'
@@ -199,6 +211,7 @@ export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   LoginRoute: typeof LoginRoute
   ModelRoute: typeof ModelRoute
+  WelcomeRoute: typeof WelcomeRoute
   ApiDbRoute: typeof ApiDbRoute
   ApiFilesRoute: typeof ApiFilesRoute
   ApiLoginRoute: typeof ApiLoginRoute
@@ -233,6 +246,13 @@ declare module '@tanstack/react-router' {
       path: '/model'
       fullPath: '/model'
       preLoaderRoute: typeof ModelRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/welcome': {
+      id: '/welcome'
+      path: '/welcome'
+      fullPath: '/welcome'
+      preLoaderRoute: typeof WelcomeRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/api/db': {
@@ -319,6 +339,7 @@ const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   LoginRoute: LoginRoute,
   ModelRoute: ModelRoute,
+  WelcomeRoute: WelcomeRoute,
   ApiDbRoute: ApiDbRoute,
   ApiFilesRoute: ApiFilesRoute,
   ApiLoginRoute: ApiLoginRoute,

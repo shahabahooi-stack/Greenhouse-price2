@@ -10,6 +10,7 @@ import {
   LayoutGrid,
   LogOut,
   Mail,
+  Rotate3D,
   Sparkles,
   Store,
   Tags,
@@ -45,11 +46,13 @@ const navigation: { id: PortalModule; label: string; icon: typeof Calculator }[]
   { id: "activity", label: "ممیزی و رصد فعالیت‌ها", icon: FileSearch },
 ];
 
-const navGroups: { label: string; items: PortalModule[] }[] = [
-  { label: "فضای کار", items: ["workdesk", "attendance", "dashboard"] },
-  { label: "فنی و اجرا", items: ["calculator", "projects", "site-logs", "logistics"] },
-  { label: "بازرگانی و اداری", items: ["suppliers", "pricing", "letters"] },
-  { label: "مالی و سازمان", items: ["ledger", "users", "activity"] },
+const navGroups: { label: string; items: PortalModule[]; showModel?: boolean }[] = [
+  { label: "میز کار", items: ["workdesk", "dashboard"] },
+  { label: "پروژه و متره", items: ["projects", "calculator", "pricing"] },
+  { label: "طراحی سازه و سه‌بعدی", items: ["site-logs"], showModel: true },
+  { label: "مالی", items: ["ledger"] },
+  { label: "لجستیک", items: ["logistics", "suppliers"] },
+  { label: "پرسنل و اسناد", items: ["attendance", "letters", "users", "activity"] },
 ];
 
 export function PortalShell({
@@ -223,6 +226,10 @@ export function PortalShell({
         </div>
         <nav aria-label="بخش‌های پورتال" className="portal-mobile-nav lg:hidden">
           {mobileNav}
+          <Link to="/model" className="portal-pill">
+            <Rotate3D className="size-3.5 shrink-0" />
+            <span>مدل سه‌بعدی</span>
+          </Link>
         </nav>
       </header>
 
@@ -251,10 +258,18 @@ export function PortalShell({
               const items = group.items
                 .map((id) => visibleNavigation.find((item) => item.id === id))
                 .filter((item): item is (typeof navigation)[number] => Boolean(item));
-              if (items.length === 0) return null;
+              if (items.length === 0 && !group.showModel) return null;
               return (
                 <div key={group.label} className="flex flex-col gap-0.5">
                   <p className="portal-nav-section">{group.label}</p>
+                  {group.showModel && (
+                    <Link to="/model" className="portal-nav-item">
+                      <span className="portal-nav-icon">
+                        <Rotate3D className="size-4" />
+                      </span>
+                      <span className="truncate">مدل سه‌بعدی سازه</span>
+                    </Link>
+                  )}
                   {items.map(({ id, label, icon: Icon }) => (
                     <Link
                       key={id}
