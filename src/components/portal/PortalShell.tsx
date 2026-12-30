@@ -28,6 +28,7 @@ import {
 } from "@/integrations/supabase/roles";
 import type { PortalAuth } from "./auth-context";
 import { FloatingStaffChat, saveProfilePhoto } from "./PortalModules";
+import { isDemoModeEnabled } from "@/lib/demo-mode";
 import "../../portal-mobile-groups.css";
 
 const navigation: { id: PortalModule; label: string; icon: typeof Calculator }[] = [
@@ -350,6 +351,11 @@ export function PortalShell({
         </aside>
 
         <main className="portal-canvas min-w-0 flex-1 px-3 pb-10 pt-4 sm:px-5 lg:px-0 lg:pt-0">
+          {isDemoModeEnabled && (
+            <div role="status" className="mb-3 rounded-xl border border-amber-400 bg-amber-50 px-4 py-2 text-sm font-semibold text-amber-900 print:hidden">
+              پیش‌نمایش دمو: اطلاعات نمایشی و خالی هستند؛ ثبت و ذخیره‌سازی غیرفعال است.
+            </div>
+          )}
           <div className="portal-canvas-head">
             <div className="flex min-w-0 items-center gap-2.5">
               <span className="portal-canvas-icon">

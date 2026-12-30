@@ -6,6 +6,15 @@
  * site's own `/api` endpoints instead of an external backend.
  */
 
+import {
+  clearDemoSession,
+  DEMO_ACCESS_TOKEN,
+  DEMO_USER_EMAIL,
+  DEMO_USER_ID,
+  hasDemoSession,
+  isDemoModeEnabled,
+} from "@/lib/demo-mode";
+
 type Filter = {
   col: string;
   op: "eq" | "neq" | "in" | "gt" | "gte" | "lt" | "lte" | "like" | "is";
@@ -36,7 +45,43 @@ const EMBEDS: Record<string, { table: string; foreignKey: string }> = {
   supplier_quotes: { table: "suppliers", foreignKey: "supplier_id" },
 };
 
+const demoSession: Session = {
+  access_token: DEMO_ACCESS_TOKEN,
+  refresh_token: DEMO_ACCESS_TOKEN,
+  token_type: "bearer",
+  expires_at: Math.floor(Date.now() / 1000) + 60 * 60 * 12,
+  user: {
+    id: DEMO_USER_ID,
+    email: DEMO_USER_EMAIL,
+    user_metadata: {},
+    created_at: new Date().toISOString(),
+  },
+};
+
+function demoEmptyData(single?: "one" | "maybe" | null): unknown {
+  return single ? null : [];
+}
+
+const demoReadOnlyError = { message: "در پیش‌نمایش دمو ثبت و تغییر اطلاعات غیرفعال است." };
+
 async function post<T>(body: unknown): Promise<T> {
+  if (isDemoModeEnabled) {
+    const request = body as { batch?: QueryBody[]; action?: QueryBody["action"]; single?: "one" | "maybe" | null };
+    if (Array.isArray(request?.batch)) {
+      return {
+        results: request.batch.map((item) => ({
+          data: demoEmptyData(item?.single),
+          error: item?.action === "select" ? null : demoReadOnlyError,
+          count: 0,
+        })),
+      } as T;
+    }
+    return {
+      data: demoEmptyData(request?.single),
+      error: request?.action === "select" ? null : demoReadOnlyError,
+      count: 0,
+    } as T;
+  }
   const response = await fetch("/api/db", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
@@ -313,6 +358,7 @@ function notify(event: string) {
 }
 
 async function fetchSession(): Promise<Session | null> {
+  if (isDemoModeEnabled) return hasDemoSession() ? demoSession : null;
   try {
     const response = await fetch("/api/session", { credentials: "same-origin" });
     if (!response.ok) return null;
@@ -366,6 +412,13 @@ const auth = {
     };
   },
   async signOut() {
+    if (isDemoModeEnabled) {
+      clearDemoSession();
+      cachedSession = null;
+      sessionLoaded = true;
+      notify("SIGNED_OUT");
+      return { error: null };
+    }
     try {
       await fetch("/api/session", {
         method: "POST",
@@ -412,6 +465,7 @@ const storage = {
         file: File | Blob,
         options?: { upsert?: boolean; contentType?: string; cacheControl?: string },
       ) {
+        if (isDemoModeEnabled) return { data: null, error: demoReadOnlyError };
         const form = new FormData();
         form.append("bucket", bucket);
         form.append("path", path);
@@ -443,6 +497,7 @@ const storage = {
         return { data: { signedUrl: fileUrl(bucket, path, options?.download) }, error: null };
       },
       async remove(paths: string[]) {
+        if (isDemoModeEnabled) return { data: null, error: demoReadOnlyError };
         try {
           const response = await fetch("/api/files", {
             method: "POST",
@@ -627,6 +682,7 @@ export const supabase = {
   channel,
   removeChannel,
   async rpc(name: string, args: Record<string, unknown> = {}) {
+    if (isDemoModeEnabled) return { data: null, error: demoReadOnlyError };
     try {
       const response = await fetch("/api/rpc", {
         method: "POST",

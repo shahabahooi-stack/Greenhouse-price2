@@ -55,6 +55,10 @@ export default defineConfig(async ({ command, mode }) => {
     envDefine[`import.meta.env.${key}`] = JSON.stringify(value);
   }
 
+  // The demo is exclusively a development-server feature, even if a build
+  // environment accidentally inherits the preview flag.
+  if (command === "build") envDefine["import.meta.env.VITE_PORTAL_DEMO"] = '"false"';
+
   return {
     define: envDefine,
     resolve: {

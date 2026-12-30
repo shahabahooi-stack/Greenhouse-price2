@@ -6,6 +6,13 @@ import { Input } from "@/components/ui/input";
 import { supabase } from "@/integrations/store/client";
 import { appRoles, roleLabels, type AppRole } from "@/integrations/supabase/roles";
 import { oauthReturnPath } from "@/lib/oauth-return-path";
+import {
+  DEMO_PASSWORD,
+  DEMO_USERNAME,
+  isDemoCredential,
+  isDemoModeEnabled,
+  startDemoSession,
+} from "@/lib/demo-mode";
 
 export const Route = createFileRoute("/login")({
   validateSearch: (s: Record<string, unknown>) => {
@@ -64,6 +71,24 @@ function Login() {
     setSuccess("");
     setPendingApproval(false);
     try {
+      // حالت دمو فقط در پیش‌نمایش توسعه و با اعتبار ثابت دمو.
+      if (isDemoCredential(identifier, password)) {
+        startDemoSession();
+        try {
+          if (rememberIdentifier) {
+            window.localStorage.setItem("portal-login-username", identifier.trim());
+          } else {
+            window.localStorage.removeItem("portal-login-username");
+          }
+        } catch (cause) {
+          console.error("Unable to save the remembered portal username.", cause);
+        }
+        window.location.assign(next);
+        return;
+      }
+      if (isDemoModeEnabled) {
+        throw new Error("نام کاربری یا رمز ورود دمو درست نیست.");
+      }
       const response = await fetch("/api/login", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -233,6 +258,15 @@ function Login() {
             برای دسترسی به پروژه‌ها، متره و امکانات سازمانی وارد حساب کاری خود شوید.
           </p>
         </div>
+        {isDemoModeEnabled && (
+          <p
+            className="rounded-lg border border-primary/25 bg-primary/5 p-3 text-center text-sm leading-6 text-primary"
+            role="status"
+          >
+            ورود نمایشی پیش‌نمایش: نام کاربری <bdi dir="ltr">{DEMO_USERNAME}</bdi> و رمز{" "}
+            <bdi dir="ltr">{DEMO_PASSWORD}</bdi>
+          </p>
+        )}
         {reason === "role" && (
           <p
             className="rounded-lg border border-amber-500/30 bg-amber-500/10 p-3 text-sm leading-6 text-amber-900"
@@ -249,7 +283,7 @@ function Login() {
             دسترسی این حساب توسط مدیر سامانه تعلیق شده است.
           </p>
         )}
-        <div className="grid grid-cols-2 rounded-2xl bg-secondary p-1 shadow-inner">
+        {!isDemoModeEnabled && <div className="grid grid-cols-2 rounded-2xl bg-secondary p-1 shadow-inner">
           <button
             type="button"
             className={`rounded-lg px-3 py-2.5 text-sm font-semibold transition ${
@@ -276,7 +310,7 @@ function Login() {
           >
             ثبت‌نام پرسنل جدید
           </button>
-        </div>
+        </div>}
         {pendingApproval && mode === "login" && (
           <p
             className="rounded-lg border border-amber-500/30 bg-amber-500/10 p-3 text-sm leading-6 text-amber-900"
@@ -364,7 +398,7 @@ function Login() {
             <Button className="w-full" disabled={busy} type="submit">
               {busy ? "در حال ورود…" : "ورود امن"}
             </Button>
-            <button
+            {!isDemoModeEnabled && <button
               type="button"
               className="mx-auto block text-xs font-semibold text-primary hover:underline"
               onClick={() => {
@@ -374,7 +408,7 @@ function Login() {
               }}
             >
               رمز عبور را فراموش کرده‌اید؟
-            </button>
+            </button>}
           </form>
         ) : mode === "register" ? (
           <form className="space-y-4" autoComplete="on" onSubmit={register}>

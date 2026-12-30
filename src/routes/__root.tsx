@@ -16,6 +16,13 @@ import { supabase, selectBatch } from "@/integrations/store/client";
 import { PortalAuthProvider, type PortalAuth } from "@/components/portal/auth-context";
 import { CustomCursor } from "@/components/CustomCursor";
 import { defaultModulePermissions, defaultRecordPermissions, isAccessModule, type AppRole } from "@/integrations/supabase/roles";
+import {
+  DEMO_DISPLAY_NAME,
+  DEMO_USER_EMAIL,
+  DEMO_USER_ID,
+  hasDemoSession,
+  isDemoModeEnabled,
+} from "@/lib/demo-mode";
 
 // Cache the portal auth derived from a session so navigating between modules/search params
 // does not re-run the (slow) beforeLoad database queries on every click.
@@ -99,6 +106,21 @@ export const Route = createRootRouteWithContext<{
       // صفحهٔ اول بدون ورود فقط صفحهٔ ورود سامانه است؛ بقیهٔ مسیرها به ورود می‌روند.
       if (location.pathname === "/") return { portalAuth: null };
       throw redirect({ to: "/login", search: { next: location.href } });
+    }
+
+    // حالت دمو (فقط پیش‌نمایش توسعه): کاربر مدیر ساختگی با داده‌های خالی.
+    if (isDemoModeEnabled && hasDemoSession()) {
+      return {
+        portalAuth: {
+          userId: DEMO_USER_ID,
+          email: DEMO_USER_EMAIL,
+          displayName: DEMO_DISPLAY_NAME,
+          role: "admin" as AppRole,
+          permissions: defaultModulePermissions("admin"),
+          recordPermissions: defaultRecordPermissions(),
+          profilePhoto: "",
+        },
+      };
     }
 
     // Reuse the derived auth for the same session instead of re-querying on every navigation.
