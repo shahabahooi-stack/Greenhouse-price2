@@ -826,12 +826,7 @@ export function Proforma({
         )}
         <div className="flex flex-wrap items-center gap-4 rounded-xl border border-border bg-card p-4">
           {modelUrl && (
-            <a
-              href={modelUrl}
-              target="_blank"
-              rel="noreferrer"
-              aria-label="بازکردن مدل سه‌بعدی در صفحهٔ جدید"
-            >
+            <a href={modelUrl} aria-label="بازکردن مدل سه‌بعدی">
               <QRCodeSVG value={modelUrl} size={112} level="M" marginSize={2} />
             </a>
           )}
@@ -847,12 +842,7 @@ export function Proforma({
               </p>
             )}
             {modelUrl && (
-              <a
-                className="block break-all text-xs text-primary underline"
-                href={modelUrl}
-                target="_blank"
-                rel="noreferrer"
-              >
+              <a className="block break-all text-xs text-primary underline" href={modelUrl}>
                 {modelUrl}
               </a>
             )}

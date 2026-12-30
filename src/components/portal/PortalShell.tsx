@@ -58,14 +58,14 @@ const navGroups: {
 }[] = [
   { label: "میز کار", mobileLabel: "میز کار", items: ["workdesk", "dashboard"], icon: LayoutGrid },
   { label: "پروژه‌ها", mobileLabel: "پروژه‌ها", items: ["projects", "site-logs"], icon: FolderKanban },
-  { label: "متره و ساخت", mobileLabel: "متره", items: ["calculator", "pricing"], icon: Calculator },
+  { label: "متره", mobileLabel: "متره", items: ["calculator", "pricing"], icon: Calculator },
   { label: "مالی", mobileLabel: "مالی", items: ["ledger"], icon: WalletCards },
   { label: "نامه‌ها", mobileLabel: "نامه‌ها", items: ["letters"], icon: Mail },
   { label: "تأمین و لجستیک", mobileLabel: "تأمین", items: ["suppliers", "logistics"], icon: Store },
   { label: "پرسنل", mobileLabel: "پرسنل", items: ["attendance", "users", "account", "activity"], icon: Users },
 ];
 
-// مدل سه‌بعدی سازه روت جدای /model است و در گروه «متره و ساخت» کنار متره می‌نشیند.
+// مدل سه‌بعدی سازه روت جدای /model است و در گروه «متره» کنار متره می‌نشیند.
 const MODEL_NAV_ITEM = { id: "model3d", label: "مدل سه‌بعدی سازه", icon: Rotate3D } as const;
 
 export function PortalShell({
@@ -340,7 +340,7 @@ export function PortalShell({
             {activeGroupDef && (
               <div>
                 <p className="portal-navpanel-section">{activeGroupDef.label}</p>
-                {activeGroupDef.label === "متره و ساخت" && (
+                {activeGroupDef.label === "متره" && (
                   <Link to="/model" className="portal-navpanel-item">
                     <span className="portal-navpanel-item-icon">
                       <Rotate3D className="size-4" />
@@ -454,7 +454,7 @@ export function PortalShell({
                   <Icon className="size-4" aria-hidden="true" />{label}
                 </Link>
               ))}
-              {group.label === "متره و ساخت" && (
+              {group.label === "متره" && (
                 <Link to="/model" className="portal-mobile-sublink" onClick={() => setMobileGroup(null)}>
                   <Rotate3D className="size-4" aria-hidden="true" />مدل سه‌بعدی سازه
                 </Link>
@@ -470,10 +470,10 @@ export function PortalShell({
           const GroupIcon = group.icon;
           const active = activeGroup === group.label;
           return (
-            <button key={group.label} type="button" className={cn("portal-bottombar-item", (active || mobileGroup === group.label) && "is-active")} aria-label={group.label} aria-expanded={mobileGroup === group.label} onClick={() => setMobileGroup((current) => current === group.label ? null : group.label)}>
+            <Link key={group.label} to="/" search={{ module: groupTarget(group) ?? "workdesk" }} className={cn("portal-bottombar-item", active && "is-active")} aria-label={group.label} aria-current={active ? "page" : undefined} onClick={() => setMobileGroup(null)}>
               <GroupIcon className="size-5" aria-hidden="true" />
               <span>{group.mobileLabel}</span>
-            </button>
+            </Link>
           );
         })}
       </nav>

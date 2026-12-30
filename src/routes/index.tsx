@@ -134,12 +134,12 @@ export const Route = createFileRoute("/")({
   },
   head: () => ({
     meta: [
-      { title: "کیان کشت یاران توس | دستیار گلخانه" },
+      { title: "کیان کشت یاران توس | متره" },
       {
         name: "description",
         content: "سامانه متره، قیمت‌گذاری و پیش‌فاکتور گلخانه شرکت کیان کشت یاران توس.",
       },
-      { property: "og:title", content: "کیان کشت یاران توس | دستیار گلخانه" },
+      { property: "og:title", content: "کیان کشت یاران توس | متره" },
       {
         property: "og:description",
         content: "سامانه متره و پیش‌فاکتور گلخانه شرکت کیان کشت یاران توس",
@@ -946,7 +946,7 @@ function CalculatorWorkspace({ initialTab = "calc" }: { initialTab?: "calc" | "p
             />
             <div className="min-w-0 border-r border-border pr-5 sm:pr-7">
               <h1 className="font-display text-lg font-extrabold text-primary sm:text-2xl">
-                دستیار گلخانه
+                متره
               </h1>
             </div>
           </div>
