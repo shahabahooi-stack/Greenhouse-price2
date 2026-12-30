@@ -3,41 +3,41 @@
    shadows. Accent is neutral charcoal only. Scoped to .portal-app.
    Print document styles live in styles.css and are untouched here. */
 .portal-app {
-  --lux-ink: oklch(0.26 0.006 250);
-  --lux-ink-soft: oklch(0.36 0.005 250);
-  --lux-muted: oklch(0.52 0.004 250);
-  --lux-hairline: oklch(0.905 0.002 250);
-  --lux-panel: oklch(0.975 0.001 250);
-  --lux-card: oklch(1 0 0);
-  --lux-rail: oklch(0.24 0.006 250);
-  --lux-rail-item: oklch(0.88 0.002 250 / 0.72);
-  --background: oklch(0.945 0.002 250);
-  --card: oklch(1 0 0);
-  --border: oklch(0.905 0.002 250);
-  --input: oklch(0.9 0.002 250);
-  --ring: oklch(0.45 0.005 250);
-  --primary: oklch(0.26 0.006 250);
-  --primary-foreground: oklch(0.985 0.001 250);
-  --foreground: oklch(0.27 0.005 250);
-  --muted-foreground: oklch(0.52 0.004 250);
-  --secondary: oklch(0.935 0.002 250);
-  --secondary-foreground: oklch(0.32 0.005 250);
-  --muted: oklch(0.935 0.002 250);
-  --accent: oklch(0.92 0.002 250);
-  --accent-foreground: oklch(0.3 0.005 250);
-  --desk-olive: oklch(0.43 0.005 250);
-  --desk-emerald: oklch(0.43 0.005 250);
-  --desk-teal: oklch(0.43 0.005 250);
-  --desk-sky: oklch(0.43 0.005 250);
-  --desk-ocean: oklch(0.43 0.005 250);
-  --desk-indigo: oklch(0.43 0.005 250);
-  --desk-violet: oklch(0.43 0.005 250);
-  --desk-plum: oklch(0.43 0.005 250);
-  --desk-magenta: oklch(0.43 0.005 250);
-  --desk-copper: oklch(0.43 0.005 250);
-  --desk-amber: oklch(0.43 0.005 250);
-  --desk-lime: oklch(0.43 0.005 250);
-  --desk-steel: oklch(0.43 0.005 250);
+  --lux-ink: oklch(0.21 0.03 85);
+  --lux-ink-soft: oklch(0.3 0.03 85);
+  --lux-muted: oklch(0.52 0.035 85);
+  --lux-hairline: oklch(0.86 0.045 90);
+  --lux-panel: oklch(0.965 0.045 92);
+  --lux-card: oklch(0.995 0.012 95);
+  --lux-rail: oklch(0.24 0.035 85);
+  --lux-rail-item: oklch(0.88 0.05 90 / 0.75);
+  --background: oklch(0.93 0.055 92);
+  --card: oklch(0.995 0.012 95);
+  --border: oklch(0.86 0.045 90);
+  --input: oklch(0.84 0.05 90);
+  --ring: oklch(0.72 0.13 88);
+  --primary: oklch(0.21 0.03 85);
+  --primary-foreground: oklch(0.97 0.03 95);
+  --foreground: oklch(0.22 0.03 85);
+  --muted-foreground: oklch(0.52 0.035 85);
+  --secondary: oklch(0.93 0.05 92);
+  --secondary-foreground: oklch(0.26 0.03 85);
+  --muted: oklch(0.93 0.05 92);
+  --accent: oklch(0.9 0.07 90);
+  --accent-foreground: oklch(0.25 0.03 85);
+  --desk-olive: oklch(0.43 0.04 85);
+  --desk-emerald: oklch(0.43 0.04 85);
+  --desk-teal: oklch(0.43 0.04 85);
+  --desk-sky: oklch(0.43 0.04 85);
+  --desk-ocean: oklch(0.43 0.04 85);
+  --desk-indigo: oklch(0.43 0.04 85);
+  --desk-violet: oklch(0.43 0.04 85);
+  --desk-plum: oklch(0.43 0.04 85);
+  --desk-magenta: oklch(0.43 0.04 85);
+  --desk-copper: oklch(0.43 0.04 85);
+  --desk-amber: oklch(0.43 0.04 85);
+  --desk-lime: oklch(0.43 0.04 85);
+  --desk-steel: oklch(0.43 0.04 85);
   background-color: var(--background);
   background-image: none;
 }
@@ -92,7 +92,7 @@
   color: oklch(0.985 0.001 250);
 }
 .portal-app .portal-rail-item.is-active {
-  background: oklch(1 0 0);
+  background: oklch(0.79 0.135 88);
   color: var(--lux-ink);
   box-shadow: 0 12px 24px -14px oklch(0 0 0 / 0.5);
 }
@@ -128,7 +128,7 @@
 }
 .portal-app .portal-rail-item:focus-visible,
 .portal-app .portal-rail-brand:focus-visible {
-  outline: 3px solid oklch(0.75 0.004 250);
+  outline: 3px solid oklch(0.66 0.13 85);
   outline-offset: 2px;
 }
 
@@ -375,11 +375,11 @@
     white-space: nowrap;
   }
   .portal-app .portal-bottombar-item.is-active {
-    background: #fff;
+    background: oklch(0.79 0.135 88);
     color: var(--lux-ink);
   }
   .portal-app .portal-bottombar-item:focus-visible {
-    outline: 3px solid oklch(0.75 0.004 250);
+    outline: 3px solid oklch(0.66 0.13 85);
     outline-offset: 2px;
   }
 }

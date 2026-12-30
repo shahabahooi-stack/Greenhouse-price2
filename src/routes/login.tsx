@@ -232,7 +232,7 @@ function Login() {
     >
       <div
         aria-hidden="true"
-        className="pointer-events-none absolute inset-0 -z-10 bg-[#e8e8ea]"
+        className="pointer-events-none absolute inset-0 -z-10 bg-[#f3ecd9]"
       />
       <div
         aria-hidden="true"

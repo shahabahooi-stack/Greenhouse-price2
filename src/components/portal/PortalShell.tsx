@@ -55,15 +55,18 @@ const navGroups: {
   mobileLabel: string;
   items: PortalModule[];
   icon: typeof Calculator;
-  showModel?: boolean;
 }[] = [
   { label: "میز کار", mobileLabel: "میز کار", items: ["workdesk", "dashboard"], icon: LayoutGrid },
-  { label: "پروژه و متره", mobileLabel: "پروژه", items: ["projects", "calculator", "pricing"], icon: FolderKanban },
-  { label: "طراحی سازه و سه‌بعدی", mobileLabel: "طراحی", items: ["site-logs"], icon: Rotate3D, showModel: true },
+  { label: "پروژه‌ها", mobileLabel: "پروژه‌ها", items: ["projects", "site-logs"], icon: FolderKanban },
+  { label: "متره و ساخت", mobileLabel: "متره", items: ["calculator", "pricing"], icon: Calculator },
   { label: "مالی", mobileLabel: "مالی", items: ["ledger"], icon: WalletCards },
-  { label: "لجستیک", mobileLabel: "لجستیک", items: ["logistics", "suppliers"], icon: Truck },
-  { label: "پرسنل و اسناد", mobileLabel: "پرسنل", items: ["attendance", "letters", "users", "activity"], icon: Users },
+  { label: "نامه‌ها", mobileLabel: "نامه‌ها", items: ["letters"], icon: Mail },
+  { label: "تأمین و لجستیک", mobileLabel: "تأمین", items: ["suppliers", "logistics"], icon: Store },
+  { label: "پرسنل", mobileLabel: "پرسنل", items: ["attendance", "users", "account", "activity"], icon: Users },
 ];
+
+// مدل سه‌بعدی سازه روت جدای /model است و در گروه «متره و ساخت» کنار متره می‌نشیند.
+const MODEL_NAV_ITEM = { id: "model3d", label: "مدل سه‌بعدی سازه", icon: Rotate3D } as const;
 
 export function PortalShell({
   module,
@@ -88,10 +91,7 @@ export function PortalShell({
   );
   const activeItem = navigation.find((item) => item.id === module) ?? navigation[0]!;
   const ActiveIcon = activeItem.icon;
-  const activeGroup =
-    module === "account"
-      ? "حساب کاربری"
-      : (navGroups.find((group) => group.items.includes(module))?.label ?? "پورتال");
+  const activeGroup = navGroups.find((group) => group.items.includes(module))?.label ?? "پورتال";
   const activeGroupDef = navGroups.find((group) => group.label === activeGroup);
   const todayLabel = useMemo(
     () =>
@@ -112,7 +112,7 @@ export function PortalShell({
             .map((id) => visibleNavigation.find((item) => item.id === id))
             .filter((item): item is (typeof navigation)[number] => Boolean(item)),
         }))
-        .filter((group) => group.items.length > 0 || group.showModel),
+        .filter((group) => group.items.length > 0),
     [visibleNavigation],
   );
 
@@ -340,7 +340,7 @@ export function PortalShell({
             {activeGroupDef && (
               <div>
                 <p className="portal-navpanel-section">{activeGroupDef.label}</p>
-                {activeGroupDef.showModel && (
+                {activeGroupDef.label === "متره و ساخت" && (
                   <Link to="/model" className="portal-navpanel-item">
                     <span className="portal-navpanel-item-icon">
                       <Rotate3D className="size-4" />
@@ -380,7 +380,7 @@ export function PortalShell({
                   </span>
                   <span className="truncate flex-1">{group.label}</span>
                   <span className="portal-navpanel-count">
-                    {group.items.length + (group.showModel ? 1 : 0)}
+                    {group.items.length}
                   </span>
                 </>
               );
@@ -454,7 +454,7 @@ export function PortalShell({
                   <Icon className="size-4" aria-hidden="true" />{label}
                 </Link>
               ))}
-              {group.showModel && (
+              {group.label === "متره و ساخت" && (
                 <Link to="/model" className="portal-mobile-sublink" onClick={() => setMobileGroup(null)}>
                   <Rotate3D className="size-4" aria-hidden="true" />مدل سه‌بعدی سازه
                 </Link>

@@ -13,7 +13,7 @@
     height: 2.4rem;
     border-radius: 50%;
     color: var(--lux-ink);
-    background: oklch(0.935 0.002 250);
+    background: oklch(0.93 0.05 92);
   }
   .portal-app .portal-bottombar {
     max-width: calc(100vw - 1.5rem);
@@ -67,7 +67,7 @@
   .portal-app .portal-bottombar-item:focus-visible,
   .portal-app .portal-mobile-sublink:focus-visible,
   .portal-app .portal-mobile-account:focus-visible {
-    outline: 3px solid oklch(0.75 0.004 250);
+    outline: 3px solid oklch(0.66 0.13 85);
     outline-offset: 2px;
     position: relative;
     z-index: 1;
