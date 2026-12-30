@@ -207,14 +207,18 @@ function Login() {
     >
       <div
         aria-hidden="true"
-        className="pointer-events-none absolute inset-0 -z-10 bg-[oklch(0.972_0.008_136)] bg-cover bg-center"
-        style={{ backgroundImage: "url('/images/mist-botanical.jpg')" }}
+        className="pointer-events-none absolute inset-0 -z-10 bg-[#07130f]"
       />
       <div
         aria-hidden="true"
-        className="pointer-events-none absolute inset-0 -z-10 bg-[linear-gradient(180deg,oklch(1_0_0/0.55),oklch(0.955_0.012_142/0.75))]"
+        className="pointer-events-none absolute inset-0 -z-10 opacity-70"
+        style={{
+          backgroundImage:
+            "radial-gradient(60rem 34rem at 85% -10%, rgba(16,185,129,0.22), transparent 62%), radial-gradient(48rem 28rem at 5% 108%, rgba(232,179,75,0.16), transparent 62%), linear-gradient(to left, rgba(16,185,129,0.07) 1px, transparent 1px), linear-gradient(to bottom, rgba(16,185,129,0.07) 1px, transparent 1px)",
+          backgroundSize: "auto, auto, 58px 58px, 58px 58px",
+        }}
       />
-      <section className="relative z-10 w-full max-w-sm space-y-5 rounded-3xl border border-white/70 bg-white/70 p-5 text-foreground shadow-[0_40px_80px_-48px_oklch(0.32_0.02_150/0.45)] backdrop-blur-xl sm:p-6">
+      <section className="relative z-10 w-full max-w-sm space-y-5 rounded-[28px] border border-white/60 bg-white/95 p-5 text-foreground shadow-[0_40px_90px_-40px_rgba(0,0,0,0.65)] sm:p-6">
         <div className="space-y-4 text-center">
           <img
             src="/icons/kk-emblem-192.png"
@@ -245,7 +249,7 @@ function Login() {
             دسترسی این حساب توسط مدیر سامانه تعلیق شده است.
           </p>
         )}
-        <div className="grid grid-cols-2 rounded-xl bg-secondary/70 p-1">
+        <div className="grid grid-cols-2 rounded-2xl bg-secondary p-1 shadow-inner">
           <button
             type="button"
             className={`rounded-lg px-3 py-2.5 text-sm font-semibold transition ${
@@ -348,7 +352,7 @@ function Login() {
                 type="checkbox"
                 checked={rememberIdentifier}
                 onChange={(event) => setRememberIdentifier(event.target.checked)}
-                className="size-4 accent-primary"
+              className="size-[18px] shrink-0 cursor-pointer rounded-md border-input accent-primary shadow-sm"
               />
               مرا به خاطر بسپار
             </label>
@@ -410,7 +414,7 @@ function Login() {
             <label className="block space-y-2 text-sm font-medium">
               واحد سازمانی درخواستی
               <select
-                className="h-10 w-full rounded-md border border-input bg-background px-3"
+                className="h-10 w-full rounded-xl border border-input bg-card px-3.5 shadow-sm transition-all hover:border-primary/40 focus:border-primary focus:outline-none focus:ring-4 focus:ring-primary/15"
                 value={requestedRole}
                 onChange={(event) => setRequestedRole(event.target.value as AppRole)}
               >

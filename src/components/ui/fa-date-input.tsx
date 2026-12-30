@@ -85,11 +85,11 @@ export function FaDateInput({
             <CalendarDays aria-hidden="true" className="size-4 shrink-0 text-muted-foreground" />
           </Button>
         </PopoverTrigger>
-        <PopoverContent
-          align="start"
-          dir="rtl"
-          className="z-[100] w-auto rounded-2xl border-border/80 p-2 shadow-2xl"
-        >
+          <PopoverContent
+            align="start"
+            dir="rtl"
+            className="z-[100] w-auto rounded-3xl border-border p-2 shadow-float"
+          >
           <Calendar
             mode="single"
             calendarSystem="persian"

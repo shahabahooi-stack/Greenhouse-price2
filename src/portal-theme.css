@@ -4,8 +4,8 @@
    ========================================================================== */
 
 :root {
-  --pp-grad-primary: linear-gradient(135deg, oklch(0.36 0.022 258) 0%, oklch(0.3 0.018 260) 52%, oklch(0.24 0.016 262) 100%);
-  --pp-grad-gold: linear-gradient(135deg, oklch(0.9 0.13 94) 0%, oklch(0.78 0.15 66) 100%);
+  --pp-grad-primary: linear-gradient(135deg, oklch(0.55 0.145 162) 0%, oklch(0.5 0.14 164) 52%, oklch(0.44 0.12 166) 100%);
+  --pp-grad-gold: linear-gradient(135deg, oklch(0.86 0.13 84) 0%, oklch(0.74 0.15 68) 100%);
   --pp-grad-sidebar: linear-gradient(168deg, oklch(0.27 0.052 168) 0%, oklch(0.19 0.044 174) 52%, oklch(0.23 0.058 156) 100%);
   --pp-shadow-card: 0 1px 2px oklch(0.2 0.03 160 / 0.04), 0 18px 36px -24px oklch(0.3 0.06 165 / 0.28);
   --pp-shadow-float: 0 30px 60px -30px oklch(0.26 0.07 165 / 0.45);
@@ -477,28 +477,49 @@ body {
 }
 
 .portal-canvas :where(input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="file"]), select, textarea) {
-  border-radius: 0.8rem;
+  border-radius: 0.9rem;
   background-color: var(--card);
   transition: border-color 180ms, box-shadow 180ms;
 }
 .portal-canvas :where(input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="file"]), select, textarea):focus {
-  border-color: color-mix(in oklch, var(--primary) 55%, white);
-  box-shadow: 0 0 0 4px color-mix(in oklch, var(--primary) 12%, transparent);
+  border-color: var(--primary);
+  box-shadow: 0 0 0 4px color-mix(in oklch, var(--primary) 16%, transparent);
   outline: none;
+}
+.portal-canvas :where(input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="file"]), select, textarea):hover:not(:focus):not(:disabled) {
+  border-color: color-mix(in oklch, var(--primary) 35%, var(--border));
+}
+.portal-canvas :where(input, select, textarea)[aria-invalid="true"] {
+  border-color: var(--destructive);
+  box-shadow: 0 0 0 4px color-mix(in oklch, var(--destructive) 14%, transparent);
+}
+.portal-canvas :where(input, select, textarea):disabled {
+  background-color: color-mix(in oklch, var(--muted) 70%, white);
+  color: var(--muted-foreground);
+  cursor: not-allowed;
 }
 
 .portal-canvas :where(table) {
   font-variant-numeric: tabular-nums;
 }
+.portal-canvas :where(table thead th) {
+  background: color-mix(in oklch, var(--primary) 7%, white);
+  color: color-mix(in oklch, var(--primary) 72%, black);
+  font-weight: 700;
+  border-bottom-color: color-mix(in oklch, var(--primary) 22%, var(--border));
+}
+.portal-canvas :where(table tbody tr:hover) {
+  background: color-mix(in oklch, var(--primary) 4%, white);
+}
 
 /* Primary gradient button helper */
 .btn-gradient {
   background-image: var(--pp-grad-primary);
-  box-shadow: 0 16px 30px -18px oklch(0.34 0.1 160 / 0.85), inset 0 1px 0 oklch(1 0 0 / 0.18);
+  box-shadow: 0 16px 30px -18px oklch(0.5 0.14 162 / 0.85), inset 0 1px 0 oklch(1 0 0 / 0.18);
 }
 .btn-gradient:hover {
   filter: saturate(1.05) brightness(1.05);
-  box-shadow: 0 22px 38px -18px oklch(0.34 0.11 160 / 0.95), inset 0 1px 0 oklch(1 0 0 / 0.2);
+  box-shadow: 0 22px 38px -18px oklch(0.5 0.14 162 / 0.95), inset 0 1px 0 oklch(1 0 0 / 0.2);
 }
 
 /* ── Work desk ──────────────────────────────────────────────────────────── */
