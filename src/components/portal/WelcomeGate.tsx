@@ -54,14 +54,7 @@ export function WelcomeGate() {
       </div>
 
       <div className="relative z-10 w-full max-w-2xl rounded-[2rem] border border-white/70 bg-white/80 px-6 py-10 text-center shadow-[0_36px_80px_-44px_rgba(35,35,38,0.45)] backdrop-blur-md sm:px-10">
-        <img
-          src="/icons/kk-emblem-192.png"
-          alt="کیان کشت یاران توس"
-          className="mx-auto h-16 w-32 object-contain"
-        />
-        <p className="mt-4 text-sm font-semibold text-[#5c5c60]">کیان کشت یاران توس</p>
-
-        <h1 className="mt-3 text-balance font-display text-3xl font-extrabold leading-[1.45] tracking-tight text-[#232326] sm:text-4xl">
+        <h1 className="text-balance font-display text-3xl font-extrabold leading-[1.45] tracking-tight text-[#232326] sm:text-4xl">
           قیمت گلخانه را دقیق و شفاف برآورد کنید
         </h1>
 

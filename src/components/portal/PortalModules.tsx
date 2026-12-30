@@ -1184,7 +1184,7 @@ export function FloatingStaffChat() {
   }, []);
 
   return (
-    <div className="print:hidden">
+    <div className="portal-floating-chat print:hidden">
       {open && (
         <div
           className="fixed bottom-20 left-3 z-[70] h-[min(560px,calc(100dvh-6rem))] w-[min(760px,calc(100vw-1.5rem))] origin-bottom-left translate-y-0 scale-100 opacity-100 overflow-hidden rounded-2xl border border-border/60 bg-card/95 shadow-2xl backdrop-blur-md transition-all duration-200 sm:bottom-24 sm:left-6"

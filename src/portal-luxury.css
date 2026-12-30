@@ -25,6 +25,19 @@
   --muted: oklch(0.935 0.002 250);
   --accent: oklch(0.92 0.002 250);
   --accent-foreground: oklch(0.3 0.005 250);
+  --desk-olive: oklch(0.43 0.005 250);
+  --desk-emerald: oklch(0.43 0.005 250);
+  --desk-teal: oklch(0.43 0.005 250);
+  --desk-sky: oklch(0.43 0.005 250);
+  --desk-ocean: oklch(0.43 0.005 250);
+  --desk-indigo: oklch(0.43 0.005 250);
+  --desk-violet: oklch(0.43 0.005 250);
+  --desk-plum: oklch(0.43 0.005 250);
+  --desk-magenta: oklch(0.43 0.005 250);
+  --desk-copper: oklch(0.43 0.005 250);
+  --desk-amber: oklch(0.43 0.005 250);
+  --desk-lime: oklch(0.43 0.005 250);
+  --desk-steel: oklch(0.43 0.005 250);
   background-color: var(--background);
   background-image: none;
 }
@@ -415,9 +428,6 @@
   border-color: var(--lux-hairline);
   box-shadow: 0 18px 38px -30px oklch(0.25 0.005 250 / 0.32);
 }
-.portal-app .portal-canvas h1,
-.portal-app .portal-canvas h2,
-.portal-app .portal-canvas h3 { color: var(--lux-ink); }
 .portal-app .portal-canvas .desk-hero h1,
 .portal-app .portal-canvas .desk-hero h2,
 .portal-app .portal-canvas .desk-hero h3,
@@ -594,4 +604,13 @@
 }
 @media print {
   .portal-app { background: none !important; }
+  .portal-app .portal-layout { padding: 0 !important; }
+  .portal-app .portal-canvas {
+    min-height: 0 !important;
+    padding: 0 !important;
+    border: 0 !important;
+    border-radius: 0 !important;
+    background: transparent !important;
+    box-shadow: none !important;
+  }
 }

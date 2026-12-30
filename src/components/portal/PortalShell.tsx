@@ -52,16 +52,17 @@ const navigation: { id: PortalModule; label: string; icon: typeof Calculator }[]
 
 const navGroups: {
   label: string;
+  mobileLabel: string;
   items: PortalModule[];
   icon: typeof Calculator;
   showModel?: boolean;
 }[] = [
-  { label: "میز کار", items: ["workdesk", "dashboard"], icon: LayoutGrid },
-  { label: "پروژه و متره", items: ["projects", "calculator", "pricing"], icon: FolderKanban },
-  { label: "طراحی سازه و سه‌بعدی", items: ["site-logs"], icon: Rotate3D, showModel: true },
-  { label: "مالی", items: ["ledger"], icon: WalletCards },
-  { label: "لجستیک", items: ["logistics", "suppliers"], icon: Truck },
-  { label: "پرسنل و اسناد", items: ["attendance", "letters", "users", "activity"], icon: Users },
+  { label: "میز کار", mobileLabel: "میز کار", items: ["workdesk", "dashboard"], icon: LayoutGrid },
+  { label: "پروژه و متره", mobileLabel: "پروژه", items: ["projects", "calculator", "pricing"], icon: FolderKanban },
+  { label: "طراحی سازه و سه‌بعدی", mobileLabel: "طراحی", items: ["site-logs"], icon: Rotate3D, showModel: true },
+  { label: "مالی", mobileLabel: "مالی", items: ["ledger"], icon: WalletCards },
+  { label: "لجستیک", mobileLabel: "لجستیک", items: ["logistics", "suppliers"], icon: Truck },
+  { label: "پرسنل و اسناد", mobileLabel: "پرسنل", items: ["attendance", "letters", "users", "activity"], icon: Users },
 ];
 
 export function PortalShell({
@@ -79,6 +80,8 @@ export function PortalShell({
   const [profilePhotoBusy, setProfilePhotoBusy] = useState(false);
   const [profilePhotoError, setProfilePhotoError] = useState("");
   const [searchQuery, setSearchQuery] = useState("");
+  const [mobileGroup, setMobileGroup] = useState<string | null>(null);
+  const [recentItems, setRecentItems] = useState<{ id: string; title: string; module: "projects" | "letters" }[]>([]);
   const visibleNavigation = useMemo(
     () => navigation.filter((item) => canAccessModuleForUser(auth.role, item.id, auth.permissions)),
     [auth.role, auth.permissions],
@@ -118,6 +121,30 @@ export function PortalShell({
     if (!query) return [];
     return visibleNavigation.filter((item) => item.label.includes(query));
   }, [searchQuery, visibleNavigation]);
+
+  useEffect(() => {
+    let active = true;
+    const projectsAllowed = visibleNavigation.some((item) => item.id === "projects");
+    const lettersAllowed = visibleNavigation.some((item) => item.id === "letters");
+    const loadRecent = async () => {
+      const [projects, letters] = await Promise.allSettled([
+        projectsAllowed ? Promise.resolve(supabase.from("projects").select("id,name").order("updated_at", { ascending: false }).limit(3)) : Promise.resolve(null),
+        lettersAllowed ? Promise.resolve(supabase.from("official_letters").select("id,subject").order("created_at", { ascending: false }).limit(3)) : Promise.resolve(null),
+      ]);
+      const items: { id: string; title: string; module: "projects" | "letters" }[] = [];
+      for (const [result, kind, field] of [[projects, "projects", "name"], [letters, "letters", "subject"]] as const) {
+        if (result.status !== "fulfilled" || !result.value || result.value.error || !Array.isArray(result.value.data)) continue;
+        for (const row of result.value.data as Record<string, unknown>[]) {
+          if (typeof row.id === "string" && typeof row[field] === "string" && row[field]) {
+            items.push({ id: row.id, title: row[field] as string, module: kind });
+          }
+        }
+      }
+      if (active) setRecentItems(items);
+    };
+    void loadRecent();
+    return () => { active = false; };
+  }, [visibleNavigation, auth.userId]);
 
   useEffect(() => {
     setProfilePhoto(auth.profilePhoto ?? "");
@@ -203,7 +230,7 @@ export function PortalShell({
     group.items.find((item) => item.id === module)?.id ?? group.items[0]?.id;
 
   return (
-    <div className="portal-app min-h-screen text-foreground" dir="rtl">
+    <div className={cn("portal-app min-h-screen text-foreground", mobileGroup && "portal-mobile-menu-open")} dir="rtl">
       {/* ریل آیکونی تیره و شناور — لبه راست در چیدمان راست‌چین */}
       <nav aria-label="گروه‌های اصلی سامانه" className="portal-rail print:hidden">
         <Link
@@ -375,6 +402,18 @@ export function PortalShell({
               );
             })}
 
+            {recentItems.length > 0 && (
+              <section aria-label="پروژه‌ها و نامه‌های اخیر">
+                <p className="portal-navpanel-section portal-navpanel-section-spaced">پروژه‌ها و نامه‌های اخیر</p>
+                {recentItems.map((item) => (
+                  <Link key={`${item.module}-${item.id}`} to="/" search={{ module: item.module }} className="portal-navpanel-item" title={`رفتن به فهرست ${item.module === "projects" ? "پروژه‌ها" : "نامه‌ها"}`}>
+                    <span className="portal-navpanel-item-icon">{item.module === "projects" ? <FolderKanban className="size-4" /> : <Mail className="size-4" />}</span>
+                    <span className="truncate">{item.title}</span>
+                  </Link>
+                ))}
+              </section>
+            )}
+
             <div className="portal-navpanel-foot">
               <p>سامانهٔ یکپارچهٔ مدیریت و برآورد گلخانه</p>
               <span className="portal-navpanel-version">v2.0</span>
@@ -390,6 +429,9 @@ export function PortalShell({
           <span className="truncate text-[13px] font-extrabold">کیان کشت یاران توس</span>
         </Link>
         <div className="flex items-center gap-2">
+          <Link to="/" search={{ module: "account" }} className="portal-mobile-account" aria-label="حساب کاربری من">
+            <Settings className="size-4" aria-hidden="true" />
+          </Link>
           {avatarInput}
           <button type="button" onClick={() => void logout()} className="portal-logout" aria-label="خروج">
             <LogOut className="size-4" />
@@ -398,23 +440,40 @@ export function PortalShell({
         </div>
       </header>
 
+      {/* بازکردن گروه، تمام زیرصفحه‌های مجاز همان گروه را در موبایل نشان می‌دهد. */}
+      {mobileGroup && (
+        <nav aria-label={`بخش‌های ${mobileGroup}`} className="portal-mobile-subnav print:hidden">
+          <div className="portal-mobile-subnav-head">
+            <strong>{mobileGroup}</strong>
+            <button type="button" onClick={() => setMobileGroup(null)} aria-label="بستن فهرست">بستن</button>
+          </div>
+          {visibleGroups.filter((group) => group.label === mobileGroup).map((group) => (
+            <div key={group.label}>
+              {group.items.map(({ id, label, icon: Icon }) => (
+                <Link key={id} to="/" search={{ module: id }} className="portal-mobile-sublink" aria-current={module === id ? "page" : undefined} onClick={() => setMobileGroup(null)}>
+                  <Icon className="size-4" aria-hidden="true" />{label}
+                </Link>
+              ))}
+              {group.showModel && (
+                <Link to="/model" className="portal-mobile-sublink" onClick={() => setMobileGroup(null)}>
+                  <Rotate3D className="size-4" aria-hidden="true" />مدل سه‌بعدی سازه
+                </Link>
+              )}
+            </div>
+          ))}
+        </nav>
+      )}
+
       {/* نوار پایینی شناور موبایل */}
       <nav aria-label="گروه‌های اصلی سامانه" className="portal-bottombar print:hidden">
         {visibleGroups.map((group) => {
           const GroupIcon = group.icon;
-          const target = groupTarget(group);
           const active = activeGroup === group.label;
-          const className = cn("portal-bottombar-item", active && "is-active");
-          return target ? (
-            <Link key={group.label} to="/" search={{ module: target }} className={className} aria-current={active ? "page" : undefined}>
+          return (
+            <button key={group.label} type="button" className={cn("portal-bottombar-item", (active || mobileGroup === group.label) && "is-active")} aria-label={group.label} aria-expanded={mobileGroup === group.label} onClick={() => setMobileGroup((current) => current === group.label ? null : group.label)}>
               <GroupIcon className="size-5" aria-hidden="true" />
-              <span>{group.label}</span>
-            </Link>
-          ) : (
-            <Link key={group.label} to="/model" className={className} aria-current={active ? "page" : undefined}>
-              <GroupIcon className="size-5" aria-hidden="true" />
-              <span>{group.label}</span>
-            </Link>
+              <span>{group.mobileLabel}</span>
+            </button>
           );
         })}
       </nav>
