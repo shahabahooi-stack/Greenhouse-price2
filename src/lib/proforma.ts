@@ -69,13 +69,17 @@ function countedDescription(materials: Material[], inputs?: Inputs) {
 function heatingDescription(group: QuoteGroup) {
   const burner = group.materials.find((m) => m.priceKey === '__excel_burner') ?? group.materials.find((m) => /مشعل/.test(m.title));
   const furnace = group.materials.find((m) => m.priceKey === '__excel_furnace') ?? group.materials.find((m) => /کوره/.test(m.title));
+  // در v38 ظرفیت مشعل از عنوان کوره خوانده می‌شود (عنوان مشعل «GNG 90-3» عدد ظرفیت ندارد).
+  const furnaceCap = furnace ? parseDigits(furnace.title) : NaN;
   const sized = (material?: Material) => {
     if (!material) return undefined;
     const capacityKcal = parseDigits(material.title);
     return Number.isFinite(capacityKcal) && capacityKcal > 0 ? { qty: material.qty, capacityKcal } : undefined;
   };
   const burnerSize = sized(burner);
-  const furnaceSize = sized(furnace);
+  const furnaceSize = sized(furnace) ?? (Number.isFinite(furnaceCap) && furnaceCap > 0 && furnace ? { qty: furnace.qty, capacityKcal: furnaceCap } : undefined);
+  // عنوان مشعل v38 («GNG 90-3») ظرفیت واقعی ندارد؛ عدد خوانده‌شده از آن مدل دستگاه است نه کیلوکالری.
+  if (burner && furnaceSize && (!burnerSize || burnerSize.capacityKcal < 10000)) return heatingEquipmentText({ qty: burner.qty, capacityKcal: furnaceSize.capacityKcal }, furnaceSize);
   if (burnerSize) return heatingEquipmentText(burnerSize, furnaceSize);
   const labels = [...new Set(group.materials.map((m) => proformaMaterialLabel(m)).filter(Boolean))];
   return labels.length ? labels.join('، ') : 'مشعل گازی و کوره هوای گرم';
@@ -212,6 +216,9 @@ function proformaGroupDescription(group: QuoteGroup, inputs?: Inputs, diag?: Quo
   }
   // اسکلت فقط نام متریال و ضخامت را دارد؛ بدون تعداد و وزن.
   if (group.id === 'structure') {
+    // در v38 اسکلت یک قلم کیلویی تجمیعی است؛ شرح توصیفی موتور (desc) خواناتر از عنوان کیلویی است.
+    const described = group.materials.map((material) => material.desc?.trim()).filter(Boolean);
+    if (described.length) return [...new Set(described)].join('، ');
     return [...new Set(group.materials.map((material) => proformaMaterialLabel(material, inputs)).filter(Boolean))].join('، ');
   }
   return countedDescription(group.materials, inputs);

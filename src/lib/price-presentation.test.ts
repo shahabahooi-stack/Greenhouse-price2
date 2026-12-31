@@ -25,11 +25,14 @@ describe('price presentation boundaries', () => {
   });
   it('keeps final official amounts in rial after thousand-toman price entry', () => {
     const p: Inputs = { spans: 3, width: 9, length: 50, columnHeight: 4, structure: 'iranian', covering: false, plasticTube: false, skylight: false, skylightSpans: 1, skylightButterfly: false };
-    const quote = calculateQuote(p, { ...defaultSelection, cover: false }, defaultClimate, { columns__factory: storedPriceValue('columns__factory', 100) }, 0, 'factory');
-    const columns = quote.groups[0]?.materials.find(m => m.priceKey === 'columns__factory');
-    expect(columns?.rate).toBe(100000);
-    expect(quote.total).toBe(33840000);
-    expect(toThousandToman(quote.total)).toBe(33840);
-    expect(quoteProformaAmounts(quote).total).toBe(338400000);
+    // در v38 مدل ایرانی کامل محاسبه می‌شود و قیمت اسکلت با skeletonKg کیلویی است (کلید قدیمی columns__factory مصرف نمی‌شود)؛
+    // با fabM2=0 مبلغ قلم فقط وزن×قیمت است تا تبدیل هزارتومان→تومان→ریال دقیق دیده شود.
+    const quote = calculateQuote(p, { ...defaultSelection, cover: false }, defaultClimate, { skeletonKg: storedPriceValue('skeletonKg', 100), fabM2: 0 }, 0, 'factory');
+    const skeleton = quote.groups[0]?.materials.find(m => m.priceKey === '__v38_skeletonKg');
+    expect(skeleton?.rate).toBe(100000);
+    expect(skeleton?.qty).toBe(647.2);
+    expect(quote.total).toBe(64720000);
+    expect(toThousandToman(quote.total)).toBe(64720);
+    expect(quoteProformaAmounts(quote).total).toBe(647200000);
   });
 });

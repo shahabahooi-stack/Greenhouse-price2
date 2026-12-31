@@ -54,7 +54,7 @@ export function QuoteControls({
   missingByGroup: Partial<Record<QuoteId, number>>;
   onOpenPrices: () => void;
 }) {
-  const climateGroup = (["fan", "cooling", "rollup", "cover"] as const).find(
+  const climateGroup = (["fan", "cooling", "rollup", "cover", "mist"] as const).find(
     (group) => selected[group],
   );
   const numberField = (
@@ -68,8 +68,10 @@ export function QuoteControls({
         step="any"
         value={climate[key]}
         min={0}
+        disabled
+        aria-disabled="true"
         onChange={(e) => onClimate({ ...climate, [key]: Math.max(0, Number(e.target.value)) })}
-        className="h-9 w-full rounded-md border border-input bg-card px-2 text-sm tabular-nums outline-none focus:border-primary focus:ring-2 focus:ring-ring/20"
+        className="h-9 w-full cursor-not-allowed rounded-md border border-input bg-muted px-2 text-sm tabular-nums text-muted-foreground opacity-70"
       />
     </label>
   );
@@ -90,7 +92,7 @@ export function QuoteControls({
       <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
         {quoteItems.map((item) => {
           const Icon = itemIcons[item.id];
-          const climateDependent = ["fan", "cooling", "rollup", "cover"].includes(item.id);
+          const climateDependent = ["fan", "cooling", "rollup", "cover", "mist"].includes(item.id);
           const missingCount = missingByGroup[item.id] ?? 0;
           return (
             <div
@@ -138,18 +140,34 @@ export function QuoteControls({
                   {climateDependent && climateGroup === item.id && (
                     <div className="space-y-2 rounded-md border border-border/70 bg-background/70 p-2">
                       <h3 className="text-xs font-semibold">شرایط اقلیمی مؤثر بر متره</h3>
+                      <label className="block space-y-1 text-sm">
+                        <span>اقلیم منطقه</span>
+                        <select
+                          className="h-9 w-full rounded-md border border-input bg-background px-2 text-sm"
+                          value={climate.region ?? "hot-dry"}
+                          onChange={(e) => onClimate({ ...climate, region: e.target.value })}
+                        >
+                          <option value="hot-dry">گرم و خشک</option>
+                          <option value="hot-humid">گرم و شرجی</option>
+                        </select>
+                      </label>
+                      <p className="text-[11px] leading-4 text-muted-foreground">
+                        در موتور فعلی، اگر «سرمایش» در اقلیم شرجی انتخاب شود، به فوگر تبدیل می‌شود؛ تیک مه‌پاش در هر دو اقلیم مستقل و قابل محاسبه است.
+                      </p>
                       <div className="grid grid-cols-2 gap-2">
                         {numberField("ارتفاع از دریا (متر)", "altitude")}
                         {numberField("نور منطقه (کیلو لوکس)", "light")}
                         {numberField("اختلاف دمای پد تا فن", "temperatureRise")}
                         {numberField("ارتفاع مؤثر هوا (متر)", "effectiveHeight")}
                       </div>
+                      <p className="text-[11px] leading-4 text-muted-foreground">
+                        ارتفاع از دریا، نور، اختلاف دما و ارتفاع مؤثر فعلاً در فرمول فعال متره اثری ندارند و برای جلوگیری از برداشت اشتباه غیرفعال شده‌اند.
+                      </p>
                       {["fan", "cooling", "rollup", "cover"].filter(
                         (group) => selected[group as keyof Selection],
                       ).length > 1 && (
                         <p className="text-[11px] leading-4 text-muted-foreground">
-                          این مقادیر برای همهٔ بخش‌های انتخاب‌شدهٔ فن، سرمایش، رول‌آپ و پوشش مشترک
-                          هستند.
+                          انتخاب اقلیم برای همهٔ بخش‌های مرتبطِ انتخاب‌شده، از جمله مه‌پاش، مشترک است.
                         </p>
                       )}
                     </div>
@@ -164,20 +182,24 @@ export function QuoteControls({
                     <div className="space-y-2 rounded-md border border-border/70 bg-background/70 p-2">
                       <h3 className="text-xs font-semibold">مشخصات گرمایش</h3>
                       <label className="block space-y-1 text-sm">
-                        <span>روش گرمایش</span>
+                        <span>روش گرمایش (غیرفعال در متره فعلی)</span>
                         <select
-                          className="h-9 w-full rounded-md border border-input bg-background px-2 text-sm"
+                          disabled
+                          aria-disabled="true"
+                          className="h-9 w-full cursor-not-allowed rounded-md border border-input bg-muted px-2 text-sm text-muted-foreground opacity-70"
                           value={climate.heatingMode}
                           onChange={(e) => onClimate({ ...climate, heatingMode: e.target.value })}
                         >
-                          <option value="standard">محاسبه استاندارد اکسل</option>
-                          <option value="ordinary">معمولی؛ هر ۸۰۰ متر مربع</option>
+                          <option value="standard">استاندارد (حالت ثبت‌شده)</option>
+                          <option value="ordinary">معمولی (گزینهٔ قدیمی)</option>
                         </select>
                       </label>
                       <label className="block space-y-1 text-sm">
                         <span>پوشش مبنای گرمایش</span>
                         <select
-                          className="h-9 w-full rounded-md border border-input bg-background px-2 text-sm"
+                          disabled
+                          aria-disabled="true"
+                          className="h-9 w-full cursor-not-allowed rounded-md border border-input bg-muted px-2 text-sm text-muted-foreground opacity-70"
                           value={climate.heatingCover}
                           onChange={(e) => onClimate({ ...climate, heatingCover: e.target.value })}
                         >
@@ -186,25 +208,9 @@ export function QuoteControls({
                           <option value="glass">شیشه</option>
                         </select>
                       </label>
-                      <label className="block space-y-1 text-sm">
-                        <span>حداقل دمای بیرون</span>
-                        <select
-                          className="h-9 w-full rounded-md border border-input bg-background px-2 text-sm"
-                          value={climate.outsideTemperature}
-                          onChange={(e) =>
-                            onClimate({
-                              ...climate,
-                              outsideTemperature: Number(e.target.value),
-                            })
-                          }
-                        >
-                          {[-14, -16, -18, -20].map((v) => (
-                            <option key={v} value={v}>
-                              {v}
-                            </option>
-                          ))}
-                        </select>
-                      </label>
+                      <p className="text-xs leading-5 text-muted-foreground">
+                        روش گرمایش و پوشش مبنای آن در موتور فعلی اعمال نمی‌شوند؛ دمای طرح فعلی ثابت است.
+                      </p>
                       <label className="block space-y-1 text-sm">
                         <span>توان مشعل (کیلوکالری)</span>
                         <select
@@ -214,17 +220,39 @@ export function QuoteControls({
                             onClimate({ ...climate, burnerPower: Number(e.target.value) })
                           }
                         >
-                          {[300000, 250000, 150000].map((v) => (
+                          {[300000, 250000].map((v) => (
                             <option key={v} value={v}>
                               {v}
                             </option>
                           ))}
+                          {climate.burnerPower === 150000 && (
+                            <option value={150000} disabled>
+                              ۱۵۰٬۰۰۰ (گزینهٔ قدیمی؛ در محاسبه معادل ۲۵۰٬۰۰۰)
+                            </option>
+                          )}
                         </select>
                       </label>
                       <p className="text-[11px] leading-4 text-muted-foreground">
-                        در حالت محاسبه استاندارد، تعداد و ظرفیت مشعل و کوره از روی بار حرارتی و
-                        ظرفیت‌های استاندارد بازار پیشنهاد می‌شود. این توان فقط در حالت معمولی به کار
-                        می‌رود.
+                        این انتخاب فقط سقف ظرفیت کورهٔ مؤثر در متره را بین ۲۵۰ و ۳۰۰ هزار کیلوکالری مشخص می‌کند؛ گزینه‌های قدیمی دیگر در محاسبه اثر ندارند.
+                      </p>
+                    </div>
+                  )}
+                  {item.id === "cover" && (
+                    <div className="space-y-2 rounded-md border border-border/70 bg-background/70 p-2">
+                      <h3 className="text-xs font-semibold">مشخصات پلاستیک پوشش</h3>
+                      <label className="block space-y-1 text-sm">
+                        <span>درصد ضد UV پلاستیک ۲۲۰ میکرون</span>
+                        <select
+                          className="h-9 w-full rounded-md border border-input bg-background px-2 text-sm"
+                          value={climate.uv ?? "10%"}
+                          onChange={(e) => onClimate({ ...climate, uv: e.target.value })}
+                        >
+                          <option value="5%">UV ‏۵٪</option>
+                          <option value="10%">UV ‏۱۰٪</option>
+                        </select>
+                      </label>
+                      <p className="text-[11px] leading-4 text-muted-foreground">
+                        پلاستیک با مواد ضدچکه (آنتی‌دراپ) و آنتی‌فوگ انتخاب می‌شود؛ درصد UV در شرح پیش‌فاکتور می‌آید.
                       </p>
                     </div>
                   )}

@@ -288,6 +288,7 @@ function CalculatorWorkspace({ initialTab = "calc" }: { initialTab?: "calc" | "p
   const [cropType, setCropType] = useState("صیفی‌جات");
   const [customCropType, setCustomCropType] = useState("");
   const [climate, setClimate] = useState(defaultClimate);
+  const [appliedPadHeight, setAppliedPadHeight] = useState(0);
   const [metalType, setMetalType] = useState<MetalType>("factory");
   const [gutterSlope, setGutterSlope] = useState(DEFAULT_GUTTER_SLOPE);
   const [tab, setTab] = useState<
@@ -521,18 +522,22 @@ function CalculatorWorkspace({ initialTab = "calc" }: { initialTab?: "calc" | "p
       p,
       selected,
       climate,
+      appliedPadHeight,
       cropType,
       customCropType,
       metalType,
       gutterSlope,
       projectLocation,
     }),
-    [p, selected, climate, cropType, customCropType, metalType, gutterSlope, projectLocation],
+    [p, selected, climate, appliedPadHeight, cropType, customCropType, metalType, gutterSlope, projectLocation],
   );
   const applyProformaSpecs = (restored: ProformaSpecs) => {
     setP({ ...initialInputs, ...restored.p });
     setSelected({ ...defaultSelection, ...restored.selected });
     setClimate({ ...defaultClimate, ...restored.climate });
+    setAppliedPadHeight(
+      Number.isFinite(restored.appliedPadHeight) ? restored.appliedPadHeight : 0,
+    );
     setCropType(restored.cropType || "صیفی‌جات");
     setCustomCropType(restored.customCropType ?? "");
     setMetalType(restored.metalType === "plated" ? "plated" : "factory");
@@ -691,8 +696,10 @@ function CalculatorWorkspace({ initialTab = "calc" }: { initialTab?: "calc" | "p
     () =>
       invalidDimensions
         ? emptyQuote(["ابعاد نامعتبر هستند؛ ابتدا ورودی‌های مشخص‌شده را اصلاح کنید."], metalType)
-        : calculateQuote(p, selected, climate, prices, prices.__profit || 0, metalType),
-    [p, selected, climate, prices, metalType, invalidDimensions],
+        : calculateQuote(p, selected, climate, prices, prices.__profit || 0, metalType, {
+            padProposalHeight: appliedPadHeight,
+          }),
+    [p, selected, climate, prices, metalType, invalidDimensions, appliedPadHeight],
   );
   useEffect(() => {
     try {
@@ -754,10 +761,29 @@ function CalculatorWorkspace({ initialTab = "calc" }: { initialTab?: "calc" | "p
   const m2 = area(p);
   const total = quote.total;
   const invoiceAmounts = quoteProformaAmounts(quote, p.coveringMaterial, p);
-  const recommendations = useMemo(
-    () => (invalidDimensions ? [] : equipmentRecommendations(p, climate)),
-    [p, climate, invalidDimensions],
-  );
+  // توصیه‌ها از خروجی واقعی موتور v38 می‌آیند تا با اقلام محاسبه‌شده (کوره ۲۵۰/۳۰۰ هزار، فن و پد) تناقض نداشته باشند.
+  const recommendations = useMemo(() => {
+    if (invalidDimensions) return [];
+    const recs: ReturnType<typeof equipmentRecommendations> = [];
+    const d = quote.diagnostics;
+    if (d.heatingKcal && d.furnaceCount) {
+      recs.push({
+        id: "heating",
+        group: "heating",
+        title: "مشعل و کوره هوای گرم",
+        detail: `${fa(d.furnaceCount)} دستگاه کوره هوای گرم (بار طرح ${fa(d.heatingKcal)} کیلوکالری‌برساعت) با مشعل متناسب؛ ظرفیت هر دستگاه در اقلام گرمایش آمده است.`,
+      });
+    }
+    if (d.padArea > 0) {
+      recs.push({
+        id: "pad",
+        group: "cooling",
+        title: "پد سلولزی",
+        detail: `سطح پد ${fa(d.padArea, 1)} متر مربع با ارتفاع ${fa(d.padHeight, 1)} متر؛ منبع آب ${fa(d.tankSize ?? d.tankLitres)} لیتر.`,
+      });
+    }
+    return recs;
+  }, [quote, invalidDimensions]);
   const missing = quote.missing.length;
   const missingPriceKeys = new Set(quote.missing.map((material) => material.priceKey));
   const missingByGroup = quote.groups.reduce<Partial<Record<QuoteId, number>>>((counts, group) => {
@@ -1360,6 +1386,40 @@ function CalculatorWorkspace({ initialTab = "calc" }: { initialTab?: "calc" | "p
                         </li>
                       ))}
                     </ul>
+                  </section>
+                )}
+                {selected.cooling && climate.region !== "hot-humid" && (quote.diagnostics.padProposals?.length ?? 0) > 0 && (
+                  <section
+                    aria-label="پیشنهادهای ارتفاع پد"
+                    className="rounded-lg border border-border bg-card p-4 shadow-soft"
+                  >
+                    <h3 className="font-display font-bold">دو پیشنهاد ارتفاع پد</h3>
+                    <p className="mt-1 text-sm text-muted-foreground">
+                      پد سرتاسری سازه پیشنهاد می‌شود؛ انحراف از مساحت علمی محاسبه در شرح هر گزینه آمده است.
+                    </p>
+                    <div className="mt-3 grid gap-3 sm:grid-cols-2">
+                      {quote.diagnostics.padProposals!.map((proposal) => (
+                        <div key={proposal.height} className="rounded-md border border-border p-3">
+                          <p className="text-sm font-semibold">
+                            ارتفاع {fa(proposal.height, 1)} متر · سطح {fa(proposal.area, 1)} متر مربع
+                          </p>
+                          <p className="mt-1 text-xs text-muted-foreground">
+                            انحراف از مقدار علمی: {fa(proposal.devPct, 1)}٪
+                            {proposal.applied ? " · در حال استفاده" : ""}
+                          </p>
+                          {!proposal.applied && (
+                            <Button
+                              type="button"
+                              variant="outline"
+                              className="mt-2 h-9"
+                              onClick={() => setAppliedPadHeight(proposal.height)}
+                            >
+                              اعمال این پیشنهاد
+                            </Button>
+                          )}
+                        </div>
+                      ))}
+                    </div>
                   </section>
                 )}
                 {quote.groups.length === 0 && (

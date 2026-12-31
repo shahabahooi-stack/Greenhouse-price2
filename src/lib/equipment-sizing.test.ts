@@ -33,24 +33,26 @@ describe('equipment sizing standards', () => {
     expect(text).toContain('۱ دستگاه کوره هوای گرم ۱۵۰٬۰۰۰ کیلوکالری مارک الوند');
     expect(text).toContain('۲۴۰ متر مربع');
   });
-  it('puts counted equipment with capacity and brand in the proforma description', () => {
+  it('puts counted v38 equipment with capacity in the proforma description', () => {
     const quote = calculateQuote(greenhouse240, only('fan', 'cooling', 'heating'), defaultClimate, {}, 0, 'factory');
     const rows = quoteProformaAmounts(quote, undefined, greenhouse240).rows;
     const heating = rows.find(row => row.id === 'heating')?.description ?? '';
     const cooling = rows.find(row => row.id === 'cooling')?.description ?? '';
-    expect(heating).toBe('۱ دستگاه مشعل گازی ۱۵۰٬۰۰۰ کیلوکالری مارک گرم ایران و ۱ دستگاه کوره هوای گرم ۱۵۰٬۰۰۰ کیلوکالری مارک الوند');
-    expect(cooling).toContain('۱ عدد فن اگزاست ۱۴۰×۱۴۰ مارک بیگ پرشین');
+    expect(heating).toBe('۱ دستگاه مشعل گازی ۳۰۰٬۰۰۰ کیلوکالری مارک گرم ایران و ۱ دستگاه کوره هوای گرم ۳۰۰٬۰۰۰ کیلوکالری مارک الوند');
+    expect(cooling).toContain('۱ دستگاه فن اگزاست ۱٫۴×۱٫۴ متر');
+    expect(cooling).toContain('۲ دستگاه فن تخلیه سقفی ۱×۱');
     expect(cooling).toContain('پد سلولزی مارک کولان سل');
     expect(cooling).toMatch(/به ارتفاع \S+ متر/);
+    expect(cooling).toContain('منبع آب سرمایش');
   });
-  it('keeps structure descriptions free of quantities while other groups include counts', () => {
-    const quote = calculateQuote(greenhouse240, only('structure', 'fan'), defaultClimate, {}, 0, 'factory');
+  it('keeps structure descriptions free of quantities while cooling includes counts', () => {
+    const quote = calculateQuote(greenhouse240, only('structure', 'cooling'), defaultClimate, {}, 0, 'factory');
     const rows = quoteProformaAmounts(quote, undefined, greenhouse240).rows;
     const structure = rows.find(row => row.id === 'structure')?.description ?? '';
-    const fan = rows.find(row => row.id === 'fan')?.description ?? '';
+    const cooling = rows.find(row => row.id === 'cooling')?.description ?? '';
     expect(structure).not.toMatch(/[۰-۹]+ (عدد|متر مربع|کیلو|دستگاه)/);
-    expect(structure).toContain('پایه‌های گلخانه به ارتفاع ۴٫۷ متر');
-    expect(fan).toContain('۳ عدد فن اگزاست ۱×۱ بالای قوس');
-    expect(fan).toContain('۳ عدد فن سیرکوله ۶۰');
+    expect(structure).toContain('کمان گرد');
+    expect(cooling).toContain('فن تخلیه سقفی ۱×۱');
+    expect(quote.groups.some(g => g.id === 'fan')).toBe(false);
   });
 });

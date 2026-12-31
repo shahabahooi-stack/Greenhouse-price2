@@ -393,8 +393,9 @@ export function Proforma({
       effectivePrices,
       effectivePrices["__profit"] ?? 0,
       specs.metalType,
+      { padProposalHeight: specs.appliedPadHeight ?? 0 },
     );
-  }, [p, specs.selected, specs.climate, specs.metalType, effectivePrices]);
+  }, [p, specs.selected, specs.climate, specs.appliedPadHeight, specs.metalType, effectivePrices]);
   const amounts = useMemo(
     () => quoteProformaAmounts(frozenQuote, p.coveringMaterial, p),
     [frozenQuote, p.coveringMaterial],

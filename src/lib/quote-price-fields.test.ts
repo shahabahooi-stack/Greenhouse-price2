@@ -10,9 +10,10 @@ describe('selected quote price fields', () => {
   it('shows no catalogue or sheet rates when no items are selected', () => {
     expect(quotePriceFields(calculateQuote(p, none, defaultClimate, {}, 15, 'factory'), catalogue)).toEqual([]);
   });
-  it('shows only blocks and concrete for construction alone', () => {
+  it('shows concrete, cement, sand and blocks for construction alone', () => {
+    // در v38 مصالح شامل بتن آماده، سیمان، ماسه و بلوک است.
     const fields = quotePriceFields(calculateQuote(p, { ...none, construction: true }, defaultClimate, {}, 15, 'factory'), catalogue);
-    expect(fields.map(field => field.key).sort()).toEqual(['blocks', 'concrete']);
+    expect(fields.map(field => field.key).sort()).toEqual(['__v38_cementBag', '__v38_sandKg', 'blocks', 'concrete']);
   });
   it('excludes heating and fan prices from skeleton-only quotes', () => {
     const fields = quotePriceFields(calculateQuote(p, { ...none, structure: true }, defaultClimate, {}, 15, 'factory'), catalogue);
@@ -20,11 +21,11 @@ describe('selected quote price fields', () => {
     expect(fields.some(field => /burner|furnace/.test(field.key) || /فن/.test(field.title))).toBe(false);
     expect(new Set(fields.map(field => field.key)).size).toBe(fields.length);
   });
-  it('keeps shared plated rate and missing weight factors, never factory rates', () => {
+  it('prices the plated skeleton by kg with the semantic skeletonKg field, never factory per-metre fields', () => {
     const fields = quotePriceFields(calculateQuote(p, { ...none, structure: true }, defaultClimate, {}, 15, 'plated'), catalogue);
-    expect(fields.some(field => field.key === '__metal_plated_2mm')).toBe(true);
-    expect(fields.some(field => field.key.endsWith('__kg_per_metre'))).toBe(true);
+    expect(fields.some(field => field.key === '__v38_skeletonKg')).toBe(true);
     expect(fields.some(field => field.key.endsWith('__factory'))).toBe(false);
+    expect(fields.some(field => field.key === '__metal_plated_2mm')).toBe(false);
   });
   it('includes every calculated corridor/material key without modifying saved prices', () => {
     const prices = { __excel_burner: 123000 };

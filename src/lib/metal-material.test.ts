@@ -30,28 +30,33 @@ describe('factory and plated metal', () => {
   });
   it('prices factory metal by linear metres', () => {
     expect(metalQuantity(60, 2, 'factory')).toEqual({ qty: 60, unit: 'متر', valid: true });
-    const q = calculateQuote(p, { ...defaultSelection, cover: false }, defaultClimate, { __excel_A4__factory: 100 }, 0, 'factory');
-    expect(q.groups[0]?.materials.find(m => m.priceKey === '__excel_A4__factory')?.qty).toBe(1080);
-    expect(q.groups[0]?.materials.find(m => m.priceKey === '__excel_A4__factory')?.unit).toBe('متر');
-    expect(q.groups[0]?.materials.find(m => m.priceKey === '__excel_A4__factory')?.amount).toBe(108000);
-    expect(q.groups[0]?.materials.find(m => m.priceKey === '__excel_A9__factory')?.qty).toBe(329);
+    // در v38 اسکلت یک قلم کیلویی تجمیعی است: مبلغ = وزن×skeletonKg + ساخت (fabM2×مساحت) داخل همان قلم؛
+    // جزئیات متر طول لوله‌ها در فهرست خرید buy می‌آید.
+    const q = calculateQuote(p, { ...defaultSelection, cover: false }, defaultClimate, { skeletonKg: 100, fabM2: 0 }, 0, 'factory');
+    const skeleton = q.groups[0]?.materials.find(m => m.priceKey === '__v38_skeletonKg');
+    expect(skeleton?.unit).toBe('کیلوگرم');
+    expect(skeleton?.qty).toBe(8671.9);
+    expect(skeleton?.amount).toBe(867190);
+    expect(q.v38?.buy.some(b => String(b.title).includes('لوله ۶۰'))).toBe(true);
   });
   it('prices plated metal by kilograms using the workbook weight per metre', () => {
     expect(metalQuantity(60, 2, 'plated')).toEqual({ qty: 120, unit: 'کیلو', valid: true });
-    const q = calculateQuote(p, { ...defaultSelection, cover: false }, defaultClimate, { __metal_plated_2mm: 200, __excel_A4__plated: 200 }, 0, 'plated');
-    const first = q.groups[0]?.materials.find(material => material.priceKey === '__excel_A4__plated');
-    expect(first?.unit).toBe('کیلو');
-    expect(first?.qty).toBeCloseTo(1080 * pipeWeightKgPerMetre(60, 1.5), 6);
-    expect(first?.amount).toBeCloseTo(1080 * pipeWeightKgPerMetre(60, 1.5) * 200, 6);
-    const twoMm = q.groups.flatMap(g => g.materials).filter(m => m.priceKey === '__metal_plated_2mm');
-    expect(twoMm.length).toBeGreaterThan(1);
-    expect(twoMm.every(m => m.rate === 200 && m.amount === m.qty * 200)).toBe(true);
+    // در v38 حالت آبکاری با galvPct=0.1 روی وزن اسکلت اعمال می‌شود؛ مبلغ قلم = وزن×قیمت + ساخت (با fabM2=0 ساخت حذف می‌شود).
+    const q = calculateQuote(p, { ...defaultSelection, cover: false }, defaultClimate, { skeletonKg: 200, fabM2: 0 }, 0, 'plated');
+    const skeleton = q.groups[0]?.materials.find(m => m.priceKey === '__v38_skeletonKg');
+    expect(skeleton?.unit).toBe('کیلوگرم');
+    expect(skeleton?.rate).toBeCloseTo(200, 6);
+    expect(skeleton?.amount).toBeCloseTo((skeleton?.qty ?? 0) * 200, 6);
+    expect(skeleton?.qty).toBeGreaterThan(8671.9);
+    expect(skeleton?.title).toContain('آبکاری');
   });
   it('never reuses rates between modes or invents missing weight factors', () => {
     expect(metalPriceKey('pipe', 'factory')).not.toBe(metalPriceKey('pipe', 'plated'));
     expect(metalQuantity(60, undefined, 'plated').valid).toBe(false);
+    // کلیدهای فلزی قدیمی (__factory/__plated) در v38 مصرف نمی‌شوند؛ قیمت اسکلت فقط skeletonKg است.
     const q = calculateQuote(p, { ...defaultSelection, cover: false }, defaultClimate, { __excel_A4__plated: 200 }, 0, 'factory');
-    expect(q.groups[0]?.materials.find(m => m.priceKey === '__excel_A4__factory')?.amount).toBe(0);
-    expect(q.missing.some(m => m.priceKey === '__excel_A4__factory')).toBe(true);
+    const skeleton = q.groups[0]?.materials.find(m => m.priceKey === '__v38_skeletonKg');
+    expect(skeleton?.rate).not.toBe(200);
+    expect(q.missing.some(m => m.priceKey === '__v38_skeletonKg')).toBe(true);
   });
 });

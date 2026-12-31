@@ -8,6 +8,8 @@ export type ProformaSpecs = {
   p: Inputs;
   selected: Selection;
   climate: Climate;
+  /** ارتفاع پیشنهاد پدی که کاربر در متره اعمال کرده است؛ صفر یعنی انتخاب خودکار موتور. */
+  appliedPadHeight: number;
   cropType: string;
   customCropType: string;
   metalType: MetalType;

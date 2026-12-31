@@ -28,14 +28,14 @@ describe('owner connector blanks', () => {
   });
   it('prices 7cm pipe from its metre rate and the bolt separately, not from sheet', () => {
     const p: Inputs = { spans: 3, width: 9, length: 35, columnHeight: 4, structure: 'spanish', covering: false, plasticTube: false, skylight: false, skylightSpans: 3, skylightButterfly: false };
-    const quote = calculateQuote(p, { ...defaultSelection, cover: false }, defaultClimate, { __connector_pipe42__factory: 1000, __connector_bolt10_5: 200, __sheet_2mm: 5000 }, 0, 'factory');
+    // در v38 اتصالات ورقی داخل وزن اسکلت تجمیعی‌اند؛ جزئیات آن‌ها در نقشه برش ورق meta.sheetCut و فهرست خرید buy می‌آید.
+    const quote = calculateQuote(p, { ...defaultSelection, cover: false }, defaultClimate, { __sheet_2mm: 5000 }, 0, 'factory');
     const rows = quote.groups.flatMap(group => group.materials);
-    const pipe = rows.find(row => row.priceKey === '__connector_pipe42__factory');
-    const bolt = rows.find(row => row.priceKey === '__connector_bolt10_5');
-    expect(bolt?.qty).toBeGreaterThan(0);
-    expect(pipe?.qty).toBeCloseTo((bolt?.qty ?? 0) * 0.07);
-    expect(pipe?.amount).toBeCloseTo((pipe?.qty ?? 0) * 1000);
-    expect(bolt?.amount).toBe((bolt?.qty ?? 0) * 200);
+    expect(rows.some(row => row.priceKey === '__connector_pipe42__factory')).toBe(false);
     expect(rows.some(row => row.priceKey === '__excel_A30')).toBe(false);
+    const sheetCut = (quote.v38?.meta as { sheetCut?: { name: string; count: number }[] }).sheetCut ?? [];
+    expect(sheetCut.length).toBeGreaterThan(0);
+    expect(sheetCut.some(row => row.name.includes('بست'))).toBe(true);
+    expect(quote.v38?.buy.some(b => String(b.title).includes('پیچ'))).toBe(true);
   });
 });

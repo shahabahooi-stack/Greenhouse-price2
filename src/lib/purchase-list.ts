@@ -20,6 +20,12 @@ export interface PurchaseItem {
   sources: string[];
 }
 
+export type PurchaseListBasis = 'v38' | 'legacy';
+
+const V38_PURCHASE_NOTE = 'مقادیر این فهرست برآورد خرید موتور v38 هستند؛ بسته به قلم ممکن است گردکردن و فرض‌های شاخه، رول یا برش در آن‌ها لحاظ شده باشد و نمی‌توان پرت همه اقلام را یکسان یا صفر فرض کرد. مشخصات و یادداشت هر ردیف را پیش از سفارش بررسی کنید.';
+const LEGACY_PURCHASE_NOTE = 'ورق اتصالات با حدود ۱۰٪ پرت تولید لحاظ شده است. مقدار اقلام شمارشی و کیلویی به عدد کامل و به سمت بالا گرد شده است؛ ابعاد شاخه و ورق اضافه نشده است.';
+export const purchaseListNote = (basis: PurchaseListBasis) => basis === 'v38' ? V38_PURCHASE_NOTE : LEGACY_PURCHASE_NOTE;
+
 const fa = (value: number, digits = 6) => new Intl.NumberFormat('fa-IR', { maximumFractionDigits: digits }).format(value);
 
 // اقلام شمارشی به عدد کامل و به سمت بالا گرد می‌شوند تا خرید کم نیاید
@@ -83,6 +89,47 @@ function productTitle(title: string): string {
   return normalized;
 }
 export function purchaseItems(quote: QuoteResult): PurchaseItem[] {
+  // مسیر v38: فهرست خرید کامل و بخش‌بندی‌شدهٔ موتور (لوله/ورق/پیچ/پوشش/تجهیزات/مصالح) مستقیم استفاده می‌شود.
+  if (quote.v38) {
+    // شناسهٔ رسته برای QuotePanel از sec و در صورت نیاز از supplierCat می‌آید؛ group فقط عنوان نمایشی است.
+    const SEC_CATEGORY: Record<string, string> = { skeleton: 'structure', cover: 'cover', cooling: 'cooling', fogger: 'mist', heating: 'heating', materials: 'construction' };
+    const SUPPLIER_CATEGORY: Record<string, string> = {
+      'لوله/ورق/پروفیل': 'structure', 'پیچ و اتصالات': 'structure',
+      'پلاستیک/پلی‌کربنات/H': 'cover', 'فن/پد/پمپ/کوره': 'cooling',
+      'بتن/بلوک/سیمان': 'construction',
+    };
+    const SEC_FLAG: Record<string, string> = { skeleton: 'skeleton', cover: 'cover', cooling: 'cooling', fogger: 'fogger', heating: 'heating', materials: 'materials' };
+    const CATEGORY_FLAG: Record<string, string> = { structure: 'skeleton', cover: 'cover', cooling: 'cooling', mist: 'fogger', heating: 'heating', construction: 'materials' };
+    const includeSections = (quote.v38.inputs?.includeSections ?? {}) as Record<string, boolean | undefined>;
+    const items = new Map<string, PurchaseItem>();
+    for (const row of quote.v38.buy) {
+      const sec = String((row as { sec?: unknown }).sec ?? '');
+      if (sec === 'install') continue;
+      const section = SEC_CATEGORY[sec] ?? SUPPLIER_CATEGORY[String(row.supplierCat ?? '')] ?? 'other';
+      const flag = SEC_FLAG[sec] ?? CATEGORY_FLAG[section];
+      if (flag && includeSections[flag] === false) continue;
+      const unit = String(row.unit ?? '');
+      const qtyRaw = Number(row.qty ?? 0);
+      if (!Number.isFinite(qtyRaw) || qtyRaw <= 0) continue;
+      const title = String(row.title ?? '');
+      const group = String(row.group ?? sec ?? 'سایر');
+      const id = JSON.stringify([title, unit, section, group]);
+      const use = `${group} · ${title}`;
+      const existing = items.get(id);
+      if (existing) {
+        existing.qty += qtyRaw;
+        if (!existing.uses.includes(use)) existing.uses.push(use);
+        for (const detail of [String(row.spec ?? ''), String(row.note ?? '')]) {
+          if (detail && !existing.sources.includes(detail)) existing.sources.push(detail);
+        }
+      } else {
+        items.set(id, { id, title, unit, qty: qtyRaw, pieces: [], section, sectionTitle: group,
+          uses: [use], sources: [String(row.spec ?? ''), String(row.note ?? '')].filter(Boolean) });
+      }
+    }
+    for (const item of items.values()) item.qty = purchaseQuantity(item.qty, item.unit);
+    return [...items.values()];
+  }
   const items = new Map<string, PurchaseItem>();
   const sheets = new Map<string, SheetStock>();
   for (const group of quote.groups) {
@@ -126,7 +173,7 @@ export function purchaseItems(quote: QuoteResult): PurchaseItem[] {
   });
 }
 
-export function purchaseCsv(items: PurchaseItem[], project: string, issues: string[]): string {
+export function purchaseCsv(items: PurchaseItem[], project: string, issues: string[], basis: PurchaseListBasis = 'legacy'): string {
   const cell = (value: string | number) => `"${String(value).replace(/"/g, '""')}"`;
   const rows: (string | number)[][] = [
     ['کیان کشت یاران توس — لیست خرید'], ['پروژه', project],
@@ -134,16 +181,16 @@ export function purchaseCsv(items: PurchaseItem[], project: string, issues: stri
     ...issues.map(issue => ['نیازمند بازبینی', issue]),
     ['ردیف', 'بخش', 'شرح کالا', 'مقدار', 'واحد', 'تعداد و اندازه قطعه', 'تعداد شیت ۱×۲ متر', 'تعداد بلوک پد ۶۰ سانتی', 'محل مصرف'],
     ...items.map((item, index) => [index + 1, item.sectionTitle, item.title, item.qty, item.unit, pieceSummary(item.pieces), sheetSummary(item.sheets), padBlockSummary(item.padRollHeight, item.qty), item.uses.join('؛ ')]),
-    ['توضیح', 'ورق اتصالات با حدود ۱۰٪ پرت تولید لحاظ شده است. مقدار اقلام شمارشی و کیلویی به عدد کامل و به سمت بالا گرد شده است؛ ابعاد شاخه و ورق اضافه نشده است.'],
+    ['توضیح', purchaseListNote(basis)],
   ];
   return '\uFEFF' + rows.map(row => row.map(cell).join(',')).join('\r\n');
 }
 
-export function purchaseText(items: PurchaseItem[], project: string, issues: string[]): string {
+export function purchaseText(items: PurchaseItem[], project: string, issues: string[], basis: PurchaseListBasis = 'legacy'): string {
   return ['کیان کشت یاران توس | لیست خرید', project,
     issues.length ? 'پیش‌نویس — نیازمند بازبینی متره' : 'بر اساس متره فعلی',
     ...issues.map(issue => `⚠ ${issue}`),
     ...items.map((item, index) => `${fa(index + 1)}. ${item.title} | ${fa(item.qty)} ${item.unit}${item.pieces.length ? ` | ${pieceSummary(item.pieces)}` : ''}${item.sheets ? ` | ${sheetSummary(item.sheets)}` : ''}${padBlockSummary(item.padRollHeight, item.qty) ? ` | ${padBlockSummary(item.padRollHeight, item.qty)}` : ''} | ${item.sectionTitle}\nمحل مصرف: ${item.uses.join('؛ ')}`),
-    'ورق اتصالات با حدود ۱۰٪ پرت تولید لحاظ شده است. تعداد شیت بر اساس شیت ۱×۲ متر، مقدار اقلام شمارشی و کیلویی به عدد کامل و به سمت بالا گرد شده است؛ ابعاد شاخه اضافه نشده است.',
+    purchaseListNote(basis),
   ].join('\n');
 }

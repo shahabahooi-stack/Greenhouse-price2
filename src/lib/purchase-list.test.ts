@@ -1,12 +1,21 @@
 import { describe, expect, it } from 'vitest';
 import { purchaseItems, purchaseCsv, purchaseText } from './purchase-list';
-import { emptyQuote, type QuoteGroup } from './workbook-metrage';
+import { emptyQuote, type QuoteGroup, type QuoteResult } from './workbook-metrage';
 
 const group = (id: QuoteGroup['id'], rows: [string, string, number, string][]): QuoteGroup => ({
   id, title: id, base: 0, amount: 0, rate: 0,
   materials: rows.map(([title, priceKey, qty, unit], i) => ({ id: String(i), title, priceKey, qty, unit, source: 'B3', rate: 0, amount: 0 })),
 });
 const quote = (...groups: QuoteGroup[]) => ({ ...emptyQuote([], 'factory'), groups });
+type V38Buy = NonNullable<QuoteResult['v38']>['buy'][number];
+const buyRow = (overrides: Partial<V38Buy> = {}): V38Buy => ({
+  group: 'گروه نمایشی موتور', title: 'قلم نمونه', spec: 'مشخصات فنی', unit: 'متر', qty: 1.25, price: 10, amount: 12.5,
+  note: 'یادداشت موتور', supplierCat: 'لوله/ورق/پروفیل', sec: 'skeleton', ...overrides,
+});
+const withV38 = (buy: V38Buy[], includeSections: Record<string, boolean> = {}, legacy = quote()) => ({
+  ...legacy,
+  v38: { inputs: { includeSections }, items: [], buy, meta: {}, subtotal: 0, installAmount: 0, installPerM2: 0, fabAmount: 0, buyTotal: 0, descriptions: {} },
+});
 
 describe('purchase list', () => {
   it('sums identical goods without rounding fractional quantities', () => {
@@ -84,4 +93,71 @@ it('keeps different diameters, thicknesses, finishes and units distinct', () => 
     ['لوله 42*2 — آبکاری‌شده', 'same', 4, 'متر'],
     ['لوله 42*2 — ورق فابریک', 'same', 5, 'کیلو'],
   ])))).toHaveLength(5);
+});
+
+describe('v38 purchase list', () => {
+  it('treats an empty v38 buy array as authoritative instead of falling back to legacy groups', () => {
+    const old = quote(group('structure', [['legacy pipe', '__excel_A3', 8, 'متر']]));
+    expect(purchaseItems(withV38([], {}, old))).toEqual([]);
+  });
+
+  it('keeps row.group as its display heading while mapping sec/supplierCat to QuotePanel category IDs', () => {
+    const rows = [
+      buyRow({ group: 'لوله و پروفیل گالوانیزه', title: 'لوله', sec: 'skeleton', supplierCat: 'لوله/ورق/پروفیل' }),
+      buyRow({ group: 'پوشش', title: 'فیلم', sec: 'cover', supplierCat: 'پلاستیک/پلی‌کربنات/H' }),
+      buyRow({ group: 'سرمایش', title: 'پمپ پد', sec: 'cooling', supplierCat: 'فن/پد/پمپ/کوره' }),
+      buyRow({ group: 'مه‌پاش', title: 'نازل', sec: 'fogger', supplierCat: 'فن/پد/پمپ/کوره' }),
+      buyRow({ group: 'گرمایش', title: 'کوره', sec: 'heating', supplierCat: 'فن/پد/پمپ/کوره' }),
+      buyRow({ group: 'مصالح ساختمانی', title: 'بلوک', sec: 'materials', supplierCat: 'بتن/بلوک/سیمان' }),
+      buyRow({ group: 'مصالح نامشخص sec', title: 'شن', sec: 'unknown', supplierCat: 'بتن/بلوک/سیمان' }),
+    ];
+    const items = purchaseItems(withV38(rows));
+    expect(items.map(item => [item.title, item.section, item.sectionTitle])).toEqual([
+      ['لوله', 'structure', 'لوله و پروفیل گالوانیزه'], ['فیلم', 'cover', 'پوشش'], ['پمپ پد', 'cooling', 'سرمایش'],
+      ['نازل', 'mist', 'مه‌پاش'], ['کوره', 'heating', 'گرمایش'], ['بلوک', 'construction', 'مصالح ساختمانی'],
+      ['شن', 'construction', 'مصالح نامشخص sec'],
+    ]);
+  });
+
+  it('retains v38 spec and note and merges only rows with the same display group', () => {
+    const items = purchaseItems(withV38([
+      buyRow({ qty: 2, spec: 'قطر ۴۲ میلی‌متر', note: 'شاخه ۶ متری' }),
+      buyRow({ qty: 3, spec: 'قطر ۴۲ میلی‌متر', note: 'کنترل برش' }),
+      buyRow({ group: 'گروه دیگر', qty: 1, spec: 'ضخامت ۲ میلی‌متر', note: 'آبکاری' }),
+    ]));
+    expect(items).toHaveLength(2);
+    expect(items[0]?.qty).toBe(5);
+    expect(items[0]?.sources).toEqual(['قطر ۴۲ میلی‌متر', 'شاخه ۶ متری', 'کنترل برش']);
+    expect(items[1]?.sectionTitle).toBe('گروه دیگر');
+  });
+
+  it.each([
+    ['skeleton', 'skeleton'], ['cover', 'cover'], ['cooling', 'cooling'],
+    ['fogger', 'fogger'], ['heating', 'heating'], ['materials', 'materials'],
+  ])('filters rows when the %s checkbox is off', (sec, flag) => {
+    const rows = [
+      buyRow({ title: 'skeleton', sec: 'skeleton' }), buyRow({ title: 'cover', sec: 'cover' }),
+      buyRow({ title: 'cooling', sec: 'cooling' }), buyRow({ title: 'fogger', sec: 'fogger' }),
+      buyRow({ title: 'heating', sec: 'heating' }), buyRow({ title: 'materials', sec: 'materials' }),
+      buyRow({ title: 'install', sec: 'install' }),
+    ];
+    const includeSections = { skeleton: true, cover: true, cooling: true, fogger: true, heating: true, materials: true, install: true, [flag]: false };
+    expect(purchaseItems(withV38(rows, includeSections)).map(item => item.title)).toEqual(
+      ['skeleton', 'cover', 'cooling', 'fogger', 'heating', 'materials'].filter(title => title !== sec),
+    );
+  });
+
+  it('never exposes installation as a purchase item even when its checkbox is on', () => {
+    expect(purchaseItems(withV38([buyRow({ title: 'نصب', sec: 'install' })], { install: true }))).toEqual([]);
+  });
+
+  it('uses estimate-specific copy instead of calling v38 quantities net and waste-free', () => {
+    const items = purchaseItems(withV38([buyRow()]));
+    const text = purchaseText(items, '', [], 'v38');
+    const csv = purchaseCsv(items, '', [], 'v38');
+    expect(text).toContain('برآورد خرید موتور v38');
+    expect(csv).toContain('برآورد خرید موتور v38');
+    expect(text).not.toContain('خالص بدون پرت');
+    expect(csv).not.toContain('خالص بدون پرت');
+  });
 });

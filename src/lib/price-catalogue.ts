@@ -62,6 +62,20 @@ export function priceCategory(field: PriceField): [string, number] {
   if (key === 'wall-profile') return ['cover', 1];
   if (key === 'tube') return ['cover', 2];
   if (['columns', 'facade', 'plates', 'clamps', 'arch-pipe', 'supporter', 'headers', 'braces', 'k-brace', 'facade-brace', 'gutter', 'sky-profile', 'sky-pipe'].includes(key)) return ['structure', structureGroup(field.title)];
+  // کلیدهای معنایی موتور v38 (با یا بدون پیشوند نمایشی __v38_) در دستهٔ واقعی خودشان قرار می‌گیرند.
+  const semantic = key.startsWith('__v38_') ? key.slice('__v38_'.length) : key;
+  const V38_CATEGORY: Record<string, [string, number]> = {
+    skeletonKg: ['structure', 0], skylightM: ['structure', 8],
+    plasticM2: ['cover', 0], polySheet: ['cover', 0], aluProfileM: ['cover', 1], profileM: ['cover', 1], lockinkM: ['cover', 2], tapeRoll: ['cover', 2],
+    padM2: ['cooling', 0], coolerM2: ['cooling', 0], padFrameM: ['cooling', 0], padPump: ['cooling', 1], padTank: ['cooling', 1], padPlumbingSet: ['cooling', 2],
+    fan14: ['fan', 0], fan10: ['fan', 0], circFan: ['fan', 0],
+    rollupM: ['rollup', 2],
+    fogNozzle: ['mist', 0], paRoll50: ['mist', 1], fogFittingsSet: ['mist', 1], fogPump20: ['mist', 2], fogPump135: ['mist', 2], fogFilterSet: ['mist', 2], fogTank: ['mist', 2], fogSolenoid: ['mist', 3],
+    burner: ['heating', 0], furnace300: ['heating', 0], furnace250: ['heating', 0], furnaceFan: ['heating', 0], chimneyM: ['heating', 0], thermostatSet: ['heating', 0], ductM: ['heating', 0],
+    concreteM3: ['construction', 0], cementBag: ['construction', 0], sandKg: ['construction', 0], gravelKg: ['construction', 0], block: ['construction', 0],
+    installPct: ['services', 0],
+  };
+  if (V38_CATEGORY[semantic]) return V38_CATEGORY[semantic];
   return ['other', 0];
 }
 
